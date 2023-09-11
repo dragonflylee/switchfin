@@ -136,7 +136,8 @@ struct MediaPeople {
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MediaPeople, Id, Name, PrimaryImageTag, Role, Type);
 
 struct Studio {
-    std::string Id;
+    // Emby 返回的 Studio.Id 是 int64，Jellyfin 是 GUID 字符串，用 json 兼容两者
+    nlohmann::json Id;
     std::string Name;
 };
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(Studio, Id, Name);
@@ -253,7 +254,8 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(Episode, Id, Name, Type, ImageTa
 
 struct Recommend {
     std::string BaselineItemName;
-    std::string CategoryId;
+    // Emby 返回的 CategoryId 是 int64，Jellyfin 是字符串，用 json 兼容两者
+    nlohmann::json CategoryId;
     std::string RecommendationType;
     std::vector<Episode> Items;
 };

@@ -257,14 +257,17 @@ void SearchTab::doSearch(const std::string& searchTerm) {
     jellyfin::getJSON<jellyfin::Result<jellyfin::Episode>>(
         [ASYNC_TOKEN](const jellyfin::Result<jellyfin::Episode>& r) {
             ASYNC_RELEASE
-            this->searchIndex = r.StartIndex + this->pageSize;
             if (r.TotalRecordCount == 0) {
-                this->searchSuggest->setEmpty( "main/search/no_results"_i18n, "icon/ico-search.svg");
-            } else if (r.StartIndex == 0) {
+                this->searchSuggest->setEmpty("main/search/no_results"_i18n, "icon/ico-search.svg");
+            } else if (this->searchIndex == 0) {
+                this->searchSuggest->spanCount = 5;
+                this->searchSuggest->estimatedRowHeight = 240;
                 this->searchSuggest->setDataSource(new VideoDataSource(r.Items));
-            } else if (r.Items.size() > 0) {
+                this->searchIndex += this->pageSize;
+            } else if (r.Items.size() > 0 && this->searchIndex < r.TotalRecordCount) {
                 auto dataSrc = dynamic_cast<VideoDataSource*>(this->searchSuggest->getDataSource());
                 if (dataSrc != nullptr) dataSrc->appendData(r.Items);
+                this->searchIndex += this->pageSize;
                 this->searchSuggest->notifyDataChanged();
             }
         },

@@ -77,18 +77,19 @@ void RecylingVideo::doRequest(bool refresh) {
     jellyfin::getJSON<jellyfin::Result<jellyfin::Episode>>(
         [ASYNC_TOKEN](const jellyfin::Result<jellyfin::Episode>& r) {
             ASYNC_RELEASE
-            this->start = r.StartIndex + this->pageSize;
-            if (r.TotalRecordCount == 0) {
+            if (r.TotalRecordCount == 0 && this->start == 0) {
                 this->setVisibility(brls::Visibility::GONE);
                 this->recycler->clearData();
-            } else if (r.StartIndex == 0) {
+            } else if (this->start == 0) {
                 this->setVisibility(brls::Visibility::VISIBLE);
                 this->recycler->setDataSource(new VideoDataSource(r.Items));
                 this->title->setSubtitle(std::to_string(r.TotalRecordCount));
-            } else if (r.Items.size() > 0) {
+                this->start += this->pageSize;
+            } else if (r.Items.size() > 0 && this->start < r.TotalRecordCount) {
                 auto dataSrc = dynamic_cast<VideoDataSource*>(this->recycler->getDataSource());
                 dataSrc->appendData(r.Items);
                 this->recycler->notifyDataChanged();
+                this->start += this->pageSize;
             }
         },
         [ASYNC_TOKEN](const std::string& ex) {
@@ -136,17 +137,18 @@ void RecylingVideo::doLiveTV(bool refresh) {
     jellyfin::getJSON<jellyfin::Result<jellyfin::ProgramInfo>>(
         [ASYNC_TOKEN](const jellyfin::Result<jellyfin::ProgramInfo>& r) {
             ASYNC_RELEASE
-            this->start = r.StartIndex + this->pageSize;
             if (r.TotalRecordCount == 0) {
                 this->setVisibility(brls::Visibility::GONE);
                 this->recycler->clearData();
-            } else if (r.StartIndex == 0) {
+            } else if (this->start == 0) {
                 this->setVisibility(brls::Visibility::VISIBLE);
                 this->recycler->setDataSource(new ProgramDataSource(r.Items));
-            } else if (r.Items.size() > 0) {
+                this->start += this->pageSize;
+            } else if (r.Items.size() > 0 && this->start < r.TotalRecordCount) {
                 auto dataSrc = dynamic_cast<ProgramDataSource*>(this->recycler->getDataSource());
                 dataSrc->appendData(r.Items);
                 this->recycler->notifyDataChanged();
+                this->start += this->pageSize;
             }
         },
         [ASYNC_TOKEN](const std::string& ex) {
