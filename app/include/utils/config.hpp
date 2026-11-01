@@ -86,6 +86,7 @@ public:
         PLAYER_ASPECT,
         PLAYER_TV_MODE,
         PLAYER_LATENCY_HACKS,
+        PLAYER_SEGMENT_MODE,  // 片头/片尾处理方式：关闭/询问/自动跳过
         DANMAKU,
         DANMAKU_ON,
         DANMAKU_STYLE_AREA,
@@ -127,6 +128,7 @@ public:
         KEY_PLAY_PAUSE,     // 播放/暂停媒体键
         KEY_PLAY_PREV,      // 播放上一集媒体键
         KEY_PLAY_NEXT,      // 播放下一集媒体键
+        KEY_SKIP_SEGMENT,   // 跳过片头/片尾快捷键
     };
 
     AppConfig() = default;
