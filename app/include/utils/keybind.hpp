@@ -63,4 +63,6 @@ public:
     DECL_KEYBIND(PlayPrev);
     // 播放下一集 (媒体键)
     DECL_KEYBIND(PlayNext);
+    // 跳过片头/片尾
+    DECL_KEYBIND(SkipSegment);
 };
