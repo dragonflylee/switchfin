@@ -331,6 +331,15 @@
     "hint4": "可选：安装 Switchfin NSP 通过桌面图标直接打开 Switchfin",
     "hint_nsp": "点击  安装桌面图标",
     "hint_confirm": "安装桌面图标可能导致ban机\n请再次确认",
-    "hint_right": "掌机图片来源于网络，版权归任天堂 Nintendo Co., Ltd 所有"
+    "hint_right": "掌机图片来源于网络，版权归任天堂 Nintendo Co., Ltd 所有",
+    "install_failed": "安装桌面图标失败",
+    "install_missing_nsp": "当前版本未内置 forwarder 安装包",
+    "install_parse_failed": "forwarder 安装包已损坏",
+    "install_open_storage": "无法打开存储，请确认已插入 SD 卡",
+    "install_write_nca": "写入内容失败，存储空间可能不足",
+    "install_read_cnmt": "读取 forwarder 元数据失败",
+    "install_meta_db": "注册 forwarder 元数据失败",
+    "install_app_record": "注册桌面应用记录失败",
+    "install_am_unavailable": "无法获取应用管理器"
   }
 }

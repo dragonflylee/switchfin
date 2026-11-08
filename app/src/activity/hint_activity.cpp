@@ -5,12 +5,30 @@
 #include "activity/hint_activity.hpp"
 #include "view/gallery_view.hpp"
 #include "api/analytics.hpp"
+#include "utils/forwarder.hpp"
 
-#ifdef BUILTIN_NSP
-#include <nspmini.hpp>
+#if defined(__SWITCH__) && defined(BUILTIN_NSP)
+#include <switch.h>
 #endif
 
 using namespace brls::literals;
+
+#if defined(__SWITCH__) && defined(BUILTIN_NSP)
+// 将安装错误分类映射为本地化提示；未知分类回退到通用文案。
+static std::string getInstallErrorText(forwarder::Error error) {
+    switch (error) {
+        case forwarder::Error::MissingNsp: return "hints/install_missing_nsp"_i18n;
+        case forwarder::Error::ParseFailed: return "hints/install_parse_failed"_i18n;
+        case forwarder::Error::OpenStorage: return "hints/install_open_storage"_i18n;
+        case forwarder::Error::WriteNca: return "hints/install_write_nca"_i18n;
+        case forwarder::Error::ReadCnmt: return "hints/install_read_cnmt"_i18n;
+        case forwarder::Error::MetaDb: return "hints/install_meta_db"_i18n;
+        case forwarder::Error::AppRecord: return "hints/install_app_record"_i18n;
+        case forwarder::Error::AmUnavailable: return "hints/install_am_unavailable"_i18n;
+        default: return "hints/install_failed"_i18n;
+    }
+}
+#endif
 
 const std::string galleryItemInstallNSPXML = R"xml(
     <brls:Box
@@ -52,12 +70,28 @@ public:
             auto dialog = new brls::Dialog("main/hints/hint_confirm"_i18n);
             dialog->addButton("hints/cancel"_i18n, []() {});
             dialog->addButton("hints/ok"_i18n, []() {
-#ifdef BUILTIN_NSP
+#if defined(__SWITCH__) && defined(BUILTIN_NSP)
                 brls::Application::blockInputs();
 
-                mini::InstallSD("romfs:/forwarder.nsp");
-                unsigned long long AppTitleID = mini::GetTitleID();
-                appletRequestLaunchApplication(AppTitleID, NULL);
+                brls::async([]() {
+                    // 安装到 SD 卡，图标显示在主屏幕
+                    const auto result = forwarder::install(NcmStorageId_SdCard);
+                    if (result.error != forwarder::Error::Ok)
+                        brls::Logger::error("forwarder install failed: error={}, sys={:#x}",
+                                            static_cast<int>(result.error), result.sys);
+
+                    brls::sync([result]() {
+                        brls::Application::unblockInputs();
+                        if (result.error == forwarder::Error::Ok) {
+                            // 安装成功：直接启动已安装的 forwarder
+                            appletRequestLaunchApplication(result.title_id, nullptr);
+                        } else {
+                            auto errDialog = new brls::Dialog(getInstallErrorText(result.error));
+                            errDialog->addButton("hints/ok"_i18n, []() {});
+                            errDialog->open();
+                        }
+                    });
+                });
 #endif
             });
             dialog->open();
@@ -79,7 +113,7 @@ HintActivity::HintActivity() {
 void HintActivity::onContentAvailable() {
     brls::Logger::debug("HintActivity: onContentAvailable");
 
-#ifdef BUILTIN_NSP
+#if defined(__SWITCH__) && defined(BUILTIN_NSP)
     gallery->setData({
         {"img/hint_game_1.png", "main/hints/hint1"_i18n},
         {"img/hint_game_2.png", "main/hints/hint2"_i18n},

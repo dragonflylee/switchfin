@@ -37,7 +37,7 @@ jobs:
           echo building $pkg
           su - builder -c "cd $pkg && dkp-makepkg -siCf --noconfirm"
         done
-        for pkg in mpv mupdf nspmini hacbrewpack; do
+        for pkg in mpv mupdf hacbrewpack; do
           echo building $pkg
           su - builder -c "cd $pkg && dkp-makepkg -sCf --noconfirm"
         done
