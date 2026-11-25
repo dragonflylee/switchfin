@@ -1,5 +1,6 @@
 #include "activity/player_view.hpp"
 #include "api/jellyfin.hpp"
+#include "utils/bandwidth.hpp"
 #include "utils/dialog.hpp"
 #include "utils/misc.hpp"
 #include "view/danmaku_core.hpp"
@@ -176,17 +177,27 @@ bool PlayerView::playIndex(int index) {
 }
 
 void PlayerView::playMedia(const uint64_t seekTicks) {
+    // Auto: wait for the bandwidth test if it hasn't finished yet
+    if (MPVCore::VIDEO_QUALITY <= 0 && bandwidth::cached() == 0) {
+        ASYNC_RETAIN
+        bandwidth::request([ASYNC_TOKEN, seekTicks](int64_t) {
+            ASYNC_RELEASE
+            this->playMedia(seekTicks);
+        });
+        return;
+    }
+
 #if defined(__PS4__)
     int maxAllowedHeight = 1080;
-    const int64_t maxBitrate = 8000000;
+    const int64_t fallbackBitrate = 8000000;
 #elif defined(__PSV__)
     // Like other platforms use the window size: by default don't ask for
     // more than the 960x544 screen can show (less to stream and decode).
     int maxAllowedHeight = 544;
-    const int64_t maxBitrate = 4000000;
+    const int64_t fallbackBitrate = 4000000;
 #else
     int maxAllowedHeight = brls::Application::windowHeight;
-    const int64_t maxBitrate = 120000000;
+    const int64_t fallbackBitrate = 120000000;
 #endif
     if (MPVCore::VIDEO_QUALITY <= 0) {
     } else if (MPVCore::VIDEO_QUALITY <= 420000) {
@@ -204,6 +215,11 @@ void PlayerView::playMedia(const uint64_t seekTicks) {
         maxAllowedHeight = 2160;
 #endif
     }
+    // Auto: the measured bandwidth to the server (it already reflects the Wi-Fi
+    // or Ethernet link); the platform default only when the test failed.
+    // What the device can decode is limited by the conditions below instead.
+    int64_t autoBitrate = bandwidth::cached();
+    if (autoBitrate <= 0) autoBitrate = fallbackBitrate;
 
     nlohmann::json conditions = {
 #if defined(__PSV__)
@@ -229,7 +245,7 @@ void PlayerView::playMedia(const uint64_t seekTicks) {
     };
 
     nlohmann::json profile = {
-        {"MaxStreamingBitrate", (MPVCore::VIDEO_QUALITY <= 0) ? maxBitrate : MPVCore::VIDEO_QUALITY},
+        {"MaxStreamingBitrate", MPVCore::VIDEO_QUALITY > 0 ? MPVCore::VIDEO_QUALITY : autoBitrate},
         {
             "DirectPlayProfiles",
             {
