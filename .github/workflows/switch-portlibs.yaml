@@ -13,6 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: devkitpro/devkita64:20260219
+    env:
+      GITFLAGS: --mirror --no-single-branch --depth=1
     steps:
     - name: Disable autocrlf
       run: git config --global core.autocrlf false
@@ -22,7 +24,8 @@ jobs:
     - name: Install dependency
       run: |
         apt-get update
-        apt-get install -y fakeroot zstd bison flex libtool python3-mako meson manpages-
+        apt-get install -y --no-install-recommends fakeroot zstd \
+          python3-mako meson bison flex autoconf automake libtool
     - name: Build portlibs
       run: |
         useradd -d ${GITHUB_WORKSPACE}/scripts/switch -s /bin/bash builder
@@ -30,11 +33,11 @@ jobs:
         dkp-pacman -R switch-mupdf switch-libmpv --noconfirm
 
         chown -R builder:builder scripts/switch
-        for pkg in mbedtls libssh2 dav1d ffmpeg libuam; do
+        for pkg in curl dav1d ffmpeg libuam; do
           echo building $pkg
           su - builder -c "cd $pkg && dkp-makepkg -siCf --noconfirm"
         done
-        for pkg in mpv curl mupdf nspmini hacbrewpack; do
+        for pkg in mpv mupdf nspmini hacbrewpack; do
           echo building $pkg
           su - builder -c "cd $pkg && dkp-makepkg -sCf --noconfirm"
         done

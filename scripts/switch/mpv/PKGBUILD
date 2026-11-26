@@ -16,16 +16,17 @@ url='https://mpv.io/'
 license=('GPL')
 options=(!strip libtool staticlibs)
 source=(
-  "${pkgbasename}-${pkgver}.tar.gz::https://github.com/mpv-player/mpv/archive/v${pkgver}.tar.gz" 
-  "deko3d.patch"
+  "${pkgbasename}-${pkgver}.tar.gz::https://github.com/mpv-player/mpv/archive/v${pkgver}.tar.gz"
+  "deko3d.patch" "backports.patch"
 )
-sha256sums=('29abc44f8ebee013bb2f9fe14d80b30db19b534c679056e4851ceadf5a5e8bf6' 'SKIP')
+sha256sums=('29abc44f8ebee013bb2f9fe14d80b30db19b534c679056e4851ceadf5a5e8bf6' 'SKIP' 'SKIP')
 makedepends=("dkp-toolchain-vars" "dkp-meson-scripts")
-depends=('switch-ffmpeg' 'switch-mesa')
+depends=('switch-libjpeg-turbo' 'switch-libass' 'switch-ffmpeg' 'switch-mesa')
 groups=('switch-portlibs')
 
 prepare() {
   cd mpv-$pkgver
+  patch -Np1 -i "$srcdir/backports.patch"
   patch -Np1 -i "$srcdir/deko3d.patch"
 }
 
@@ -47,7 +48,7 @@ package_switch-libmpv() {
 }
 
 package_switch-libmpv-deko3d() {
-  depends=('switch-ffmpeg' 'deko3d' 'libuam')
+  depends=('switch-libjpeg-turbo' 'switch-libass' 'switch-ffmpeg' 'deko3d' 'libuam')
   conflicts=(switch-${pkgbasename})
   DESTDIR="$pkgdir" meson install -C build-deko3d
 }

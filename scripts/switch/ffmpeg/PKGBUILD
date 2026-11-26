@@ -6,19 +6,17 @@
 
 pkgname=switch-ffmpeg
 pkgver=7.1.5
-pkgrel=5
+pkgrel=6
 pkgdesc='ffmpeg port (for Nintendo Switch homebrew development)'
 arch=('any')
 url='https://ffmpeg.org/'
 license=('GPL')
 options=(!strip staticlibs)
 makedepends=('switch-pkg-config' 'dkp-toolchain-vars')
-depends=('switch-zlib' 'switch-bzip2' 'switch-libass' 'switch-libfribidi'
-         'switch-freetype' 'switch-mbedtls' 'switch-dav1d' 'switch-libssh2')
+depends=('switch-zlib' 'switch-bzip2' 'switch-dav1d' 'switch-libssh2')
 source=(
   "https://ffmpeg.org/releases/ffmpeg-${pkgver}.tar.xz"
-  "https://github.com/dragonflylee/ffmpeg/commit/avio.patch"
-  "ffmpeg-${pkgver}.patch" "getnameinfo.patch"
+  "ffmpeg-${pkgver}.patch" "tls.patch" "avio.patch"
 )
 sha256sums=('de668509caf9e35e3cd162473441fdb29538c6d96ed080292b3cf9e6fc5d558f' 'SKIP' 'SKIP' 'SKIP')
 
@@ -27,26 +25,26 @@ groups=('switch-portlibs')
 prepare() {
   cd ffmpeg-$pkgver
   patch -Np1 -i "$srcdir/ffmpeg-${pkgver}.patch"
-  patch -Np1 -i "$srcdir/getnameinfo.patch"
+  patch -Np1 -i "$srcdir/tls.patch"
   patch -Np1 -i "$srcdir/avio.patch"
 }
 
 build() {
   cd ffmpeg-$pkgver
 
-  source /opt/devkitpro/switchvars.sh
+  source ${DEVKITPRO}/switchvars.sh
 
   ./configure --prefix=$PORTLIBS_PREFIX --enable-gpl --disable-shared --enable-static \
     --cross-prefix=aarch64-none-elf- --enable-cross-compile \
     --arch=aarch64 --cpu=cortex-a57 --target-os=horizon --enable-pic \
     --extra-cflags='-D__SWITCH__ -D_GNU_SOURCE -O2 -march=armv8-a -mtune=cortex-a57 -mtp=soft -fPIC -ftls-model=local-exec' \
     --extra-cxxflags='-D__SWITCH__ -D_GNU_SOURCE -O2 -march=armv8-a -mtune=cortex-a57 -mtp=soft -fPIC -ftls-model=local-exec' \
-    --extra-ldflags='-fPIE -L${PORTLIBS_PREFIX}/lib -L${DEVKITPRO}/libnx/lib' \
-    --disable-runtime-cpudetect --disable-programs --disable-debug --disable-doc \
-    --enable-asm --enable-neon --disable-autodetect --enable-mbedtls --enable-version3 \
+    --extra-ldflags='-specs=${DEVKITPRO}/libnx/switch.specs -fPIE' \
+    --disable-runtime-cpudetect --disable-programs --disable-debug --disable-doc --disable-autodetect \
+    --enable-asm --enable-neon --disable-avdevice --disable-encoders --disable-muxers \
     --disable-avdevice --disable-encoders --disable-muxers \
     --enable-swscale --enable-swresample --enable-network --enable-libssh2 \
-    --enable-zlib --enable-bzlib --enable-libass --enable-libdav1d --enable-nvtegra \
+    --enable-zlib --enable-bzlib --enable-libdav1d --enable-libnx --enable-nvtegra \
     --disable-filters --enable-filter=hflip,vflip,transpose
 
   make -j$(nproc)
@@ -55,7 +53,7 @@ build() {
 package() {
   cd ffmpeg-$pkgver
 
-  source /opt/devkitpro/switchvars.sh
+  source ${DEVKITPRO}/switchvars.sh
 
   make DESTDIR="$pkgdir" install
 

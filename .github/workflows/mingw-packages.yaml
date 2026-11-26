@@ -19,6 +19,9 @@ jobs:
         - { sys: clangarm64, env: clang-aarch64 }
         sys: [ mingw64, mingw32, clangarm64 ]
     runs-on: ${{ contains(matrix.sys, 'arm64') && 'windows-11-arm' || 'windows-latest' }}
+    env:
+      GITFLAGS: --mirror --no-single-branch --depth=1
+      PKGDEST: ${{ github.workspace }}/_pkgs
     defaults:
       run:
         shell: msys2 {0}
@@ -41,7 +44,6 @@ jobs:
           nasm
           xxhash
           mingw-w64-${{ matrix.env }}-meson
-          mingw-w64-${{ matrix.env }}-cmake
           mingw-w64-${{ matrix.env }}-cc
     - uses: actions/checkout@v7
       with:
@@ -50,20 +52,20 @@ jobs:
       run: |
         cd scripts/mingw64
 
-        for pkg in uchardet mbedtls libssh2 freetype harfbuzz fribidi libass dav1d ffnvcodec-headers libwebp ffmpeg spirv-headers spirv-tools glslang spirv-cross shaderc libplacebo; do
+        for pkg in libssh2 curl freetype harfbuzz fribidi libass dav1d ffnvcodec-headers libwebp ffmpeg spirv-headers spirv-tools glslang spirv-cross shaderc libplacebo uchardet; do
           echo building $pkg
           pushd $pkg; makepkg-mingw -sciCf --noconfirm; popd
         done
 
-        for pkg in mpv glfw curl mupdf; do
+        for pkg in mpv glfw mupdf; do
           echo building $pkg
           pushd $pkg; makepkg-mingw -scCf --noconfirm; popd
         done
     - name: Archive Build Packages
       uses: actions/upload-artifact@v7
       with:
-        name: ${{ matrix.sys }}-${{ github.run_number }}
-        path: scripts/mingw64/*/*.pkg.tar.zst
+        name: ${{ matrix.sys }}-deps-${{ github.run_number }}
+        path: ${{ env.PKGDEST }}/*.pkg.tar.zst
     - name: Upload packages
       uses: softprops/action-gh-release@v3
       with:
@@ -71,10 +73,10 @@ jobs:
         tag_name: mingw-packages
         prerelease: true
         files: |
-          scripts/mingw64/curl/*.pkg.tar.zst
-          scripts/mingw64/glfw/*.pkg.tar.zst
-          scripts/mingw64/libwebp/*.pkg.tar.zst
-          scripts/mingw64/mupdf/*.pkg.tar.zst
-          scripts/mingw64/mpv/*.pkg.tar.zst
+          ${{ env.PKGDEST }}/*-curl-*.pkg.tar.zst
+          ${{ env.PKGDEST }}/*-libwebp-*.pkg.tar.zst
+          ${{ env.PKGDEST }}/*-glfw-*.pkg.tar.zst
+          ${{ env.PKGDEST }}/*-libmupdf-*.pkg.tar.zst
+          ${{ env.PKGDEST }}/*-mpv-*.pkg.tar.zst
         body: |
           ![download](https://img.shields.io/github/downloads/${{ github.repository }}/mingw-packages/total?label=Downloads)
