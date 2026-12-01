@@ -42,17 +42,8 @@ public:
         this->inflateFromXMLRes("xml/view/setting_about.xml");
 
         this->labelTitle->setText(AppVersion::getPackageName());
-        this->labelVersion->setText(fmt::format("v{}-{} ({})", AppVersion::getVersion(), AppVersion::getCommit(),
-#if defined(BOREALIS_USE_D3D11)
-            "D3D11"
-#elif defined(BOREALIS_USE_DEKO3D)
-            "Deko3D"
-#elif defined(BOREALIS_USE_GXM)
-            "GXM"
-#else
-            "OpenGL"
-#endif
-            ));
+        this->labelVersion->setText(fmt::format(
+            "v{}-{} ({})", AppVersion::getVersion(), AppVersion::getCommit(), renderAPIName()));
         this->labelGithub->setText("https://github.com/" + AppVersion::git_repo);
         this->btnGithub->registerClickAction([this](...) {
             std::string url = this->labelGithub->getFullText();
@@ -70,6 +61,18 @@ public:
     }
 
     ~SettingAbout() { brls::Logger::debug("dialog SettingAbout: delete"); }
+
+private:
+    static std::string renderAPIName() {
+#if defined(BOREALIS_USE_DEKO3D)
+        return "Deko3D";
+#elif defined(BOREALIS_USE_GXM)
+        return "GXM";
+#else
+        auto* render = brls::Application::getPlatform()->getVideoContext()->getRender();
+        return brls::renderAPIName(render ? render->getAPI() : brls::VideoRender::resolveAPI());
+#endif
+    }
 
 private:
     BRLS_BIND(brls::Label, labelTitle, "setting/about/title");
@@ -260,8 +263,8 @@ void SettingTab::onCreate() {
         });
 
     selectorVSync->init("main/setting/ui/vsync"_i18n, {"hints/off"_i18n, "hints/on"_i18n, "1/2", "1/3", "1/4"},
-        VideoContext::swapInterval, [&conf](int selected) {
-            if (selected == VideoContext::swapInterval) return;
+        brls::VideoContext::swapInterval, [&conf](int selected) {
+            if (selected == brls::VideoContext::swapInterval) return;
             brls::Application::setSwapInterval(selected);
             conf.setItem(AppConfig::SWAP_INTERVAL, selected);
         });
@@ -328,7 +331,7 @@ void SettingTab::onCreate() {
 #if (defined(__APPLE__) || defined(__linux__) || defined(_WIN32)) && !defined(ANDROID) && !defined(TRIMUI)
     btnFullscreen->init(
         "main/setting/others/fullscreen"_i18n, conf.getItem(AppConfig::FULLSCREEN, false), [](bool value) {
-            VideoContext::FULLSCREEN = value;
+            brls::VideoContext::FULLSCREEN = value;
             AppConfig::instance().setItem(AppConfig::FULLSCREEN, value);
             brls::Application::getPlatform()->getVideoContext()->fullScreen(value);
         });

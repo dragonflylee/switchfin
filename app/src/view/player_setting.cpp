@@ -115,7 +115,7 @@ PlayerSetting::PlayerSetting(const jellyfin::Source* src) {
 #if (defined(__APPLE__) || defined(__linux__) || defined(_WIN32)) && !defined(ANDROID)
     btnFullscreen->init(
         "main/setting/others/fullscreen"_i18n, conf.getItem(AppConfig::FULLSCREEN, false), [](bool value) {
-            VideoContext::FULLSCREEN = value;
+            brls::VideoContext::FULLSCREEN = value;
             AppConfig::instance().setItem(AppConfig::FULLSCREEN, value);
             brls::Application::getPlatform()->getVideoContext()->fullScreen(value);
         });

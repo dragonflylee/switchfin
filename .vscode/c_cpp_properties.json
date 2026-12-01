@@ -75,7 +75,9 @@
             "defines": [
                 "USE_WEBP",
                 "USE_MUPDF",
+                "__GLFW__",
                 "BOREALIS_USE_D3D11",
+                "BOREALIS_USE_OPENGL",
                 "YG_ENABLE_EVENTS",
                 "BRLS_RESOURCES=\"resources\""
             ],

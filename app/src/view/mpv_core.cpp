@@ -5,7 +5,6 @@
 #include "view/mpv_core.hpp"
 #include "api/http.hpp"
 #include "utils/config.hpp"
-#include "utils/misc.hpp"
 #include <fmt/ranges.h>
 
 static inline void check_error(int status) {
@@ -13,15 +12,15 @@ static inline void check_error(int status) {
 }
 
 #ifndef MPV_SW_RENDER
-#ifdef BOREALIS_USE_D3D11
-#include <borealis/platforms/driver/d3d11.hpp>
-extern std::unique_ptr<brls::D3D11Context> D3D11_CONTEXT;
-#elif defined(BOREALIS_USE_DEKO3D)
+#if defined(BOREALIS_USE_DEKO3D)
 #include <borealis/platforms/switch/switch_video.hpp>
 #elif defined(BOREALIS_USE_GXM)
 #include <borealis/platforms/psv/psv_video.hpp>
 #include <borealis/extern/nanovg/nanovg_gxm.h>
 #else
+#ifdef BOREALIS_USE_D3D11
+#include <borealis/platforms/driver/d3d11.hpp>
+#endif
 #ifdef __SDL2__
 #include <SDL2/SDL.h>
 #else
@@ -278,16 +277,6 @@ void MPVCore::init() {
         {MPV_RENDER_PARAM_API_TYPE, const_cast<char *>(MPV_RENDER_API_TYPE_SW)},
         {MPV_RENDER_PARAM_INVALID, nullptr},
     };
-#elif defined(BOREALIS_USE_D3D11)
-    mpv_d3d11_init_params init_params{.device = D3D11_CONTEXT->getDevice()};
-    mpv_render_param params[] = {
-        {MPV_RENDER_PARAM_API_TYPE, const_cast<char *>(MPV_RENDER_API_TYPE_D3D11)},
-        {MPV_RENDER_PARAM_D3D11_INIT_PARAMS, &init_params},
-#if MPV_CLIENT_API_VERSION >= MPV_MAKE_VERSION(2, 7)
-        {MPV_RENDER_PARAM_RENDERER, const_cast<char *>(renderer)},
-#endif
-        {MPV_RENDER_PARAM_INVALID, nullptr},
-    };
 #elif defined(BOREALIS_USE_DEKO3D)
     auto videoContext = dynamic_cast<brls::SwitchVideoContext *>(brls::Application::getPlatform()->getVideoContext());
     mpv_deko3d_init_params deko_init_params{videoContext->getDeko3dDevice()};
@@ -337,8 +326,12 @@ void MPVCore::init() {
         mpv_fbo.h = texture_height;
     }
 #else
+    auto *videoRender = brls::Application::getPlatform()->getVideoContext()->getRender();
+    const brls::RenderAPI api = videoRender ? videoRender->getAPI() : brls::RenderAPI::AUTO;
+    mpv_render_param *params = nullptr;
+#ifdef BOREALIS_USE_OPENGL
     mpv_opengl_init_params gl_init_params{get_proc_address, nullptr};
-    mpv_render_param params[] = {
+    mpv_render_param opengl_init[] = {
         {MPV_RENDER_PARAM_API_TYPE, const_cast<char *>(MPV_RENDER_API_TYPE_OPENGL)},
         {MPV_RENDER_PARAM_OPENGL_INIT_PARAMS, &gl_init_params},
 #if defined(GLFW_EXPOSE_NATIVE_X11)
@@ -352,6 +345,34 @@ void MPVCore::init() {
 #endif
         {MPV_RENDER_PARAM_INVALID, nullptr},
     };
+    if (api == brls::RenderAPI::OPENGL) {
+        glGetIntegerv(GL_FRAMEBUFFER_BINDING, &default_framebuffer);
+        glBindFramebuffer(GL_FRAMEBUFFER, default_framebuffer);
+        opengl_fbo.fbo = default_framebuffer;
+        mpv_params     = opengl_params;
+        params         = opengl_init;
+    }
+#endif
+#ifdef BOREALIS_USE_D3D11
+    mpv_d3d11_init_params d3d11_init{nullptr};
+    mpv_render_param d3d11_init_params[] = {
+        {MPV_RENDER_PARAM_API_TYPE, const_cast<char *>(MPV_RENDER_API_TYPE_D3D11)},
+        {MPV_RENDER_PARAM_D3D11_INIT_PARAMS, &d3d11_init},
+#if MPV_CLIENT_API_VERSION >= MPV_MAKE_VERSION(2, 7)
+        {MPV_RENDER_PARAM_RENDERER, const_cast<char *>(renderer)},
+#endif
+        {MPV_RENDER_PARAM_INVALID, nullptr},
+    };
+    if (api == brls::RenderAPI::D3D11) {
+        d3d11_init.device = dynamic_cast<brls::D3D11Render *>(videoRender)->getDevice();
+        params         = d3d11_init_params;
+        mpv_params     = d3d11_params;
+    }
+#endif
+    if (!params || !mpv_params) {
+        mpv_terminate_destroy(mpv);
+        brls::fatal("no compatible mpv render backend in this build");
+    }
 #endif
 
 #ifndef ANDROID
@@ -359,9 +380,6 @@ void MPVCore::init() {
         mpv_terminate_destroy(mpv);
         brls::fatal("failed to initialize mpv context");
     }
-#endif
-#ifdef BOREALIS_USE_D3D11
-    misc::initCrashDump();
 #endif
     brls::Logger::info("version: {} ffmpeg {}", getString("mpv-version"), getString("ffmpeg-version"));
 
@@ -395,17 +413,9 @@ void MPVCore::init() {
     sizeSubscription = brls::Application::getWindowSizeChangedEvent()->subscribe([this]() {
         // Docking/undocking the Switch swaps the framebuffer between 1280x720
         // and 1920x1080 while the borealis layout stays in 1280x720 points, so
-        // the rect guard in draw() never fires; refresh mpv_fbo.w/h (pixels)
-        // from the new Application::windowWidth/Height here.
+        // the rect guard in draw() never fires; refresh the FBO size here.
         setFrameSize(this->rect);
     });
-
-#if defined(BOREALIS_USE_OPENGL) && !defined(MPV_SW_RENDER)
-    // Get default framebuffer
-    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &default_framebuffer);
-    glBindFramebuffer(GL_FRAMEBUFFER, default_framebuffer);
-    mpv_fbo.fbo = default_framebuffer;
-#endif
 }
 
 void MPVCore::clean() {
@@ -430,16 +440,20 @@ void MPVCore::clean() {
         this->mpv = nullptr;
     }
 #ifdef BOREALIS_USE_D3D11
-    // mpv 销毁时会对共享的 device context 调用 ClearState()，清空 render target 与 viewport。
-    // 重新绑定 render target，并恢复 viewport（否则要等窗口 resize 才恢复）。
-    D3D11_CONTEXT->beginFrame();
-    ID3D11DeviceContext *ctx = nullptr;
-    D3D11_CONTEXT->getDevice()->GetImmediateContext(&ctx);
-    if (ctx) {
-        D3D11_VIEWPORT vp = {0, 0, (float)brls::Application::windowWidth,
-            (float)brls::Application::windowHeight, 0, 1};
-        ctx->RSSetViewports(1, &vp);
-        ctx->Release();
+    auto *videoRender = brls::Application::getPlatform()->getVideoContext()->getRender();
+    if (videoRender && videoRender->getAPI() == brls::RenderAPI::D3D11) {
+        auto *d3dRender = dynamic_cast<brls::D3D11Render *>(videoRender);
+        // mpv 销毁时会对共享的 device context 调用 ClearState()，清空 render target 与 viewport。
+        // 重新绑定 render target，并恢复 viewport（否则要等窗口 resize 才恢复）。
+        d3dRender->beginFrame();
+        ID3D11DeviceContext *ctx = nullptr;
+        d3dRender->getDevice()->GetImmediateContext(&ctx);
+        if (ctx) {
+            D3D11_VIEWPORT vp = {0, 0, (float)brls::Application::windowWidth,
+                (float)brls::Application::windowHeight, 0, 1};
+            ctx->RSSetViewports(1, &vp);
+            ctx->Release();
+        }
     }
 #endif
 #ifdef ANDROID
@@ -523,10 +537,10 @@ void MPVCore::setFrameSize(brls::Rect area) {
         mpv_render_context_render(this->mpv_context, mpv_params);
         mpv_render_context_report_swap(this->mpv_context);
     });
-#elif !defined(BOREALIS_USE_D3D11)
+#elif defined(BOREALIS_USE_OPENGL)
     // Using default framebuffer
-    this->mpv_fbo.w = brls::Application::windowWidth;
-    this->mpv_fbo.h = brls::Application::windowHeight;
+    opengl_fbo.w = brls::Application::windowWidth;
+    opengl_fbo.h = brls::Application::windowHeight;
 #endif
 }
 
@@ -572,10 +586,9 @@ void MPVCore::draw(brls::Rect area, float alpha) {
     // 只在非透明时绘制视频，可以避免退出页面时视频画面残留
     if (alpha >= 1 && !this->video_stopped) {
 #ifdef BOREALIS_USE_D3D11
-        ID3D11Texture2D *tex = nullptr;
-        auto swapChain = D3D11_CONTEXT->getSwapChain();
-        swapChain->GetBuffer(0, IID_PPV_ARGS(&tex));
-        mpv_fbo.tex = tex;
+        brls::D3D11Render *d3d11Render =
+            dynamic_cast<brls::D3D11Render *>(brls::Application::getPlatform()->getVideoContext()->getRender());
+        if (d3d11Render) d3d11_fbo.tex = d3d11Render->getBackBuffer();
 #elif defined(BOREALIS_USE_DEKO3D)
         static auto videoContext =
             dynamic_cast<brls::SwitchVideoContext *>(brls::Application::getPlatform()->getVideoContext());
@@ -586,8 +599,13 @@ void MPVCore::draw(brls::Rect area, float alpha) {
         // 绘制视频
         mpv_render_context_render(this->mpv_context, mpv_params);
 #ifdef BOREALIS_USE_D3D11
-        tex->Release();
-        D3D11_CONTEXT->beginFrame();
+        if (d3d11Render) d3d11Render->beginFrame();
+#ifdef BOREALIS_USE_OPENGL
+        else {
+            glBindFramebuffer(GL_FRAMEBUFFER, default_framebuffer);
+            glViewport(0, 0, brls::Application::windowWidth, brls::Application::windowHeight);
+        }
+#endif
 #elif defined(BOREALIS_USE_DEKO3D)
         videoContext->queueWaitFence(&doneFence);
 #elif defined(BOREALIS_USE_OPENGL)

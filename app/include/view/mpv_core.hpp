@@ -10,20 +10,23 @@
 #include <utils/event.hpp>
 #ifdef MPV_SW_RENDER
 #include <mpv/render.h>
-#elif defined(BOREALIS_USE_D3D11)
-#include <mpv/render_d3d11.h>
-#elif defined(BOREALIS_USE_DEKO3D)
+#else
+#if defined(BOREALIS_USE_DEKO3D)
 #include <mpv/render_dk3d.h>
 #elif defined(BOREALIS_USE_GXM)
 #include <mpv/render.h>
 #include <mpv/render_gxm.h>
 #include <nanovg_gxm_utils.h>
 #else
+#if defined(BOREALIS_USE_D3D11)
+#include <mpv/render_d3d11.h>
+#endif
 #include <mpv/render_gl.h>
 #if defined(__PSV__) || defined(__PS4__)
 #include <GLES2/gl2.h>
 #else
 #include <glad/glad.h>
+#endif
 #endif
 #endif
 
@@ -230,13 +233,6 @@ private:
         {MPV_RENDER_PARAM_BLOCK_FOR_TARGET_TIME, &block_for_target_time},
         {MPV_RENDER_PARAM_INVALID, nullptr},
     };
-#elif defined(BOREALIS_USE_D3D11)
-    mpv_d3d11_fbo mpv_fbo;
-    mpv_render_param mpv_params[3] = {
-        {MPV_RENDER_PARAM_D3D11_FBO, &mpv_fbo},
-        {MPV_RENDER_PARAM_BLOCK_FOR_TARGET_TIME, &block_for_target_time},
-        {MPV_RENDER_PARAM_INVALID, nullptr},
-    };
 #elif defined(BOREALIS_USE_DEKO3D)
     DkFence doneFence{};
     DkFence readyFence{};
@@ -271,15 +267,26 @@ private:
         {MPV_RENDER_PARAM_INVALID, nullptr},
     };
 #else
+    mpv_render_param *mpv_params = nullptr;
+#if defined(BOREALIS_USE_D3D11)
+    mpv_d3d11_fbo d3d11_fbo;
+    mpv_render_param d3d11_params[3] = {
+        {MPV_RENDER_PARAM_D3D11_FBO, &d3d11_fbo},
+        {MPV_RENDER_PARAM_BLOCK_FOR_TARGET_TIME, &block_for_target_time},
+        {MPV_RENDER_PARAM_INVALID, nullptr},
+    };
+#endif
+#if defined(BOREALIS_USE_OPENGL)
     GLint default_framebuffer = 0;
-    mpv_opengl_fbo mpv_fbo;
+    mpv_opengl_fbo opengl_fbo{};
     int flip_y{1};
-    mpv_render_param mpv_params[4] = {
-        {MPV_RENDER_PARAM_OPENGL_FBO, &mpv_fbo},
+    mpv_render_param opengl_params[4] = {
+        {MPV_RENDER_PARAM_OPENGL_FBO, &opengl_fbo},
         {MPV_RENDER_PARAM_FLIP_Y, &flip_y},
         {MPV_RENDER_PARAM_BLOCK_FOR_TARGET_TIME, &block_for_target_time},
         {MPV_RENDER_PARAM_INVALID, nullptr},
     };
+#endif
 #endif
 #if defined(MPV_RENDER_TICKING)
     std::atomic<bool> render_pending{false};
