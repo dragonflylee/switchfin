@@ -4,21 +4,27 @@
 
 ### Added
 
-* favorite: add a "Favorites" tab, grouped by media type
-* movie/series: show original title, tagline, tags, studios, provider links and stream info
+* favorite: add a "Favorites" tab, grouped by media type (#298) @dragonflylee
+* movie/series: complete detail page with metadata, crew, original title, tagline, tags, studios, provider links (IMDb/TMDB/TVDB) and stream info
 * album: show track count, total duration and genres
-* textbox: truncate with an ellipsis when the text exceeds `maxRows`
-* keybind: bind remote control media keys (play/pause, prev, next, stop, home, refresh) and the back key
-* player: control playback with remote control media keys @dragonflylee
+* player: support remote control back and media keys (play/pause, prev, next, stop) as playback controls and bindable shortcuts
+* player: make mpv `video-latency-hacks` configurable (#296) @NotTimm
+* danmaku: smooth scrolling text with subpixel NanoVG rendering
+* theme: load JSON theme files, tint icons and color the bottom bar by theme (#300, #309) @NotTimm
+* psv: follow the player quality menu for max resolution (#295) @NotTimm
 
 ### Fixed
 
 * http: reuse connections between requests to speed up image and API loading
 * image: request artwork at the laid-out size, snapped to 32 px to reuse cache
-* detail: keep poster and logo aspect ratio, add a 720p layout branch
-* music/people: drop the duplicate cover request on construction
-* detail: route D-pad down from every action button to the cast row
-* home: use a shorter card height for home video libraries
+* detail: keep poster and logo aspect ratio, add a 720p layout, route D-pad down from action buttons to the cast row and use a shorter card height for home video libraries
+* player: map mpv track ids in the subtitle/audio selectors (#290) @NotTimm
+* mpv: read the system language on Switch and Vita
+* vita: report storage space via `sceAppMgrGetDevInfo` on `ux0:`
+
+### Performance
+
+* psv/mpv: pool CDRAM blocks for the hw decoder, render mpv frames before the UI frame on GXM (#288) and pass `BLOCK_FOR_TARGET_TIME=0` to all render backends @NotTimm
 
 ## [0.9.6]
 
