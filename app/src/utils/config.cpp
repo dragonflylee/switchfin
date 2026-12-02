@@ -150,6 +150,9 @@ std::unordered_map<AppConfig::Item, AppConfig::Option> AppConfig::settingMap = {
     {KEY_VIDEO_SPEED, {"key_video_speed"}},
     {KEY_VIDEO_OSD, {"key_video_osd"}},
     {KEY_VIDEO_PAUSE, {"key_video_pause"}},
+    {KEY_PLAY_PAUSE, {"key_play_pause"}},
+    {KEY_PLAY_PREV, {"key_play_prev"}},
+    {KEY_PLAY_NEXT, {"key_play_next"}},
 };
 
 static std::string generateDeviceId() {
@@ -409,6 +412,9 @@ bool AppConfig::init() {
     KeyBind::setRewind(this->getItem(KEY_REWIND, std::string{"["}));
     KeyBind::setVideoOsd(this->getItem(KEY_VIDEO_OSD, std::string{"o"}));
     KeyBind::setVideoPause(this->getItem(KEY_VIDEO_PAUSE, std::string{"space"}));
+    KeyBind::setPlayPause(this->getItem(KEY_PLAY_PAUSE, std::string{"play"}));
+    KeyBind::setPlayPrev(this->getItem(KEY_PLAY_PREV, std::string{"prev"}));
+    KeyBind::setPlayNext(this->getItem(KEY_PLAY_NEXT, std::string{"next"}));
 
     // 初始化一些在创建窗口之后才能初始化的内容
     brls::Application::getWindowCreationDoneEvent()->subscribe([this]() {

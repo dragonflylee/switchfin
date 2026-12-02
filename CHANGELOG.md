@@ -8,6 +8,8 @@
 * movie/series: show original title, tagline, tags, studios, provider links and stream info
 * album: show track count, total duration and genres
 * textbox: truncate with an ellipsis when the text exceeds `maxRows`
+* keybind: bind remote control media keys (play/pause, prev, next, stop, home, refresh) and the back key
+* player: control playback with remote control media keys @dragonflylee
 
 ### Fixed
 

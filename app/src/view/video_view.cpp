@@ -291,27 +291,34 @@ VideoView::VideoView() {
     this->btnClose->addGestureRecognizer(new brls::TapGestureRecognizer(this->btnClose));
 
     /// 播放控制
-    this->btnBackward->registerClickAction([this](...) {
+    auto prevAction = [this](brls::View*) {
         this->playIndexEvent.fire(--this->playIndex);
         return true;
-    });
+    };
+    this->btnBackward->registerClickAction(prevAction);
     this->btnBackward->addGestureRecognizer(new brls::TapGestureRecognizer(this->btnBackward));
 
-    this->btnForward->registerClickAction([this](...) {
+    auto nextAction = [this](brls::View*) {
         this->playIndexEvent.fire(++this->playIndex);
         return true;
-    });
+    };
+    this->btnForward->registerClickAction(nextAction);
     this->btnForward->addGestureRecognizer(new brls::TapGestureRecognizer(this->btnForward));
 
-    this->registerActions(
-        "main/player/toggle"_i18n, brls::BUTTON_A, KeyBind::getVideoPause(), [this](brls::View* view) {
-            CHECK_OSD(true);
-            MPVCore::instance().togglePlay();
-            if (MPVCore::OSD_ON_TOGGLE) {
-                this->showOSD(true);
-            }
-            return true;
-        });
+    auto togglePlayAction = [this](brls::View* view) {
+        CHECK_OSD(true);
+        MPVCore::instance().togglePlay();
+        if (MPVCore::OSD_ON_TOGGLE) {
+            this->showOSD(true);
+        }
+        return true;
+    };
+    this->registerActions("main/player/toggle"_i18n, brls::BUTTON_A, KeyBind::getVideoPause(), togglePlayAction);
+
+    /// 媒体键: 播放/暂停、上一集、下一集
+    this->registerAction(KeyBind::getPlayPause(), togglePlayAction);
+    this->registerAction(KeyBind::getPlayPrev(), prevAction);
+    this->registerAction(KeyBind::getPlayNext(), nextAction);
 
     /// 视频详情信息
     this->profile = new VideoProfile();

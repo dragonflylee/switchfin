@@ -124,6 +124,9 @@ public:
         KEY_VIDEO_SPEED,    // 视频倍速菜单快捷键
         KEY_VIDEO_OSD,      // 切换OSD显示
         KEY_VIDEO_PAUSE,    // 视频播放暂停快捷键
+        KEY_PLAY_PAUSE,     // 播放/暂停媒体键
+        KEY_PLAY_PREV,      // 播放上一集媒体键
+        KEY_PLAY_NEXT,      // 播放下一集媒体键
     };
 
     AppConfig() = default;

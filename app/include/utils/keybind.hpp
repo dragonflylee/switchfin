@@ -57,4 +57,10 @@ public:
     DECL_KEYBIND(VideoOsd);
     // 视频播放暂停
     DECL_KEYBIND(VideoPause);
+    // 播放/暂停 (媒体键)
+    DECL_KEYBIND(PlayPause);
+    // 播放上一集 (媒体键)
+    DECL_KEYBIND(PlayPrev);
+    // 播放下一集 (媒体键)
+    DECL_KEYBIND(PlayNext);
 };

@@ -49,7 +49,16 @@ static std::unordered_map<std::string, brls::BrlsKeyboardScancode> functionMap =
     {"right", brls::BRLS_KBD_KEY_RIGHT},
     {"pause", brls::BRLS_KBD_KEY_PAUSE},
     {"menu", brls::BRLS_KBD_KEY_MENU},
+    {"back", brls::BRLS_KBD_KEY_BACK},
     {"space", brls::BRLS_KBD_KEY_SPACE},
+    /* media keys from remote controls */
+    {"play", brls::BRLS_KBD_KEY_MEDIA_PLAY_PAUSE},
+    {"playpause", brls::BRLS_KBD_KEY_MEDIA_PLAY_PAUSE},
+    {"next", brls::BRLS_KBD_KEY_MEDIA_NEXT},
+    {"prev", brls::BRLS_KBD_KEY_MEDIA_PREV},
+    {"stop", brls::BRLS_KBD_KEY_MEDIA_STOP},
+    {"mediahome", brls::BRLS_KBD_KEY_MEDIA_HOME},
+    {"refresh", brls::BRLS_KBD_KEY_MEDIA_REFRESH},
      /* support literal names of some printable keys */
     {",", brls::BRLS_KBD_KEY_COMMA},
     {".", brls::BRLS_KBD_KEY_PERIOD},
