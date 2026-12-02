@@ -207,7 +207,11 @@
       "connect": "Kết nối",
       "delete": "Xác nhận xoá?",
       "sigin_to": "Đăng nhập vào  {}",
-      "signin": "Đăng nhập"
+      "signin": "Đăng nhập",
+      "discover": "Tìm máy chủ trong LAN",
+      "discovering": "Đang tìm máy chủ Jellyfin…",
+      "discover_empty": "Không tìm thấy máy chủ. Hãy kiểm tra Jellyfin đang chạy và tính năng khám phá đã được bật.",
+      "discover_found": "Đã tìm thấy {} máy chủ"
     },
     "playback": {
       "header": "Phát lại",

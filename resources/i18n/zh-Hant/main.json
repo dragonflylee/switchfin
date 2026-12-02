@@ -207,7 +207,11 @@
       "connect": "連線",
       "delete": "是否刪除？",
       "sigin_to": "登入到 {}",
-      "signin": "登入"
+      "signin": "登入",
+      "discover": "搜尋區域網路伺服器",
+      "discovering": "正在搜尋 Jellyfin 伺服器…",
+      "discover_empty": "找不到伺服器，請確認 Jellyfin 正在執行且已啟用自動發現。",
+      "discover_found": "找到 {} 個伺服器"
     },
     "playback": {
       "header": "播放設定",

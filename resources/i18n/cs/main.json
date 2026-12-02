@@ -207,7 +207,11 @@
       "connect": "Připojit",
       "delete": "Potvrdit smazání?",
       "sigin_to": "Přihlásit se do  {}",
-      "signin": "Přihlásit se"
+      "signin": "Přihlásit se",
+      "discover": "Najít servery v LAN",
+      "discovering": "Hledám servery Jellyfin…",
+      "discover_empty": "Žádné servery nenalezeny. Zkontrolujte, zda Jellyfin běží a zjišťování je zapnuté.",
+      "discover_found": "Nalezeno serverů: {}"
     },
     "playback": {
       "header": "Přehrávání",

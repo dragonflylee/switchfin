@@ -207,7 +207,11 @@
       "connect": "Bağlan",
       "delete": "Silmeyi onaylıyor musunuz?",
       "sigin_to": "{} sunucusuna giriş yap",
-      "signin": "Giriş Yap"
+      "signin": "Giriş Yap",
+      "discover": "LAN'da sunucu bul",
+      "discovering": "Jellyfin sunucuları aranıyor…",
+      "discover_empty": "Sunucu bulunamadı. Jellyfin'in çalıştığını ve keşfin etkin olduğunu kontrol edin.",
+      "discover_found": "{} sunucu bulundu"
     },
     "playback": {
       "header": "Oynatma",
