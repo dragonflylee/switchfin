@@ -207,7 +207,11 @@
       "connect": "Verbinden",
       "delete": "Bist du sicher, dass du diesen Server löschen willst?",
       "sigin_to": "In {} anmelden",
-      "signin": "Anmelden"
+      "signin": "Anmelden",
+      "discover": "Server im LAN suchen",
+      "discovering": "Suche nach Jellyfin-Servern…",
+      "discover_empty": "Keine Server gefunden. Prüfe, ob Jellyfin läuft und die Erkennung aktiviert ist.",
+      "discover_found": "{} Server gefunden"
     },
     "playback": {
       "header": "Wiedergabe",

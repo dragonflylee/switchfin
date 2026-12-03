@@ -207,7 +207,11 @@
       "connect": "Connexion",
       "delete": "Voulez-vous supprimer ?",
       "sigin_to": "Se connecter à {}",
-      "signin": "Se connecter"
+      "signin": "Se connecter",
+      "discover": "Trouver des serveurs sur le LAN",
+      "discovering": "Recherche de serveurs Jellyfin…",
+      "discover_empty": "Aucun serveur trouvé. Vérifiez que Jellyfin est lancé et que la découverte est activée.",
+      "discover_found": "{} serveur(s) trouvé(s)"
     },
     "playback": {
       "header": "Paramètres de lecture",

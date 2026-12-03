@@ -207,7 +207,11 @@
       "connect": "Conectar",
       "delete": "¿Confirmar borrado?",
       "sigin_to": "Conectar a {}",
-      "signin": "Iniciar sesión"
+      "signin": "Iniciar sesión",
+      "discover": "Buscar servidores en la LAN",
+      "discovering": "Buscando servidores Jellyfin…",
+      "discover_empty": "No se encontraron servidores. Comprueba que Jellyfin esté ejecutándose y el descubrimiento activado.",
+      "discover_found": "{} servidor(es) encontrado(s)"
     },
     "playback": {
       "header": "Reproducción",

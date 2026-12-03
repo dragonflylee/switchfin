@@ -207,7 +207,11 @@
       "connect": "Connect",
       "delete": "Confirm to delete?",
       "sigin_to": "Sign In to  {}",
-      "signin": "Sign In"
+      "signin": "Sign In",
+      "discover": "Find servers on LAN",
+      "discovering": "Searching for Jellyfin servers…",
+      "discover_empty": "No servers found. Check that Jellyfin is running and discovery is enabled.",
+      "discover_found": "Found {} server(s)"
     },
     "playback": {
       "header": "Playback",

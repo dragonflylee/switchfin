@@ -1,7 +1,7 @@
 <brls:Box
     width="auto"
     height="auto"
-    alignItems="center"
+    alignItems="flexStart"
     justifyContent="center">
 
     <brls:Box
@@ -9,7 +9,7 @@
         height="auto"
         axis="column"
         alignItems="stretch"
-        paddingTop="50px"
+        paddingTop="150px"
         paddingBottom="50px"
         paddingLeft="75px"
         paddingRight="75px">
@@ -31,6 +31,28 @@
             <brls:DetailCell
                 title="@i18n/main/setting/server/connect"
                 id="server/connect" />
+
+            <brls:Button
+                id="server/discover"
+                style="bordered"
+                marginTop="30"
+                text="@i18n/main/setting/server/discover" />
+
+            <brls:Label
+                id="server/discover/hint"
+                fontSize="20"
+                textColor="@theme/font/grey"
+                marginTop="20" />
+
+            <brls:ScrollingFrame
+                id="server/discover/scroll"
+                height="240"
+                marginTop="10">
+                <brls:Box
+                    id="server/discover/list"
+                    axis="column"
+                    padding="10" />
+            </brls:ScrollingFrame>
 
         </brls:Box>
 

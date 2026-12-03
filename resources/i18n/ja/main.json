@@ -207,7 +207,11 @@
       "connect": "接続",
       "delete": "削除しますか?",
       "sigin_to": "{}にサインアップ",
-      "signin": "サインイン"
+      "signin": "サインイン",
+      "discover": "LAN 内のサーバーを検索",
+      "discovering": "Jellyfin サーバーを検索中…",
+      "discover_empty": "サーバーが見つかりません。Jellyfin が起動中で検出が有効か確認してください。",
+      "discover_found": "{} 台のサーバーが見つかりました"
     },
     "playback": {
       "header": "プレーバック",

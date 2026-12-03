@@ -207,7 +207,11 @@
       "connect": "连接",
       "delete": "是否删除？",
       "sigin_to": "登录至 {}",
-      "signin": "登录"
+      "signin": "登录",
+      "discover": "搜索局域网服务器",
+      "discovering": "正在搜索 Jellyfin 服务器…",
+      "discover_empty": "未找到服务器，请确认 Jellyfin 正在运行且已开启自动发现。",
+      "discover_found": "找到 {} 个服务器"
     },
     "playback": {
       "header": "播放设置",
