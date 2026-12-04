@@ -226,6 +226,18 @@ void PlayerView::playMedia(const uint64_t seekTicks) {
             {"Value", maxAllowedHeight},
             {"IsRequired", false},
         },
+#if defined(__PSV__)
+        // Without a width limit the server keeps the aspect ratio at this
+        // height (966x544 for 16:9), and the Vita's hardware decoder pads the
+        // width to a multiple of 16, which shows as a strip of garbage on the
+        // right. Cap the width at the 16:9 size rounded down to 16 (960 for 544).
+        {
+            {"Condition", "LessThanEqual"},
+            {"Property", "Width"},
+            {"Value", (maxAllowedHeight * 16 / 9) & ~15},
+            {"IsRequired", false},
+        },
+#endif
     };
 
     nlohmann::json profile = {
