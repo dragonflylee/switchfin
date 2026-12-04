@@ -325,6 +325,7 @@ void MediaSeries::doSpecial() {
 }
 
 void MediaSeries::doPlay() {
+    brls::Application::blockInputs();
     std::string query = HTTP::encode_form({
         {"userId", AppConfig::instance().getUserId()},
         {"fields", "MediaSourceCount"},
@@ -333,6 +334,7 @@ void MediaSeries::doPlay() {
     ASYNC_RETAIN
     jellyfin::getJSON<jellyfin::Result<jellyfin::Episode>>(
         [ASYNC_TOKEN](const jellyfin::Result<jellyfin::Episode>& r) {
+            brls::Application::unblockInputs();
             ASYNC_RELEASE
             if (r.Items.size() > 0) {
                 PlayerView* view = new PlayerView(r.Items[0]);
@@ -342,6 +344,7 @@ void MediaSeries::doPlay() {
             }
         },
         [ASYNC_TOKEN](const std::string& ex) {
+            brls::Application::unblockInputs();
             ASYNC_RELEASE
             brls::Logger::warning("MediaSeries doPlay: {}", ex);
             brls::Application::notify(fmt::format("play: {}", ex));
