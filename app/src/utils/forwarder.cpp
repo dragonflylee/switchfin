@@ -96,26 +96,43 @@ bool parse_nsp(std::ifstream& nsp, u64 nsp_size, std::vector<NspEntry>& out) {
     return !out.empty();
 }
 
-// 将 NCA 流式写入 placeholder 并注册。
+// 将 NCA 流式写入 placeholder 并注册。placeholder id 必须由 ncm 生成。
 Result write_nca(NcmContentStorage& cs, const NspEntry& e, std::ifstream& nsp) {
-    const NcmPlaceHolderId ph = *reinterpret_cast<const NcmPlaceHolderId*>(&e.id);
+    NcmPlaceHolderId ph{};
+    Result rc = ncmContentStorageGeneratePlaceHolderId(&cs, &ph);
+    if (R_FAILED(rc)) return rc;
     ncmContentStorageDeletePlaceHolder(&cs, &ph);
-    Result rc = ncmContentStorageCreatePlaceHolder(&cs, &e.id, &ph, e.file_size);
+    if (R_FAILED(rc = ncmContentStorageCreatePlaceHolder(&cs, &e.id, &ph, e.file_size))) return rc;
 
     std::vector<char> buf(0x400000);
     for (u64 off = 0; R_SUCCEEDED(rc) && off < e.file_size;) {
         const u32 chunk = static_cast<u32>(std::min<u64>(buf.size(), e.file_size - off));
         nsp.seekg(e.file_off + off);
         nsp.read(buf.data(), chunk);
-        if (static_cast<u32>(nsp.gcount()) != chunk) return MAKERESULT(Module_Libnx, LibnxError_BadInput);
+        if (static_cast<u32>(nsp.gcount()) != chunk) {
+            rc = MAKERESULT(Module_Libnx, LibnxError_BadInput);
+            break;
+        }
         rc = ncmContentStorageWritePlaceHolder(&cs, &ph, off, buf.data(), chunk);
         off += chunk;
     }
-    if (R_FAILED(rc)) return rc;
 
-    bool has = false;
-    if (R_SUCCEEDED(ncmContentStorageHas(&cs, &has, &e.id)) && has) ncmContentStorageDelete(&cs, &e.id);
-    return ncmContentStorageRegister(&cs, &e.id, &ph);
+    s64 written = 0;
+    if (R_SUCCEEDED(rc) && R_FAILED(rc = ncmContentStorageGetSizeFromPlaceHolderId(&cs, &written, &ph)))
+        rc = MAKERESULT(Module_Libnx, LibnxError_BadInput);
+    if (R_SUCCEEDED(rc) && static_cast<u64>(written) != e.file_size)
+        rc = MAKERESULT(Module_Libnx, LibnxError_BadInput);
+
+    if (R_SUCCEEDED(rc) && hosversionAtLeast(3, 0, 0)) rc = ncmContentStorageFlushPlaceHolder(&cs);
+
+    if (R_SUCCEEDED(rc)) {
+        bool has = false;
+        if (R_SUCCEEDED(ncmContentStorageHas(&cs, &has, &e.id)) && has) ncmContentStorageDelete(&cs, &e.id);
+        rc = ncmContentStorageRegister(&cs, &e.id, &ph);
+    }
+
+    ncmContentStorageDeletePlaceHolder(&cs, &ph);
+    return rc;
 }
 
 // 从已注册的 meta NCA 中读取 cnmt。
@@ -133,7 +150,7 @@ bool read_cnmt(NcmContentStorage& cs, const NcmContentId& meta_id, Bytes& cnmt) 
     s64 total = 0, size = 0;
     bool ok = R_SUCCEEDED(fsFsOpenDirectory(&fs, "/", FsDirOpenMode_ReadFiles, &dir));
     if (ok) {
-        ok = R_SUCCEEDED(fsDirRead(&dir, &total, 1, &entry));
+        ok = R_SUCCEEDED(fsDirRead(&dir, &total, 1, &entry)) && total > 0;
         fsDirClose(&dir);
     }
 
@@ -193,28 +210,29 @@ bool build_meta_data(const Bytes& cnmt, const NcmContentId& meta_id, u64 meta_si
     return true;
 }
 
-// 删除同一 title 下的旧 content meta 记录（含 NCA），避免主屏幕继续指向旧版本
-// （如 0.5.2）导致 "Unable to start software"。keep_meta_id 与本次写入不同时才删数据。
-Result purge_content_meta(NcmContentMetaDatabase& db, NcmContentStorage& cs, u64 title_id,
-                          const NcmContentMetaKey& keep, const NcmContentId& keep_meta_id) {
+// 旧的 content meta 记录及其 meta NCA id。
+struct StaleMeta {
+    NcmContentMetaKey key;
+    NcmContentId meta_id;
+};
+
+// 同一 title 下除 keep 之外的 meta 记录（与本次写入相同的 meta NCA 保留）。
+std::vector<StaleMeta> stale_meta(NcmContentMetaDatabase& db, u64 title_id, const NcmContentMetaKey& keep) {
+    std::vector<StaleMeta> out;
     NcmContentMetaKey keys[16];
     s32 total = 0, written = 0;
-    Result rc = ncmContentMetaDatabaseList(&db, &total, &written, keys, 16, NcmContentMetaType_Unknown,
-                                           title_id, title_id, title_id, NcmContentInstallType_Unknown);
-    if (R_FAILED(rc)) return rc;
+    if (R_FAILED(ncmContentMetaDatabaseList(&db, &total, &written, keys, 16, NcmContentMetaType_Unknown,
+                                            title_id, title_id, title_id, NcmContentInstallType_Unknown)))
+        return out;
 
     for (s32 i = 0; i < written; i++) {
         const NcmContentMetaKey& old = keys[i];
         if (old.id == keep.id && old.version == keep.version && old.type == keep.type) continue;
-
-        NcmContentId content_id{};
-        if (R_SUCCEEDED(ncmContentMetaDatabaseGetContentIdByType(&db, &content_id, &old, NcmContentType_Meta))) {
-            ncmContentMetaDatabaseRemove(&db, &old);
-            if (std::memcmp(content_id.c, keep_meta_id.c, sizeof(content_id.c)) != 0)
-                ncmContentStorageDelete(&cs, &content_id);
-        }
+        StaleMeta stale{old, {}};
+        ncmContentMetaDatabaseGetContentIdByType(&db, &stale.meta_id, &old, NcmContentType_Meta);
+        out.push_back(stale);
     }
-    return 0;
+    return out;
 }
 
 // 推送应用记录（cmd 16）并刷新控制缓存（cmd 404）。
@@ -276,6 +294,7 @@ InstallResult install(int storage_id) {
     NcmContentId meta_id{};
     u64 meta_size = 0;
     PackagedContentMetaHeader hdr{};
+    NcmContentMetaKey key{};
 
     if (R_FAILED(rc = ncmOpenContentStorage(&cs, dest))) {
         error = Error::OpenStorage;
@@ -303,30 +322,35 @@ InstallResult install(int storage_id) {
         if (error == Error::Ok && R_FAILED(rc = ncmOpenContentMetaDatabase(&db, dest))) {
             error = Error::MetaDb;
         } else if (error == Error::Ok) {
-            const NcmContentMetaKey key{hdr.title_id, hdr.version, static_cast<NcmContentMetaType>(hdr.type),
-                                        NcmContentInstallType_Full, {}};
+            key = NcmContentMetaKey{hdr.title_id, hdr.version, static_cast<NcmContentMetaType>(hdr.type),
+                                    NcmContentInstallType_Full, {}};
             Bytes meta_data;
 
             rc = MAKERESULT(Module_Libnx, LibnxError_BadInput);
             if (build_meta_data(cnmt, meta_id, meta_size, meta_data)) {
-                if (R_SUCCEEDED(purge_content_meta(db, cs, hdr.title_id, key, meta_id)))
-                    rc = ncmContentMetaDatabaseSet(&db, &key, meta_data.data(), meta_data.size());
+                for (const auto& s : stale_meta(db, hdr.title_id, key)) {
+                    ncmContentMetaDatabaseRemove(&db, &s.key);
+                    if (std::memcmp(s.meta_id.c, meta_id.c, sizeof(s.meta_id.c)) != 0)
+                        ncmContentStorageDelete(&cs, &s.meta_id);
+                }
+                if (R_SUCCEEDED(rc = ncmContentMetaDatabaseSet(&db, &key, meta_data.data(), meta_data.size())))
+                    rc = ncmContentMetaDatabaseCommit(&db);
             }
-            if (R_SUCCEEDED(rc)) rc = ncmContentMetaDatabaseCommit(&db);
             ncmContentMetaDatabaseClose(&db);
 
-            if (R_FAILED(rc)) {
-                error = Error::MetaDb;
-            } else if (R_FAILED(rc = am_rc)) {
-                error = Error::AmUnavailable;
-            } else if (R_FAILED(rc = push_application_record(am, hdr.title_id, key, static_cast<u8>(storage_id)))) {
-                // 仅推送应用记录（与 nspmini 一致）。切勿调用 nsDeleteApplicationEntity，
-                // 否则会清除同 title 的存档注册，导致重装后提示“应用数据损坏”。
-                error = Error::AppRecord;
-            }
+            if (R_FAILED(rc)) error = Error::MetaDb;
         }
 
         ncmContentStorageClose(&cs);
+    }
+
+    // 应用记录必须在 ncm 会话关闭之前推送。
+    if (error == Error::Ok) {
+        if (R_FAILED(rc = am_rc)) {
+            error = Error::AmUnavailable;
+        } else if (R_FAILED(rc = push_application_record(am, hdr.title_id, key, static_cast<u8>(storage_id)))) {
+            error = Error::AppRecord;
+        }
     }
 
     if (R_SUCCEEDED(am_rc) && hosversionAtLeast(3, 0, 0)) serviceClose(&am);
