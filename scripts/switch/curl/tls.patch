@@ -123,10 +123,10 @@ index 41587c7f4768..c99c1e1252cd 100644
  
 diff --git a/lib/vtls/libnx.c b/lib/vtls/libnx.c
 new file mode 100644
-index 000000000000..e8998435f272
+index 000000000000..9341cd0ad0d8
 --- /dev/null
 +++ b/lib/vtls/libnx.c
-@@ -0,0 +1,869 @@
+@@ -0,0 +1,886 @@
 +/***************************************************************************
 + *                                  _   _ ____  _
 + *  Project                     ___| | | |  _ \| |
@@ -187,6 +187,12 @@ index 000000000000..e8998435f272
 +};
 +
 +#define BACKEND ((struct libnx_ssl_backend_data *)connssl->backend)
++
++static void libnx_cleanup_backend(struct libnx_ssl_backend_data *backend)
++{
++  sslConnectionClose(&backend->conn);
++  sslContextClose(&backend->context);
++}
 +
 +/* ALPN is only needed when HTTP/2 is available */
 +#ifdef USE_NGHTTP2
@@ -425,8 +431,10 @@ index 000000000000..e8998435f272
 +  }
 +
 +  rc = sslCreateContext(&BACKEND->context, ssl_version);
-+  if(R_FAILED(rc))
++  if(R_FAILED(rc)) {
++    failf(data, "libnx: sslCreateContext failed - 0x%X", R_VALUE(rc));
 +    return CURLE_SSL_CONNECT_ERROR;
++  }
 +
 +  /* give application a chance to interfere with context set up. */
 +  if(data->set.ssl_fsslctx) {
@@ -434,6 +442,7 @@ index 000000000000..e8998435f272
 +                                   data->set.ssl_fsslctxp);
 +    if(ret) {
 +      failf(data, "error signaled by ssl ctx callback");
++      libnx_cleanup_backend(BACKEND);
 +      return ret;
 +    }
 +  }
@@ -513,8 +522,12 @@ index 000000000000..e8998435f272
 +  if(R_SUCCEEDED(rc)) {
 +    ret = socketSslConnectionSetSocketDescriptor(&BACKEND->conn, (int)sockfd);
 +    /* errno==ENOENT means ssl-service keeps the original fd; not an error. */
-+    if(ret == -1 && errno != ENOENT)
++    if(ret == -1 && errno != ENOENT) {
++      failf(data, "libnx: socketSslConnectionSetSocketDescriptor failed - "
++            "ret: %d errno: %d", ret, errno);
++      libnx_cleanup_backend(BACKEND);
 +      return CURLE_SSL_CONNECT_ERROR;
++    }
 +  }
 +
 +  /* Requires a successful SetSocketDescriptor above. The default is
@@ -559,6 +572,7 @@ index 000000000000..e8998435f272
 +                                SslOptionType_EnableAlpn, TRUE);
 +    if(R_FAILED(rc)) {
 +      failf(data, "Failed enabling ALPN, rc=0x%X", R_VALUE(rc));
++      libnx_cleanup_backend(BACKEND);
 +      return CURLE_SSL_CONNECT_ERROR;
 +    }
 +
@@ -580,6 +594,7 @@ index 000000000000..e8998435f272
 +                                       size);
 +    if(R_FAILED(rc)) {
 +      failf(data, "Failed setting ALPN protocols, rc=0x%X", R_VALUE(rc));
++      libnx_cleanup_backend(BACKEND);
 +      return CURLE_SSL_CONNECT_ERROR;
 +    }
 +  }
@@ -587,6 +602,7 @@ index 000000000000..e8998435f272
 +
 +  if(R_FAILED(rc)) {
 +    failf(data, "libnx: connection setup failed, rc=0x%X", R_VALUE(rc));
++    libnx_cleanup_backend(BACKEND);
 +    return CURLE_SSL_CONNECT_ERROR;
 +  }
 +
@@ -656,6 +672,7 @@ index 000000000000..e8998435f272
 +      failf(data, "libnx: TLS handshake failed, rc=0x%X (module=%u desc=%u)",
 +            R_VALUE(rc), (unsigned)R_MODULE(R_VALUE(rc)),
 +            (unsigned)R_DESCRIPTION(R_VALUE(rc)));
++      libnx_cleanup_backend(BACKEND);
 +      return CURLE_SSL_CONNECT_ERROR;
 +    }
 +  }
