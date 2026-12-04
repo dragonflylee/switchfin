@@ -4,8 +4,8 @@
 #include <borealis/core/logger.hpp>
 #include <borealis/core/thread.hpp>
 #include <fmt/format.h>
-#include <algorithm>
 #include <chrono>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -16,7 +16,8 @@ static constexpr auto MAX_AGE = std::chrono::hours(1);
 // Ask for 70% of the measured rate: a deliberate safety margin, so that a
 // stream close to the measured rate doesn't buffer on a fluctuating link.
 static constexpr int64_t MARGIN_PERCENT = 70;
-static constexpr int64_t MAX_BITRATE = 120000000;
+// A timed-out test still measures the link if at least this much arrived.
+static constexpr size_t MIN_PARTIAL_BYTES = 64 * 1024;
 
 static std::string resultKey;
 static int64_t result = 0;
@@ -32,13 +33,26 @@ static std::string currentKey() {
 static int64_t measureBitrate(const std::string& url, const HTTP::Header& header) {
     size_t size = 1000000;
     for (int i = 0; i < 2; i++) {
+        std::ostringstream body;
+        HTTP s;
+        HTTP::set_option(s, header, HTTP::Timeout{10000});
         auto start = std::chrono::steady_clock::now();
-        std::string data = HTTP::get(fmt::format("{}/Playback/BitrateTest?size={}", url, size), header,
-            HTTP::Timeout{10000});
+        bool complete = true;
+        try {
+            s._get(fmt::format("{}/Playback/BitrateTest?size={}", url, size), &body);
+        } catch (const std::exception& ex) {
+            // A slow link runs out of time: what arrived until then is still a
+            // measurement (a low one), unlike no connection at all.
+            if (body.tellp() < static_cast<std::streamoff>(MIN_PARTIAL_BYTES)) throw;
+            brls::Logger::info("Bitrate test cut short ({}), using the partial download", ex.what());
+            complete = false;
+        }
         double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
-        if (data.size() < size / 2 || seconds <= 0) return 0;
-        int64_t bps = static_cast<int64_t>(data.size() * 8 / seconds);
-        brls::Logger::info("Bitrate test: {} bytes in {:.2f}s = {:.1f} Mbps", data.size(), seconds, bps / 1e6);
+        size_t bytes = static_cast<size_t>(body.tellp());
+        if ((complete && bytes < size / 2) || seconds <= 0) return 0;
+        int64_t bps = static_cast<int64_t>(bytes * 8 / seconds);
+        brls::Logger::info("Bitrate test: {} bytes in {:.2f}s = {:.1f} Mbps", bytes, seconds, bps / 1e6);
+        if (!complete) return bps;
         // a sample that arrives too quickly is dominated by latency: retry bigger
         if (seconds >= 1.0 || i == 1) return bps;
         size = 3000000;
@@ -54,13 +68,15 @@ static void flush(int64_t value) {
 
 static void finish(const std::string& key, int64_t bps) {
     running = false;
+    // A failed test isn't kept: the next request measures again instead of
+    // reusing the failure.
     resultKey = key;
-    result = bps > 0 ? std::min(bps * MARGIN_PERCENT / 100, MAX_BITRATE) : -1;
+    result = bps > 0 ? bps * MARGIN_PERCENT / 100 : 0;
     resultTime = std::chrono::steady_clock::now();
 
     // the server or user changed while testing: the waiting players need a new result
     if (key != currentKey() && !pending.empty()) return start();
-    flush(result);
+    flush(result > 0 ? result : -1);
 }
 
 int64_t cached() {

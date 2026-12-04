@@ -14,11 +14,12 @@ void start();
 
 // Calls cb on the main thread with the result: the bitrate to request (> 0),
 // or -1 if the test failed. Right away if a fresh result exists, otherwise
-// when the running (or a newly started) test finishes.
+// when the running (or a newly started) test finishes. A failed test is not
+// kept, so the next call measures again.
 void request(std::function<void(int64_t)> cb);
 
-// The fresh result for the current server and user (> 0, or -1 if the test
-// failed), or 0 if there is none.
+// The fresh result for the current server and user (> 0), or 0 if there is
+// none (never measured, too old, or the last test failed).
 int64_t cached();
 
 }  // namespace bandwidth

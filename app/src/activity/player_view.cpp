@@ -177,11 +177,13 @@ bool PlayerView::playIndex(int index) {
 }
 
 void PlayerView::playMedia(const uint64_t seekTicks) {
-    // Auto: wait for the bandwidth test if it hasn't finished yet
+    // Auto: wait for the bandwidth test if there is no fresh result. If it
+    // can't measure at all, the server can't be reached to play either.
     if (MPVCore::VIDEO_QUALITY <= 0 && bandwidth::cached() == 0) {
         ASYNC_RETAIN
-        bandwidth::request([ASYNC_TOKEN, seekTicks](int64_t) {
+        bandwidth::request([ASYNC_TOKEN, seekTicks](int64_t bps) {
             ASYNC_RELEASE
+            if (bps <= 0) return Dialog::show("main/player/error"_i18n, []() { VideoView::close(); });
             this->playMedia(seekTicks);
         });
         return;
@@ -189,15 +191,12 @@ void PlayerView::playMedia(const uint64_t seekTicks) {
 
 #if defined(__PS4__)
     int maxAllowedHeight = 1080;
-    const int64_t fallbackBitrate = 8000000;
 #elif defined(__PSV__)
     // Like other platforms use the window size: by default don't ask for
     // more than the 960x544 screen can show (less to stream and decode).
     int maxAllowedHeight = 544;
-    const int64_t fallbackBitrate = 4000000;
 #else
     int maxAllowedHeight = brls::Application::windowHeight;
-    const int64_t fallbackBitrate = 120000000;
 #endif
     if (MPVCore::VIDEO_QUALITY <= 0) {
     } else if (MPVCore::VIDEO_QUALITY <= 420000) {
@@ -216,10 +215,9 @@ void PlayerView::playMedia(const uint64_t seekTicks) {
 #endif
     }
     // Auto: the measured bandwidth to the server (it already reflects the Wi-Fi
-    // or Ethernet link); the platform default only when the test failed.
-    // What the device can decode is limited by the conditions below instead.
+    // or Ethernet link). What the device can decode is limited by the
+    // conditions below instead.
     int64_t autoBitrate = bandwidth::cached();
-    if (autoBitrate <= 0) autoBitrate = fallbackBitrate;
 
     nlohmann::json conditions = {
 #if defined(__PSV__)
