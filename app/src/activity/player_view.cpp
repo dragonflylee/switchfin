@@ -501,6 +501,9 @@ bool PlayerView::toggleQuality() {
     static std::set<std::string> codecs = {"hevc", "av1", "vp9"};
     std::vector<std::string> options = {"main/player/auto"_i18n};
     std::vector<int64_t> values = {0};
+    // show what Auto currently asks for
+    int64_t measured = bandwidth::cached();
+    if (measured > 0) options[0] = fmt::format("{} ({:.1f} Mbps)", options[0], measured / 1e6);
     int64_t videoBitRate = this->stream.Bitrate;
     if (videoBitRate <= 20000000) {
         for (const auto& stream : this->stream.MediaStreams) {
@@ -529,6 +532,8 @@ bool PlayerView::toggleQuality() {
     brls::Dropdown* dropdown = new brls::Dropdown(
         "main/player/quality"_i18n, options,
         [values](int selected) {
+            // picking Auto measures the bandwidth again before the stream restarts
+            if (values[selected] <= 0) bandwidth::reset();
             MPVCore::VIDEO_QUALITY = values[selected];
             MPVCore::instance().getCustomEvent()->fire(QUALITY_CHANGE, nullptr);
             return true;

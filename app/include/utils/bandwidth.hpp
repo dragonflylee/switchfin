@@ -18,6 +18,10 @@ void start();
 // kept, so the next call measures again.
 void request(std::function<void(int64_t)> cb);
 
+// Drops the current result, so the next request measures again (picking
+// Auto in the player). Does nothing while a test is running.
+void reset();
+
 // The fresh result for the current server and user (> 0), or 0 if there is
 // none (never measured, too old, or the last test failed).
 int64_t cached();

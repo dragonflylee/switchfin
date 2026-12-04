@@ -85,6 +85,11 @@ int64_t cached() {
     return result;
 }
 
+void reset() {
+    if (running) return;  // a test is already measuring the link right now
+    result = 0;
+}
+
 void start() {
     if (running || cached() != 0) return;
     auto& c = AppConfig::instance();
