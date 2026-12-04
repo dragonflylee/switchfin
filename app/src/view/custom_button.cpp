@@ -17,6 +17,7 @@ CustomButton::CustomButton() {
 
     this->registerFilePathXMLAttribute("icon", [this](std::string value) {
         this->iconDefault = value;
+        this->icon->setTintColor(brls::Application::getTheme()["icon/default"]);
         this->icon->setVisibility(brls::Visibility::VISIBLE);
         this->icon->setImageFromSVGFile(value);
     });
@@ -28,13 +29,17 @@ brls::View* CustomButton::create() { return new CustomButton(); }
 
 void CustomButton::onFocusLost() {
     this->focusEvent.fire(false);
+    brls::Theme theme = brls::Application::getTheme();
+    this->icon->setTintColor(theme["icon/default"]);
     this->icon->setImageFromSVGFile(this->iconDefault);
     Box::onFocusLost();
 }
 
 void CustomButton::onFocusGained() {
     this->focusEvent.fire(true);
-    this->icon->setImageFromSVGFile(this->iconDefault, "icon/active");
+    brls::Theme theme = brls::Application::getTheme();
+    this->icon->setTintColor(theme["icon/active"]);
+    this->icon->setImageFromSVGFile(this->iconDefault);
     Box::onFocusGained();
 }
 

@@ -573,6 +573,7 @@ const std::string autoSidebarItemXML = R"xml(
                 wireframe="false"
                 visibility="gone"
                 id="autoSidebar/item_icon"
+                color="@theme/icon/default"
                 width="34"
                 height="34"/>
 
@@ -639,6 +640,7 @@ const std::string autoSidebarItemPlainXML = R"xml(
                 wireframe="false"
                 visibility="gone"
                 id="autoSidebar/item_icon"
+                color="@theme/icon/default"
                 width="26"
                 height="26"/>
 
@@ -763,8 +765,10 @@ void AutoSidebarItem::setActive(bool active) {
         this->label->setTextColor(this->tabItemActiveTextColor);
 
         if (this->icon->getVisibility() == brls::Visibility::VISIBLE) {
-            if (!this->iconDefault.empty())
-                this->icon->setImageFromSVGFile(this->iconDefault, "icon/active");
+            if (!this->iconDefault.empty()) {
+                this->icon->setTintColor(theme["icon/active"]);
+                this->icon->setImageFromSVGFile(this->iconDefault);
+            }
         }
     } else {
         if (this->tabStyle == AutoTabBarStyle::ACCENT)
@@ -774,8 +778,10 @@ void AutoSidebarItem::setActive(bool active) {
         }
         this->label->setTextColor(theme["brls/text"]);
 
-        if (this->icon->getVisibility() == brls::Visibility::VISIBLE && !this->iconDefault.empty())
+        if (this->icon->getVisibility() == brls::Visibility::VISIBLE && !this->iconDefault.empty()) {
+            this->icon->setTintColor(theme["icon/default"]);
             this->icon->setImageFromSVGFile(this->iconDefault);
+        }
     }
 
     this->active = active;

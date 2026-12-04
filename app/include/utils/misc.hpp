@@ -21,6 +21,8 @@ namespace brls {
 class Label;
 }  // namespace brls
 
+struct NVGcolor;
+
 namespace misc {
 
 std::string sec2Time(int64_t t);
@@ -40,6 +42,9 @@ brls::Label* providerLink(const std::string& key, const std::string& id, bool is
 std::string randHex(const int len);
 
 std::string hexEncode(const unsigned char* data, size_t len);
+
+/// Convert a color to the #RRGGBB form used inside SVG markup
+std::string colorHex(const NVGcolor& color);
 
 void split(const std::string& data, std::vector<std::string>& result, char seq);
 

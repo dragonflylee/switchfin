@@ -4,6 +4,7 @@
 #include <borealis/core/touch/tap_gesture.hpp>
 #include <borealis/views/label.hpp>
 #include <borealis/core/i18n.hpp>
+#include <nanovg.h>
 #include <fmt/chrono.h>
 #include <fmt/ranges.h>
 #include <random>
@@ -265,6 +266,14 @@ std::string misc::hexEncode(const unsigned char* data, size_t len) {
     for (size_t i = 0; i < len; i++) {
         ss << std::hex << std::setw(2) << std::setfill('0') << (int)data[i];
     }
+    return ss.str();
+}
+
+std::string misc::colorHex(const NVGcolor& color) {
+    std::stringstream ss;
+    ss << '#' << std::hex << std::uppercase << std::setw(2) << std::setfill('0')
+       << (int)(color.r * 255.0f + 0.5f) << std::setw(2) << (int)(color.g * 255.0f + 0.5f) << std::setw(2)
+       << (int)(color.b * 255.0f + 0.5f);
     return ss.str();
 }
 

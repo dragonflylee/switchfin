@@ -6,6 +6,7 @@
 #include "view/svg_image.hpp"
 
 VideoProgressSlider::VideoProgressSlider() {
+    brls::Theme theme = brls::Application::getTheme();
     input = brls::Application::getPlatform()->getInputManager();
 
     line = new brls::Rectangle();
@@ -26,6 +27,7 @@ VideoProgressSlider::VideoProgressSlider() {
     lineEmpty->setCornerRadius(3.5f);
 
     pointerIcon->setDimensions(22, 22);
+    pointerIcon->setTintColor(theme["icon/active"]);
     pointerIcon->setImageFromSVGRes("icon/ico-circle.svg");
 
     pointer->setDimensions(30, 30);
@@ -42,8 +44,6 @@ VideoProgressSlider::VideoProgressSlider() {
     addView(pointer);
     addView(line);
     addView(lineEmpty);
-
-    brls::Theme theme = brls::Application::getTheme();
 
     line->setColor(theme["brls/slider/line_filled"]);
     lineEmpty->setColor(theme["brls/slider/line_empty"]);

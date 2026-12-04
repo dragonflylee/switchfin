@@ -3,84 +3,78 @@
 //
 
 #include "view/svg_image.hpp"
+#include "utils/misc.hpp"
 #include <borealis/core/cache_helper.hpp>
 #include <fstream>
 #include <sstream>
 
-/// Replace the two colors the bundled icons are drawn with
-static std::string tintIcon(std::string svg, const std::string& tint) {
-    auto theme = brls::Application::getTheme();
-    auto hex = [](NVGcolor c) {
-        return fmt::format("#{:02X}{:02X}{:02X}", (int)(c.r * 255.0f + 0.5f), (int)(c.g * 255.0f + 0.5f),
-            (int)(c.b * 255.0f + 0.5f));
-    };
-    const std::pair<const char*, std::string> swaps[] = {
-        {"#61666D", hex(theme[tint])},
-        {"#028087", hex(theme["icon/active"])},
-    };
-    for (auto& [from, to] : swaps) {
-        for (size_t pos = 0; (pos = svg.find(from, pos)) != std::string::npos; pos += to.size()) svg.replace(pos, 7, to);
-    }
+/// Replace the color the bundled icons are drawn with
+static std::string tintIcon(std::string svg, const NVGcolor& tint) {
+    const std::string from = "white";
+    const std::string to = misc::colorHex(tint);
+    for (size_t pos = 0; (pos = svg.find(from, pos)) != std::string::npos; pos += to.size()) svg.replace(pos, from.size(), to);
     return svg;
 }
 
 SVGImage::SVGImage() {
+    // Attribute order matters: `color` must be declared before `svg` in XML
+    this->registerColorXMLAttribute("color", [this](const NVGcolor value) { this->setTintColor(value); });
+
     this->registerFilePathXMLAttribute("svg", [this](const std::string& value) { this->setImageFromSVGFile(value); });
 
-    // 交给缓存自动处理纹理的删除
+    // Let the texture cache handle texture deletion
     this->setFreeTexture(false);
 
-    // 改变窗口大小时自动更新纹理
+    // Refresh the texture when the window size changes
     subscription = brls::Application::getWindowSizeChangedEvent()->subscribe([this]() {
         if (!filePath.empty()) {
-            // 调整窗口大小可能发生在布局中，此时重绘会重入 invalidate() 导致崩溃，延迟到下一帧
+            // Window resizing may happen during layout; redrawing here would re-enter invalidate() and crash, so defer to the next frame
             brls::sync([this]() {
                 if (filePath.empty()) return;
                 brls::Visibility v = getVisibility();
                 this->setVisibility(brls::Visibility::VISIBLE);
-                setImageFromSVGFile(filePath, tint);
+                setImageFromSVGFile(filePath);
                 this->setVisibility(v);
             });
         }
     });
 }
 
-/// Only the highlighted variant needs its own texture cache entry
-static std::string tintCacheKey(const std::string& key, const std::string& tint) {
-    return tint == "icon/default" ? key : key + "#" + tint;
+/// Textures are keyed by resource path + color, so each tint keeps its own cache entry
+static std::string tintCacheKey(const std::string& key, const NVGcolor& tint) {
+    return key + misc::colorHex(tint);
 }
 
-void SVGImage::setImageFromSVGRes(const std::string& value, const std::string& tint) {
+void SVGImage::setImageFromSVGRes(const std::string& value) {
 #ifdef USE_LIBROMFS
     filePath = value;
-    this->tint = tint;
-    auto cacheKey = tintCacheKey("@res/" + value, tint);
+    auto cacheKey = tintCacheKey("@res/" + value, this->tintColor);
     if (checkCache(cacheKey) > 0) return;
     auto& image = romfs::get(value);
-    this->loadSVG(cacheKey, std::string((const char*)image.data(), image.size()), tint);
+    this->loadSVG(cacheKey, std::string((const char*)image.data(), image.size()));
 #else
-    this->setImageFromSVGFile(std::string(BRLS_RESOURCES) + value, tint);
+    this->setImageFromSVGFile(std::string(BRLS_RESOURCES) + value);
 #endif
 }
 
-void SVGImage::setImageFromSVGFile(const std::string& value, const std::string& tint) {
+void SVGImage::setImageFromSVGFile(const std::string& value) {
     filePath = value;
-    this->tint = tint;
 #ifdef USE_LIBROMFS
-    if (value.rfind("@res/", 0) == 0) return this->setImageFromSVGRes(value.substr(5), tint);
+    if (value.rfind("@res/", 0) == 0) return this->setImageFromSVGRes(value.substr(5));
 #endif
-    // Only the highlighted variant needs its own texture cache entry
-    auto cacheKey = tintCacheKey(value, tint);
+    // Textures are keyed by resource path + color, so each tint keeps its own cache entry
+    auto cacheKey = tintCacheKey(value, this->tintColor);
     if (checkCache(cacheKey) > 0) return;
 
     std::ifstream in(value, std::ios::binary);
     std::stringstream ss;
     ss << in.rdbuf();
-    this->loadSVG(cacheKey, ss.str(), tint);
+    this->loadSVG(cacheKey, ss.str());
 }
 
 void SVGImage::setImageFromSVGString(const std::string& value) {
-    this->document = lunasvg::Document::loadFromData(value);
+    // Content varies per call, so it cannot be cached under a fixed key; regenerate the texture
+    this->document = lunasvg::Document::loadFromData(tintIcon(value, this->tintColor));
     if (this->document) {
         this->updateBitmap();
     } else {
@@ -130,8 +124,8 @@ void SVGImage::draw(
     nvgRestore(vg);
 }
 
-void SVGImage::loadSVG(const std::string& value, std::string svg, const std::string& tint) {
-    this->document = lunasvg::Document::loadFromData(tintIcon(std::move(svg), tint));
+void SVGImage::loadSVG(const std::string& value, std::string svg) {
+    this->document = lunasvg::Document::loadFromData(tintIcon(std::move(svg), this->tintColor));
     if (!this->document) {
         brls::Logger::error("cannot load svg image: {}", value);
         return;
