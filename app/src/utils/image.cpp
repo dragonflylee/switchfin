@@ -97,7 +97,7 @@ static void dxt_compress_ext(
 }
 
 static void dxt_compress(uint8_t* dst, uint8_t* src, uint32_t w, uint32_t h, bool isdxt5) {
-    dxt_compress_ext(dst, src, w, h, w, 64, isdxt5);
+    dxt_compress_ext(dst, src, w, h, w, 0, isdxt5);
 }
 #endif
 
