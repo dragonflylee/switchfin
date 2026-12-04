@@ -178,13 +178,15 @@ bool PlayerView::playIndex(int index) {
 void PlayerView::playMedia(const uint64_t seekTicks) {
 #if defined(__PS4__)
     int maxAllowedHeight = 1080;
-#else
-#if defined(__PSV__)
+    const int64_t maxBitrate = 8000000;
+#elif defined(__PSV__)
     // Like other platforms use the window size: by default don't ask for
     // more than the 960x544 screen can show (less to stream and decode).
     int maxAllowedHeight = 544;
+    const int64_t maxBitrate = 4000000;
 #else
     int maxAllowedHeight = brls::Application::windowHeight;
+    const int64_t maxBitrate = 120000000;
 #endif
     if (MPVCore::VIDEO_QUALITY <= 0) {
     } else if (MPVCore::VIDEO_QUALITY <= 420000) {
@@ -193,20 +195,16 @@ void PlayerView::playMedia(const uint64_t seekTicks) {
         maxAllowedHeight = 480;
     } else if (MPVCore::VIDEO_QUALITY <= 4000000) {
         maxAllowedHeight = 720;
+#ifndef __PSV__
     } else if (MPVCore::VIDEO_QUALITY <= 8000000) {
         maxAllowedHeight = 1080;
     } else if (MPVCore::VIDEO_QUALITY <= 15000000) {
         maxAllowedHeight = 1440;
     } else if (MPVCore::VIDEO_QUALITY <= 120000000) {
         maxAllowedHeight = 2160;
+#endif
     }
-#if defined(__PSV__)
-    // Never ask for more than the 960x544 screen, whatever bitrate is picked:
-    // a bigger stream only costs Wi-Fi and decode time to be downscaled.
-    if (maxAllowedHeight > 544) maxAllowedHeight = 544;
-    int maxAllowedWidth = maxAllowedHeight == 544 ? 960 : maxAllowedHeight * 16 / 9;
-#endif
-#endif
+
     nlohmann::json conditions = {
 #if defined(__PSV__)
         {
@@ -221,12 +219,6 @@ void PlayerView::playMedia(const uint64_t seekTicks) {
             {"Value", 40},
             {"IsRequired", false},
         },
-        {
-            {"Condition", "LessThanEqual"},
-            {"Property", "Width"},
-            {"Value", maxAllowedWidth},
-            {"IsRequired", false},
-        },
 #endif
         {
             {"Condition", "LessThanEqual"},
@@ -237,7 +229,7 @@ void PlayerView::playMedia(const uint64_t seekTicks) {
     };
 
     nlohmann::json profile = {
-        {"MaxStreamingBitrate", (MPVCore::VIDEO_QUALITY <= 0) ? 120000000 : MPVCore::VIDEO_QUALITY},
+        {"MaxStreamingBitrate", (MPVCore::VIDEO_QUALITY <= 0) ? maxBitrate : MPVCore::VIDEO_QUALITY},
         {
             "DirectPlayProfiles",
             {
@@ -504,12 +496,13 @@ bool PlayerView::toggleQuality() {
             }
         }
     }
-
+#ifndef __PSV__
     if (videoBitRate >= 15000000) options.push_back("20 Mbps"), values.push_back(20000000);
     if (videoBitRate >= 10000000) options.push_back("15 Mbps"), values.push_back(15000000);
     if (videoBitRate >= 8000000) options.push_back("10 Mbps"), values.push_back(10000000);
     if (videoBitRate >= 6000000) options.push_back("8 Mbps"), values.push_back(8000000);
     if (videoBitRate >= 4000000) options.push_back("6 Mbps"), values.push_back(6000000);
+#endif
     if (videoBitRate >= 3000000) options.push_back("4 Mbps"), values.push_back(4000000);
     if (videoBitRate >= 1500000) options.push_back("3 Mbps"), values.push_back(3000000);
     if (videoBitRate >= 720000) options.push_back("1.5 Mbps"), values.push_back(1500000);
