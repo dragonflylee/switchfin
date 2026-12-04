@@ -1,5 +1,6 @@
 #include "activity/player_view.hpp"
 #include "api/jellyfin.hpp"
+#include "utils/bandwidth.hpp"
 #include "utils/dialog.hpp"
 #include "utils/misc.hpp"
 #include "view/danmaku_core.hpp"
@@ -176,17 +177,26 @@ bool PlayerView::playIndex(int index) {
 }
 
 void PlayerView::playMedia(const uint64_t seekTicks) {
+    // Auto: wait for the bandwidth test if there is no fresh result. If it
+    // can't measure at all, the server can't be reached to play either.
+    if (MPVCore::VIDEO_QUALITY <= 0 && bandwidth::cached() == 0) {
+        ASYNC_RETAIN
+        bandwidth::request([ASYNC_TOKEN, seekTicks](int64_t bps) {
+            ASYNC_RELEASE
+            if (bps <= 0) return Dialog::show("main/player/error"_i18n, []() { VideoView::close(); });
+            this->playMedia(seekTicks);
+        });
+        return;
+    }
+
 #if defined(__PS4__)
     int maxAllowedHeight = 1080;
-    const int64_t maxBitrate = 8000000;
 #elif defined(__PSV__)
     // Like other platforms use the window size: by default don't ask for
     // more than the 960x544 screen can show (less to stream and decode).
     int maxAllowedHeight = 544;
-    const int64_t maxBitrate = 4000000;
 #else
     int maxAllowedHeight = brls::Application::windowHeight;
-    const int64_t maxBitrate = 120000000;
 #endif
     if (MPVCore::VIDEO_QUALITY <= 0) {
     } else if (MPVCore::VIDEO_QUALITY <= 420000) {
@@ -204,6 +214,10 @@ void PlayerView::playMedia(const uint64_t seekTicks) {
         maxAllowedHeight = 2160;
 #endif
     }
+    // Auto: the measured bandwidth to the server (it already reflects the Wi-Fi
+    // or Ethernet link). What the device can decode is limited by the
+    // conditions below instead.
+    int64_t autoBitrate = bandwidth::cached();
 
     nlohmann::json conditions = {
 #if defined(__PSV__)
@@ -229,7 +243,7 @@ void PlayerView::playMedia(const uint64_t seekTicks) {
     };
 
     nlohmann::json profile = {
-        {"MaxStreamingBitrate", (MPVCore::VIDEO_QUALITY <= 0) ? maxBitrate : MPVCore::VIDEO_QUALITY},
+        {"MaxStreamingBitrate", MPVCore::VIDEO_QUALITY > 0 ? MPVCore::VIDEO_QUALITY : autoBitrate},
         {
             "DirectPlayProfiles",
             {
@@ -487,6 +501,9 @@ bool PlayerView::toggleQuality() {
     static std::set<std::string> codecs = {"hevc", "av1", "vp9"};
     std::vector<std::string> options = {"main/player/auto"_i18n};
     std::vector<int64_t> values = {0};
+    // show what Auto currently asks for
+    int64_t measured = bandwidth::cached();
+    if (measured > 0) options[0] = fmt::format("{} ({:.1f} Mbps)", options[0], measured / 1e6);
     int64_t videoBitRate = this->stream.Bitrate;
     if (videoBitRate <= 20000000) {
         for (const auto& stream : this->stream.MediaStreams) {
@@ -515,6 +532,8 @@ bool PlayerView::toggleQuality() {
     brls::Dropdown* dropdown = new brls::Dropdown(
         "main/player/quality"_i18n, options,
         [values](int selected) {
+            // picking Auto measures the bandwidth again before the stream restarts
+            if (values[selected] <= 0) bandwidth::reset();
             MPVCore::VIDEO_QUALITY = values[selected];
             MPVCore::instance().getCustomEvent()->fire(QUALITY_CHANGE, nullptr);
             return true;
