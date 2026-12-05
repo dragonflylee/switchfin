@@ -24,8 +24,10 @@ jobs:
     - name: Install dependency
       run: |
         apt-get update
-        apt-get install -y --no-install-recommends fakeroot zstd \
-          python3-mako meson bison flex autoconf automake libtool
+        apt-get install -y --no-install-recommends fakeroot zstd bison flex \
+           python3-setuptools python3-mako autoconf automake libtool
+        wget -qO- https://github.com/mesonbuild/meson/archive/1.9.0.tar.gz | tar zxf - -C /tmp
+        cd /tmp/meson-1.9.0 && python3 setup.py install > /dev/null 2>&1
     - name: Build portlibs
       run: |
         useradd -d ${GITHUB_WORKSPACE}/scripts/switch -s /bin/bash builder
@@ -33,7 +35,7 @@ jobs:
         dkp-pacman -R switch-mupdf switch-libmpv --noconfirm
 
         chown -R builder:builder scripts/switch
-        for pkg in mbedtls libssh2 curl dav1d ffmpeg libuam; do
+        for pkg in mbedtls libssh2 curl dav1d ffmpeg libuam libplacebo; do
           echo building $pkg
           su - builder -c "cd $pkg && dkp-makepkg -siCf --noconfirm"
         done

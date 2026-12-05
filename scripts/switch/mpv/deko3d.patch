@@ -1,38 +1,25 @@
-diff --git a/audio/decode/ad_spdif.c b/audio/decode/ad_spdif.c
-index decd97206d..3e9b58230c 100644
---- a/audio/decode/ad_spdif.c
-+++ b/audio/decode/ad_spdif.c
-@@ -53,7 +53,7 @@ struct spdifContext {
-     struct mp_decoder public;
- };
- 
--static int write_packet(void *p, uint8_t *buf, int buf_size)
-+static int write_packet(void *p, const uint8_t *buf, int buf_size)
- {
-     struct spdifContext *ctx = p;
- 
 diff --git a/audio/out/ao.c b/audio/out/ao.c
-index a5aa3a9402..6dd0ba6eb2 100644
+index 4e5e9e3df7..9825f87c42 100644
 --- a/audio/out/ao.c
 +++ b/audio/out/ao.c
-@@ -53,6 +53,7 @@ extern const struct ao_driver audio_out_wasapi;
- extern const struct ao_driver audio_out_pcm;
+@@ -55,6 +55,7 @@ extern const struct ao_driver audio_out_pcm;
  extern const struct ao_driver audio_out_lavc;
  extern const struct ao_driver audio_out_sdl;
+ extern const struct ao_driver audio_out_aaudio;
 +extern const struct ao_driver audio_out_hos;
  
  static const struct ao_driver * const audio_out_drivers[] = {
  // native:
-@@ -95,6 +96,9 @@ static const struct ao_driver * const audio_out_drivers[] = {
+@@ -101,6 +102,9 @@ static const struct ao_driver * const audio_out_drivers[] = {
+ #if HAVE_SDL2_AUDIO
+     &audio_out_sdl,
  #endif
- #if HAVE_SNDIO
-     &audio_out_sndio,
-+#endif
 +#if HAVE_HOS_AUDIO
 +    &audio_out_hos,
++#endif
+ #if HAVE_SNDIO
+     &audio_out_sndio,
  #endif
-     &audio_out_null,
- #if HAVE_COREAUDIO
 diff --git a/audio/out/ao_hos.c b/audio/out/ao_hos.c
 new file mode 100644
 index 0000000000..83bd03de7d
@@ -338,10 +325,10 @@ index 0000000000..83bd03de7d
 +    .options_prefix   = "ao-hos",
 +};
 diff --git a/demux/demux_lavf.c b/demux/demux_lavf.c
-index 166bc8f908..e4dfc8db45 100644
+index 1b9b08709c..5732821f84 100644
 --- a/demux/demux_lavf.c
 +++ b/demux/demux_lavf.c
-@@ -1095,11 +1095,21 @@ static int demux_open_lavf(demuxer_t *demuxer, enum demux_check check)
+@@ -1609,11 +1609,21 @@ static int demux_open_lavf(demuxer_t *demuxer, enum demux_check check)
          MP_VERBOSE(demuxer, "...did read %d bytes.\n", r);
      }
  
@@ -364,30 +351,30 @@ index 166bc8f908..e4dfc8db45 100644
      mp_avdict_print_unset(demuxer->log, MSGL_V, dopts);
      av_dict_free(&dopts);
  
-diff --git a/libmpv/render.h b/libmpv/render.h
-index 29f9b91e96..1f4c6ad071 100644
---- a/libmpv/render.h
-+++ b/libmpv/render.h
-@@ -421,6 +421,17 @@ typedef enum mpv_render_param_type {
-      * See MPV_RENDER_PARAM_SW_STRIDE for alignment requirements.
+diff --git a/include/mpv/render.h b/include/mpv/render.h
+index 0b59982fc4..208ae94fb2 100644
+--- a/include/mpv/render.h
++++ b/include/mpv/render.h
+@@ -435,6 +435,17 @@ typedef enum mpv_render_param_type {
+      * Type: mpv_d3d11_fbo*
       */
-     MPV_RENDER_PARAM_SW_POINTER = 20,
+     MPV_RENDER_PARAM_D3D11_FBO = 22,
 +    /**
 +     * Required parameters for initializing the deko3d renderer. Valid for
 +     * mpv_render_context_create().
 +     * Type: mpv_deko3d_init_params*
 +     */
-+    MPV_RENDER_PARAM_DEKO3D_INIT_PARAMS = 21,
++    MPV_RENDER_PARAM_DEKO3D_INIT_PARAMS = 23,
 +    /**
 +     * Describes a deko3d render target. Valid for mpv_render_context_render().
 +     * Type: DkImage*
 +     */
-+    MPV_RENDER_PARAM_DEKO3D_FBO = 22,
++    MPV_RENDER_PARAM_DEKO3D_FBO = 24,
  } mpv_render_param_type;
  
  /**
-@@ -465,6 +476,8 @@ typedef struct mpv_render_param {
-  */
+@@ -481,6 +492,8 @@ typedef struct mpv_render_param {
+ #define MPV_RENDER_API_TYPE_D3D11 "d3d11"
  // See render_gl.h
  #define MPV_RENDER_API_TYPE_OPENGL "opengl"
 +// See render_dk3d.h
@@ -395,11 +382,11 @@ index 29f9b91e96..1f4c6ad071 100644
  // See section "Software renderer"
  #define MPV_RENDER_API_TYPE_SW "sw"
  
-diff --git a/libmpv/render_dk3d.h b/libmpv/render_dk3d.h
+diff --git a/include/mpv/render_dk3d.h b/include/mpv/render_dk3d.h
 new file mode 100644
 index 0000000000..85fd94eb17
 --- /dev/null
-+++ b/libmpv/render_dk3d.h
++++ b/include/mpv/render_dk3d.h
 @@ -0,0 +1,68 @@
 +/* Copyright (C) 2018 the mpv developers
 + *
@@ -470,10 +457,10 @@ index 0000000000..85fd94eb17
 +
 +#endif
 diff --git a/meson.build b/meson.build
-index f9fe4e7263..ab404c1eff 100644
+index b15f310306..493cb029e0 100644
 --- a/meson.build
 +++ b/meson.build
-@@ -294,7 +294,8 @@ endif
+@@ -328,7 +328,8 @@ endif
  
  darwin = host_machine.system() == 'darwin'
  win32 = host_machine.system() == 'cygwin' or host_machine.system() == 'windows'
@@ -483,26 +470,35 @@ index f9fe4e7263..ab404c1eff 100644
  
  features += {'darwin': darwin}
  features += {'posix': posix}
-@@ -419,6 +420,17 @@ if darwin
+@@ -349,7 +350,7 @@ if host_machine.system() == 'cygwin'
+     flags += [mswin_flags, '-mwin32']
+ endif
  
+-if posix
++if posix or hos
+     flags += ['-D_GNU_SOURCE']
+ endif
+ 
+@@ -459,6 +460,17 @@ if posix and not features['cocoa']
+     main_fn_source = files('osdep/main-fn-unix.c')
  endif
  
 +if hos
-+    sources += files('osdep/path-unix.c',
-+                     'osdep/timer-linux.c',
-+                     'osdep/subprocess-dummy.c',
++    sources += files('osdep/subprocess-dummy.c',
 +                     'osdep/terminal-dummy.c',
-+                     'osdep/main-fn-unix.c',
 +                     'osdep/language-switch.c',
 +                     'input/ipc-dummy.c',
 +                     'sub/filter_regex.c')
++    main_fn_source = files('osdep/main-fn-unix.c')
++    path_source = files('osdep/path-unix.c')
++    timer_source = files('osdep/timer-linux.c')
 +endif
 +
  if posix and not darwin
-     sources += files('osdep/path-unix.c',
-                      'osdep/timer-linux.c')
-@@ -855,6 +867,13 @@ if features['sdl2-audio']
-     sources += files('audio/out/ao_sdl.c')
+     path_source = files('osdep/path-unix.c')
+     timer_source = files('osdep/timer-linux.c')
+@@ -958,6 +970,13 @@ if features['sdl2-audio']
+     dependencies += sdl2
  endif
  
 +libnx = cc.find_library('nx', required: false)
@@ -514,8 +510,8 @@ index f9fe4e7263..ab404c1eff 100644
 +
  sndio = dependency('sndio', required: get_option('sndio'))
  features += {'sndio': sndio.found()}
- if features['sndio']
-@@ -893,6 +912,23 @@ if features['direct3d']
+ features += {'sndio-1-9': sndio.version().version_compare('>= 1.9.0')}
+@@ -998,6 +1017,23 @@ if features['direct3d']
      sources += files('video/out/vo_direct3d.c')
  endif
  
@@ -530,60 +526,79 @@ index f9fe4e7263..ab404c1eff 100644
 +if features['deko3d']
 +    dependencies += libuam
 +    sources += files(
-+        'video/out/deko3d/context.c',  
-+        'video/out/deko3d/ra_dk.c',     
-+        'video/out/deko3d/libmpv_dk.c', 
++        'video/out/deko3d/context.c',
++        'video/out/deko3d/ra_dk.c',
++        'video/out/deko3d/libmpv_dk.c',
 +        'video/out/hwdec/hwdec_deko3d.c')
 +endif
 +
- drm = dependency('libdrm', version: '>= 2.4.75', required: get_option('drm'))
- features += {'drm': drm.found() and (features['vt.h'] or features['consio.h'])}
- if features['drm']
-@@ -1725,6 +1761,9 @@ if get_option('libmpv')
- 
-     headers = ['libmpv/client.h', 'libmpv/render.h',
-                'libmpv/render_gl.h', 'libmpv/stream_cb.h']
+ drm = dependency('libdrm', version: '>= 2.4.114', required: get_option('drm'))
+ libdisplay_info = dependency('libdisplay-info', version: '>= 0.1.1', required: get_option('drm'))
+ features += {'drm': drm.found() and libdisplay_info.found() and
+@@ -1853,6 +1889,9 @@ if get_option('libmpv')
+     headers = ['include/mpv/client.h', 'include/mpv/render.h',
+                'include/mpv/render_d3d11.h', 'include/mpv/render_gl.h',
+                'include/mpv/stream_cb.h']
 +    if features['deko3d']
-+        headers += 'libmpv/render_dk3d.h'
++        headers += 'include/mpv/render_dk3d.h'
 +    endif
      install_headers(headers, subdir: 'mpv')
- endif
  
-diff --git a/meson_options.txt b/meson_options.txt
-index 5f2d31df3d..f3d46c371d 100644
---- a/meson_options.txt
-+++ b/meson_options.txt
-@@ -106,6 +106,7 @@ option('ios-gl', type: 'feature', value: 'auto', description: 'iOS OpenGL ES har
- option('rpi-mmal', type: 'feature', value: 'auto', description: 'Raspberry Pi MMAL hwaccel')
- option('videotoolbox-gl', type: 'feature', value: 'auto', description: 'Videotoolbox with OpenGL')
- option('vulkan-interop', type: 'feature', value: 'auto', description: 'Vulkan graphics interop')
+     # Allow projects to build with libmpv by cloning into ./subprojects/mpv
+diff --git a/meson.options b/meson.options
+index 32110828fe..7538e76819 100644
+--- a/meson.options
++++ b/meson.options
+@@ -64,6 +64,7 @@ option('caca', type: 'feature', value: 'auto', description: 'CACA')
+ option('cocoa', type: 'feature', value: 'auto', description: 'Cocoa')
+ option('d3d11', type: 'feature', value: 'auto', description: 'Direct3D 11 video output')
+ option('direct3d', type: 'feature', value: 'auto', description: 'Direct3D support')
 +option('deko3d', type: 'feature', value: 'auto', description: 'deko3d context support')
- 
- # macOS features
- option('macos-10-11-features', type: 'feature', value: 'auto', description: 'macOS 10.11 SDK Features')
+ option('dmabuf-wayland', type: 'feature', value: 'auto', description: 'dmabuf-wayland video output')
+ option('drm', type: 'feature', value: 'auto', description: 'Direct Rendering Manager (DRM)')
+ option('egl', type: 'feature', value: 'auto', description: 'EGL 1.4')
 diff --git a/osdep/io.c b/osdep/io.c
-index 8cd6dede85..1304c8f12f 100644
+index 257b40ee50..4ed4d60ff9 100644
 --- a/osdep/io.c
 +++ b/osdep/io.c
-@@ -62,7 +62,7 @@ bool mp_set_cloexec(int fd)
-     return true;
+@@ -125,6 +125,13 @@ int mp_dup_cloexec(int fd)
+     return fcntl(fd, F_DUPFD_CLOEXEC, 0);
  }
  
--#ifdef __MINGW32__
-+#if defined(__MINGW32__) || defined(__SWITCH__)
++#if defined(__SWITCH__)
++int mp_make_cloexec_pipe(int pipes[2])
++{
++    pipes[0] = pipes[1] = -1;
++    return -1;
++}
++#else
  int mp_make_cloexec_pipe(int pipes[2])
  {
-     pipes[0] = pipes[1] = -1;
+ #if HAVE_PIPE2
+@@ -143,6 +150,7 @@ int mp_make_cloexec_pipe(int pipes[2])
+ #endif
+     return 0;
+ }
++#endif
+ 
+ // create a pipe, and set it to non-blocking (and also set FD_CLOEXEC)
+ int mp_make_wakeup_pipe(int pipes[2])
 diff --git a/osdep/io.h b/osdep/io.h
-index 905558c284..f616f58575 100644
+index 27efa33276..460832d0f2 100644
 --- a/osdep/io.h
 +++ b/osdep/io.h
-@@ -210,7 +210,7 @@ void freelocale(locale_t);
+@@ -251,8 +251,14 @@ void freelocale(locale_t);
  
- #else /* __MINGW32__ */
+ #else /* _WIN32 */
  
--#include <sys/mman.h>
++#ifndef __SWITCH__
+ #include <dlfcn.h>
++#endif
++#ifdef __SWITCH__
 +#include "switch/sys/mman.h"
++#else
+ #include <sys/mman.h>
++#endif
  
  extern char **environ;
  
@@ -645,7 +660,7 @@ index 0000000000..398ff01729
 +
 +#endif
 diff --git a/sub/filter_regex.c b/sub/filter_regex.c
-index 8e299918ce..c7b08f5273 100644
+index 1d29ea1ac1..3218e12be5 100644
 --- a/sub/filter_regex.c
 +++ b/sub/filter_regex.c
 @@ -1,5 +1,5 @@
@@ -656,29 +671,29 @@ index 8e299918ce..c7b08f5273 100644
  #include "common/common.h"
  #include "common/msg.h"
 diff --git a/sub/osd.c b/sub/osd.c
-index 811b6c821b..1db7db8444 100644
+index 0a073bd711..7c9933509b 100644
 --- a/sub/osd.c
 +++ b/sub/osd.c
-@@ -76,7 +76,7 @@ const struct m_sub_options osd_style_conf = {
+@@ -81,7 +81,7 @@ const struct m_sub_options osd_style_conf = {
      .opts = style_opts,
      .size = sizeof(struct osd_style_opts),
      .defaults = &(const struct osd_style_opts){
 -        .font = "sans-serif",
 +        .font = "nintendo_udsg-r_std_003",
-         .font_size = 55,
+         .font_size = 30,
          .color = {255, 255, 255, 255},
-         .border_color = {0, 0, 0, 255},
-@@ -95,7 +95,7 @@ const struct m_sub_options sub_style_conf = {
+         .outline_color = {0, 0, 0, 255},
+@@ -101,7 +101,7 @@ const struct m_sub_options sub_style_conf = {
      .opts = style_opts,
      .size = sizeof(struct osd_style_opts),
      .defaults = &(const struct osd_style_opts){
 -        .font = "sans-serif",
 +        .font = "nintendo_udsg-r_std_003",
-         .font_size = 55,
+         .font_size = 38,
          .color = {255, 255, 255, 255},
-         .border_color = {0, 0, 0, 255},
+         .outline_color = {0, 0, 0, 255},
 diff --git a/sub/sd_ass.c b/sub/sd_ass.c
-index e4e5652875..6b57464b32 100644
+index c329b6169c..41838a00d9 100644
 --- a/sub/sd_ass.c
 +++ b/sub/sd_ass.c
 @@ -21,6 +21,10 @@
@@ -692,7 +707,7 @@ index e4e5652875..6b57464b32 100644
  #include <libavutil/common.h>
  #include <ass/ass.h>
  
-@@ -198,6 +202,31 @@ static void enable_output(struct sd *sd, bool enable)
+@@ -240,6 +244,33 @@ static void enable_output(struct sd *sd, bool enable)
      } else {
          ctx->ass_renderer = ass_renderer_init(ctx->ass_library);
  
@@ -700,8 +715,10 @@ index e4e5652875..6b57464b32 100644
 +        static char * const pl_font_names[] = {
 +            [PlSharedFontType_Standard]             = "nintendo_udsg-r_std_003",
 +            [PlSharedFontType_ChineseSimplified]    = "nintendo_udsg-r_org_zh-cn_003",
++            [PlSharedFontType_ExtChineseSimplified] = "nintendo_udsg-r_ext_zh-cn_003",
 +            [PlSharedFontType_ChineseTraditional]   = "nintendo_udjxh-db_zh-tw_003",
 +            [PlSharedFontType_KO]                   = "nintendo_udsg-r_ko_003",
++            [PlSharedFontType_NintendoExt]          = "NintendoExt003",
 +        };
 +
 +        Result rc = plInitialize(PlServiceType_User);
@@ -725,35 +742,35 @@ index e4e5652875..6b57464b32 100644
                                 sd->global, sd->log);
      }
 diff --git a/video/decode/vd_lavc.c b/video/decode/vd_lavc.c
-index 2106dcb56e..d17bd8c4cf 100644
+index 2eb9933363..2dfb8d5d63 100644
 --- a/video/decode/vd_lavc.c
 +++ b/video/decode/vd_lavc.c
-@@ -246,6 +246,8 @@ const struct autoprobe_info hwdec_autoprobe_info[] = {
+@@ -286,6 +286,8 @@ const struct autoprobe_info hwdec_autoprobe_info[] = {
+     {"vaapi-copy",      HWDEC_FLAG_AUTO | HWDEC_FLAG_WHITELIST},
      {"vdpau-copy",      HWDEC_FLAG_AUTO | HWDEC_FLAG_WHITELIST},
-     {"drm",             HWDEC_FLAG_AUTO | HWDEC_FLAG_WHITELIST},
      {"drm-copy",        HWDEC_FLAG_AUTO | HWDEC_FLAG_WHITELIST},
 +    {"nvtegra",         HWDEC_FLAG_AUTO | HWDEC_FLAG_WHITELIST},
 +    {"nvtegra-copy",    HWDEC_FLAG_AUTO | HWDEC_FLAG_WHITELIST},
-     {"mmal",            HWDEC_FLAG_AUTO},
-     {"mmal-copy",       HWDEC_FLAG_AUTO | HWDEC_FLAG_WHITELIST},
-     {"mediacodec",      HWDEC_FLAG_AUTO},
+     {"mediacodec-copy", HWDEC_FLAG_AUTO | HWDEC_FLAG_WHITELIST},
+     {"videotoolbox-copy", HWDEC_FLAG_AUTO | HWDEC_FLAG_WHITELIST},
+     {0}
 diff --git a/video/fmt-conversion.c b/video/fmt-conversion.c
-index aa7d857341..088cb8366f 100644
+index 9804d6b9f1..8a3995134b 100644
 --- a/video/fmt-conversion.c
 +++ b/video/fmt-conversion.c
-@@ -64,6 +64,7 @@ static const struct {
+@@ -65,6 +65,7 @@ static const struct {
      {IMGFMT_D3D11, AV_PIX_FMT_D3D11},
      {IMGFMT_MMAL, AV_PIX_FMT_MMAL},
      {IMGFMT_CUDA, AV_PIX_FMT_CUDA},
 +    {IMGFMT_NVTEGRA, AV_PIX_FMT_NVTEGRA},
      {IMGFMT_P010, AV_PIX_FMT_P010},
      {IMGFMT_DRMPRIME, AV_PIX_FMT_DRM_PRIME},
- #if HAVE_VULKAN_INTEROP
+     {IMGFMT_VULKAN, AV_PIX_FMT_VULKAN},
 diff --git a/video/img_format.h b/video/img_format.h
-index 2091e00598..69bba528e6 100644
+index 8cc7788d76..987bce3ef0 100644
 --- a/video/img_format.h
 +++ b/video/img_format.h
-@@ -278,6 +278,7 @@ enum mp_imgfmt {
+@@ -277,6 +277,7 @@ enum mp_imgfmt {
      IMGFMT_MMAL,            // MMAL_BUFFER_HEADER_T
      IMGFMT_MEDIACODEC,      // AVMediaCodecBuffer
      IMGFMT_CUDA,            // CUDA Buffer
@@ -762,10 +779,10 @@ index 2091e00598..69bba528e6 100644
      // Not an actual format; base for mpv-specific descriptor table.
      // Some may still map to AV_PIX_FMT_*.
 diff --git a/video/mp_image.c b/video/mp_image.c
-index 40678d10bd..0baddd3e78 100644
+index a90c1273c5..700cefa24a 100644
 --- a/video/mp_image.c
 +++ b/video/mp_image.c
-@@ -176,7 +176,7 @@ static bool mp_image_alloc_planes(struct mp_image *mpi)
+@@ -183,7 +183,7 @@ static bool mp_image_alloc_planes(struct mp_image *mpi)
          return false;
  
      // Note: mp_image_pool assumes this creates only 1 AVBufferRef.
@@ -775,7 +792,7 @@ index 40678d10bd..0baddd3e78 100644
          return false;
  
 diff --git a/video/mp_image.h b/video/mp_image.h
-index 98dd666412..376e269356 100644
+index f5c1562815..6f79e49914 100644
 --- a/video/mp_image.h
 +++ b/video/mp_image.h
 @@ -32,7 +32,7 @@
@@ -945,7 +962,7 @@ index 0000000000..7e398311aa
 +void ra_dk_ctx_uninit(struct ra_ctx *ctx);
 diff --git a/video/out/deko3d/libmpv_dk.c b/video/out/deko3d/libmpv_dk.c
 new file mode 100644
-index 0000000000..24648793a1
+index 0000000000..93ef439af2
 --- /dev/null
 +++ b/video/out/deko3d/libmpv_dk.c
 @@ -0,0 +1,173 @@
@@ -970,7 +987,7 @@ index 0000000000..24648793a1
 +
 +#include "common/msg.h"
 +#include "options/m_config.h"
-+#include "libmpv/render_dk3d.h"
++#include "mpv/render_dk3d.h"
 +#include "video/out/gpu/libmpv_gpu.h"
 +#include "video/out/gpu/context.h"
 +#include "video/out/gpu/ra.h"
@@ -2480,19 +2497,19 @@ index 0000000000..5a4af9909b
 +void ra_dk_register_texture(struct ra *ra, struct ra_tex *tex);
 +void ra_dk_unregister_texture(struct ra *ra, struct ra_tex_dk *tex);
 diff --git a/video/out/gpu/hwdec.c b/video/out/gpu/hwdec.c
-index 878ac148fb..72a6965dc1 100644
+index 7212078707..2b25f5988f 100644
 --- a/video/out/gpu/hwdec.c
 +++ b/video/out/gpu/hwdec.c
-@@ -39,6 +39,7 @@ extern const struct ra_hwdec_driver ra_hwdec_drmprime;
+@@ -38,6 +38,7 @@ extern const struct ra_hwdec_driver ra_hwdec_drmprime;
  extern const struct ra_hwdec_driver ra_hwdec_drmprime_overlay;
  extern const struct ra_hwdec_driver ra_hwdec_aimagereader;
  extern const struct ra_hwdec_driver ra_hwdec_vulkan;
 +extern const struct ra_hwdec_driver ra_hwdec_nvtegra;
  
  const struct ra_hwdec_driver *const ra_hwdec_drivers[] = {
- #if HAVE_VAAPI_EGL || HAVE_VAAPI_LIBPLACEBO
-@@ -83,6 +84,9 @@ const struct ra_hwdec_driver *const ra_hwdec_drivers[] = {
- #if HAVE_VULKAN_INTEROP
+ #if HAVE_D3D_HWACCEL
+@@ -79,6 +80,9 @@ const struct ra_hwdec_driver *const ra_hwdec_drivers[] = {
+ #if HAVE_VULKAN
      &ra_hwdec_vulkan,
  #endif
 +#if HAVE_DEKO3D
@@ -2502,7 +2519,7 @@ index 878ac148fb..72a6965dc1 100644
      NULL
  };
 diff --git a/video/out/gpu/libmpv_gpu.c b/video/out/gpu/libmpv_gpu.c
-index aae1d18eed..b99b7f750e 100644
+index 2d8f442f65..29327b265c 100644
 --- a/video/out/gpu/libmpv_gpu.c
 +++ b/video/out/gpu/libmpv_gpu.c
 @@ -6,6 +6,9 @@
@@ -2512,20 +2529,20 @@ index aae1d18eed..b99b7f750e 100644
 +#if HAVE_DEKO3D
 +    &libmpv_gpu_context_dk,
 +#endif
- #if HAVE_GL
-     &libmpv_gpu_context_gl,
+ #if HAVE_D3D11
+     &libmpv_gpu_context_d3d11,
  #endif
-@@ -185,6 +188,8 @@ static int render(struct render_backend *ctx, mpv_render_param *params,
+@@ -192,6 +195,8 @@ static int render(struct render_backend *ctx, mpv_render_param *params,
                                               &(int){0});
  
      struct ra_fbo target = {.tex = tex, .flip = flip};
 +    if (p->context->fns->begin_frame)
 +        p->context->fns->begin_frame(p->context, params, tex);
-     gl_video_render_frame(p->renderer, frame, target, RENDER_FRAME_DEF);
+     gl_video_render_frame(p->renderer, frame, &target, RENDER_FRAME_DEF);
      p->context->fns->done_frame(p->context, frame->display_synced);
  
 diff --git a/video/out/gpu/libmpv_gpu.h b/video/out/gpu/libmpv_gpu.h
-index 497dcc3f69..ed04357324 100644
+index fad1a00c0a..418637e356 100644
 --- a/video/out/gpu/libmpv_gpu.h
 +++ b/video/out/gpu/libmpv_gpu.h
 @@ -29,6 +29,9 @@ struct libmpv_gpu_context_fns {
@@ -2538,13 +2555,14 @@ index 497dcc3f69..ed04357324 100644
      // Signal that the ra_tex object obtained with wrap_fbo is no longer used.
      // For certain backends, this might also be used to signal the end of
      // rendering (like OpenGL doing weird crap).
-@@ -38,3 +41,4 @@ struct libmpv_gpu_context_fns {
+@@ -38,4 +41,5 @@ struct libmpv_gpu_context_fns {
  };
  
  extern const struct libmpv_gpu_context_fns libmpv_gpu_context_gl;
 +extern const struct libmpv_gpu_context_fns libmpv_gpu_context_dk;
+ extern const struct libmpv_gpu_context_fns libmpv_gpu_context_d3d11;
 diff --git a/video/out/gpu/ra.h b/video/out/gpu/ra.h
-index 5f229f8bd6..0c2ba56f01 100644
+index d87b566356..f589dee3d2 100644
 --- a/video/out/gpu/ra.h
 +++ b/video/out/gpu/ra.h
 @@ -11,6 +11,7 @@ struct ra {
@@ -2556,7 +2574,7 @@ index 5f229f8bd6..0c2ba56f01 100644
      struct mp_log *log;
  
 diff --git a/video/out/gpu/shader_cache.c b/video/out/gpu/shader_cache.c
-index 3e051730fd..d3a1f3e131 100644
+index 0f800cdb7b..84d67cb5bd 100644
 --- a/video/out/gpu/shader_cache.c
 +++ b/video/out/gpu/shader_cache.c
 @@ -272,10 +272,11 @@ static void update_uniform_params(struct gl_shader_cache *sc, struct sc_uniform
@@ -2573,7 +2591,7 @@ index 3e051730fd..d3a1f3e131 100644
          struct ra_layout layout = sc->ra->fns->push_constant_layout(&u->input);
          size_t offset = MP_ALIGN_UP(sc->pushc_size, layout.align);
          // Push constants have limited size, so make sure we don't exceed this
-@@ -711,7 +712,7 @@ static void add_uniforms(struct gl_shader_cache *sc, bstr *dst)
+@@ -707,7 +708,7 @@ static void add_uniforms(struct gl_shader_cache *sc, bstr *dst)
              // source. For OpenGL it's optional, but requires higher GL version
              // so we don't do it (and instead have ra_gl update the bindings
              // after program creation).
@@ -2582,7 +2600,7 @@ index 3e051730fd..d3a1f3e131 100644
                  ADD(dst, "layout(binding=%d) ", u->input.binding);
              ADD(dst, "uniform %s %s;\n", u->glsl_type, u->input.name);
              break;
-@@ -728,7 +729,7 @@ static void add_uniforms(struct gl_shader_cache *sc, bstr *dst)
+@@ -724,7 +725,7 @@ static void add_uniforms(struct gl_shader_cache *sc, bstr *dst)
              // type of data we will be reading/writing to this image.
              const char *fmt = u->v.tex->params.format->glsl_format;
  
@@ -2591,8 +2609,8 @@ index 3e051730fd..d3a1f3e131 100644
                  if (fmt) {
                      ADD(dst, "layout(binding=%d, %s) ", u->input.binding, fmt);
                  } else {
-@@ -835,6 +836,8 @@ static void gl_sc_generate(struct gl_shader_cache *sc,
-                 assert(e->dim_v == 2 && e->type == RA_VARTYPE_FLOAT);
+@@ -831,6 +832,8 @@ static void gl_sc_generate(struct gl_shader_cache *sc,
+                 mp_assert(e->dim_v == 2 && e->type == RA_VARTYPE_FLOAT);
                  ADD(vert_head, "%s%s vec2 vertex_position;\n", loc, vert_in);
                  ADD(vert_body, "gl_Position = vec4(vertex_position, 1.0, 1.0);\n");
 +                if (sc->ra->glsl_deko3d)
@@ -2601,10 +2619,10 @@ index 3e051730fd..d3a1f3e131 100644
                  ADD(vert_head, "%s%s %s vertex_%s;\n", loc, vert_in, glsl_type, e->name);
                  ADD(vert_head, "%s%s %s %s;\n", loc, vert_out, glsl_type, e->name);
 diff --git a/video/out/gpu/video.c b/video/out/gpu/video.c
-index 4233f14336..13036ee16a 100644
+index 6122e51422..db85590fe2 100644
 --- a/video/out/gpu/video.c
 +++ b/video/out/gpu/video.c
-@@ -3868,6 +3868,8 @@ static void check_gl_features(struct gl_video *p)
+@@ -4133,6 +4133,8 @@ static void check_gl_features(struct gl_video *p)
              .tone_map = p->opts.tone_map,
              .early_flush = p->opts.early_flush,
              .icc_opts = p->opts.icc_opts,
@@ -2908,131 +2926,14 @@ index 0000000000..d90c10333b
 +    },
 +};
 diff --git a/video/out/vo.c b/video/out/vo.c
-index c53cec36a1..820cb628e5 100644
+index c90a55cc4c..d81a77768c 100644
 --- a/video/out/vo.c
 +++ b/video/out/vo.c
-@@ -119,7 +119,6 @@ static const struct vo_driver *const video_out_drivers[] =
+@@ -115,7 +115,6 @@ static const struct vo_driver *const video_out_drivers[] =
  #if HAVE_SIXEL
      &video_out_sixel,
  #endif
 -    &video_out_kitty,
      &video_out_lavc,
  };
- 
-diff --git a/wscript b/wscript
-index 82f65b4afa..4c32e9c9ad 100644
---- a/wscript
-+++ b/wscript
-@@ -423,6 +423,10 @@ iconv support use --disable-iconv.",
-         'name': 'zimg-st428',
-         'desc': 'ZIMG support for ZIMG_TRANSFER_ST428',
-         'func': check_pkg_config('zimg', '>= 3.0.5'),
-+    }, {
-+        'name': '--hos',
-+        'desc': 'Horizon OS',
-+        'func': check_statement(['switch.h'], ''),
-     }
- ]
- 
-@@ -509,6 +513,11 @@ audio_output_features = [
-         'desc': 'WASAPI audio output',
-         'deps': 'os-win32 || os-cygwin',
-         'func': check_cc(fragment=load_fragment('wasapi.c')),
-+    }, {
-+        'name': '--hos-audio',
-+        'desc': 'Audren audio output',
-+        'deps': 'hos',
-+        'func': check_true,
-     }
- ]
- 
-@@ -863,6 +872,14 @@ video_output_features = [
-         'desc': "POSIX shared memory API",
-         'deps': 'posix',
-         'func': check_statement('sys/mman.h', 'shm_open("",0,0)')
-+    }, {
-+        'name': '--deko3d',
-+        'desc': 'deko3d context support',
-+        'deps': 'hos && gpl',
-+        'func': compose_checks(
-+                    check_cc(header_name='deko3d.h', lib='deko3d'),
-+                    check_pkg_config('uam'),
-+                ),
-     }
- ]
- 
-diff --git a/wscript_build.py b/wscript_build.py
-index a470808ae5..e9a526e69c 100644
---- a/wscript_build.py
-+++ b/wscript_build.py
-@@ -240,7 +240,6 @@ def build(ctx):
-         ])
- 
-     getch2_c = ctx.pick_first_matching_dep([
--        ( "osdep/terminal-unix.c",               "posix" ),
-         ( "osdep/terminal-win.c",                "win32-desktop" ),
-         ( "osdep/terminal-dummy.c" ),
-     ])
-@@ -252,13 +251,11 @@ def build(ctx):
-     ])
- 
-     ipc_c = ctx.pick_first_matching_dep([
--        ( "input/ipc-unix.c",                    "posix" ),
-         ( "input/ipc-win.c",                     "win32-desktop" ),
-         ( "input/ipc-dummy.c" ),
-     ])
- 
-     subprocess_c = ctx.pick_first_matching_dep([
--        ( "osdep/subprocess-posix.c",            "posix" ),
-         ( "osdep/subprocess-win.c",              "win32-desktop" ),
-         ( "osdep/subprocess-dummy.c" ),
-     ])
-@@ -266,6 +263,7 @@ def build(ctx):
-     language_c = ctx.pick_first_matching_dep([
-         ( "osdep/language-apple.c",              "cocoa" ),
-         ( "osdep/language-win.c",                "win32-desktop" ),
-+        ( "osdep/language-switch.c",             "hos" ),
-         ( "osdep/language-posix.c" ),
-     ])
- 
-@@ -309,6 +307,7 @@ def build(ctx):
-         ( "audio/out/ao_wasapi.c",               "wasapi" ),
-         ( "audio/out/ao_wasapi_changenotify.c",  "wasapi" ),
-         ( "audio/out/ao_wasapi_utils.c",         "wasapi" ),
-+        ( "audio/out/ao_hos.c",                  "hos-audio" ),
-         ( "audio/out/buffer.c" ),
- 
-         ## Core
-@@ -542,6 +541,10 @@ def build(ctx):
-         ( "video/out/present_sync.c",            "wayland || x11" ),
-         ( "video/out/wldmabuf/context_wldmabuf.c", "dmabuf-wayland" ),
-         ( "video/out/wldmabuf/ra_wldmabuf.c",      "dmabuf-wayland" ),
-+        ( "video/out/deko3d/context.c",          "deko3d" ),
-+        ( "video/out/deko3d/ra_dk.c",            "deko3d" ),
-+        ( "video/out/deko3d/libmpv_dk.c",        "deko3d" ),
-+        ( "video/out/hwdec/hwdec_deko3d.c",      "deko3d" ),
-         ( "video/out/vo.c" ),
-         ( "video/out/vo_caca.c",                 "caca" ),
-         ( "video/out/vo_direct3d.c",             "direct3d" ),
-@@ -621,10 +624,10 @@ def build(ctx):
-         ( "osdep/semaphore_osx.c" ),
-         ( "osdep/subprocess.c" ),
-         ( subprocess_c ),
--        ( "osdep/w32_keyboard.c",                "os-cygwin" ),
-+        ( "osdep/w32_keyboard.c",                "os-cygwin && !hos" ),
-         ( "osdep/w32_keyboard.c",                "os-win32" ),
-         ( "osdep/win32/pthread.c",               "win32-internal-pthreads"),
--        ( "osdep/windows_utils.c",               "os-cygwin" ),
-+        ( "osdep/windows_utils.c",               "os-cygwin && !hos" ),
-         ( "osdep/windows_utils.c",               "os-win32" ),
- 
-         ## tree_allocator
-@@ -779,7 +782,7 @@ def build(ctx):
-         )
- 
-         headers = ["client.h", "render.h",
--                   "render_gl.h", "stream_cb.h"]
-+                   "render_gl.h", "stream_cb.h", "render_dk3d.h"]
-         for f in headers:
-             ctx.install_as(ctx.env.INCLUDEDIR + '/mpv/' + f, 'libmpv/' + f)
  
