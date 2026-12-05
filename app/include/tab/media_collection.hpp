@@ -5,6 +5,7 @@
 #pragma once
 
 #include <borealis.hpp>
+#include <nlohmann/json.hpp>
 #include "view/media_filter.hpp"
 
 class RecyclingGrid;
@@ -17,11 +18,6 @@ public:
 
     brls::View* getDefaultFocus() override;
 
-    static void clearPref() {
-        customPrefs.clear();
-        prefsLoaded = false;
-    }
-
 private:
     BRLS_BIND(RecyclingGrid, recycler, "media/series");
     BRLS_BIND(AutoTabFrame, tabFrame, "media/tabFrame");
@@ -30,7 +26,7 @@ private:
     void doPreferences();
     void doRequest();
 
-    void openFilter(bool save);
+    void openFilter();
     void loadFilter();
     void saveFilter();
 
@@ -43,8 +39,6 @@ private:
     unsigned int requestId = 0;
 
     FilterState filter;
-    std::string prefId;
-    std::string prefKey;
-    static std::map<std::string, std::string> customPrefs;
-    static bool prefsLoaded;
+    nlohmann::json displayPrefs;
+    bool prefsLoaded = false;
 };

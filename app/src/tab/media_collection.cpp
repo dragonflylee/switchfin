@@ -17,9 +17,6 @@
 
 using namespace brls::literals;  // for _i18n
 
-std::map<std::string, std::string> MediaCollection::customPrefs;
-bool MediaCollection::prefsLoaded = false;
-
 class GenresDataSource : public RecyclingGridDataSource {
 public:
     using MediaList = std::vector<jellyfin::Genres>;
@@ -42,8 +39,8 @@ public:
         cell->rectProgress->getParent()->setVisibility(brls::Visibility::GONE);
         auto it = item.ImageTags.find(jellyfin::imageTypePrimary);
         if (it != item.ImageTags.end()) {
-            Image::load(cell->picture, 300, jellyfin::apiPrimaryImage, item.Id,
-                HTTP::encode_form({{ "tag", it->second }}));
+            Image::load(
+                cell->picture, 300, jellyfin::apiPrimaryImage, item.Id, HTTP::encode_form({{"tag", it->second}}));
         }
         return cell;
     }
@@ -193,10 +190,6 @@ MediaCollection::MediaCollection(const std::string& itemId, const std::string& i
         this->recycler->estimatedRowHeight = brls::getStyle().getMetric("app/books/height");
     }
 
-    std::string serverUrl = AppConfig::instance().getUrl();
-    this->prefKey = fmt::format("{}/web/index.html{}", serverUrl, itemType);
-    std::transform(this->prefKey.begin(), this->prefKey.end(), this->prefKey.begin(), ::tolower);
-
     auto doRefresh = [this](...) {
         this->startIndex = 0;
         this->recycler->showSkeleton();
@@ -212,59 +205,48 @@ MediaCollection::MediaCollection(const std::string& itemId, const std::string& i
 
     if (this->itemType == jellyfin::mediaTypePlaylist) {
         this->doRequest();
-    } else if (AppConfig::SYNC) {
-        if (!MediaCollection::prefsLoaded) {
-            this->doPreferences();
-        } else {
-            this->loadFilter();
-            this->doRequest();
-        }
     } else {
-        this->openFilter(false);
-        this->doRequest();
+        this->recycler->registerAction("main/media/sort"_i18n, brls::BUTTON_Y, [this](...) {
+            this->openFilter();
+            return true;
+        });
+        if (AppConfig::SYNC)
+            this->doPreferences();
+        else
+            this->doRequest();
     }
 }
 
 brls::View* MediaCollection::getDefaultFocus() { return this->recycler; }
 
 void MediaCollection::doPreferences() {
+    const std::string& userId = AppConfig::instance().getUserId();
+
     ASYNC_RETAIN
-    jellyfin::getJSON<jellyfin::DisplayPreferences>(
-        [ASYNC_TOKEN](const jellyfin::DisplayPreferences& r) {
+    jellyfin::getJSON<nlohmann::json>(
+        [ASYNC_TOKEN](const nlohmann::json& j) {
             ASYNC_RELEASE
-            this->prefId = std::move(r.Id);
-            for (const auto& item : r.CustomPrefs.items()) {
-                if (item.value().is_string()) {
-                    MediaCollection::customPrefs[item.key()] = item.value().get<std::string>();
-                }
-            }
-            MediaCollection::prefsLoaded = true;
+            this->displayPrefs = j;
+            this->prefsLoaded = true;
             this->loadFilter();
             this->doRequest();
         },
         [ASYNC_TOKEN](const std::string& ex) {
             ASYNC_RELEASE
             brls::Logger::warning("MediaCollection doPreferences: {}", ex);
-            MediaCollection::prefsLoaded = true;
-            this->openFilter(false);
             this->doRequest();
         },
-        jellyfin::apiUserSetting, AppConfig::instance().getUserId());
+        jellyfin::apiDisplayPreferences, this->itemId, userId, "emby");
 }
 
-struct DisplaySort {
-    std::string SortBy;
-    std::string SortOrder;
-};
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(DisplaySort, SortBy, SortOrder);
-
-void MediaCollection::openFilter(bool save) {
+void MediaCollection::openFilter() {
     MediaFilter* dialog = new MediaFilter(this->filter);
-    dialog->getEvent()->subscribe([this, save, dialog]() {
+    dialog->getEvent()->subscribe([this, dialog]() {
+        if (this->filter == dialog->getState()) return;
         this->filter = dialog->getState();
         this->startIndex = 0;
         this->recycler->showSkeleton();
-        if (save) {
+        if (AppConfig::SYNC) {
             this->saveFilter();
             return;
         }
@@ -274,42 +256,43 @@ void MediaCollection::openFilter(bool save) {
 }
 
 void MediaCollection::loadFilter() {
-    this->recycler->registerAction("main/media/sort"_i18n, brls::BUTTON_Y, [this](...) {
-        this->openFilter(true);
-        return true;
-    });
-
-    auto it = MediaCollection::customPrefs.find(this->prefKey);
-    if (it == MediaCollection::customPrefs.end()) return;
-
-    try {
-        DisplaySort s = nlohmann::json::parse(it->second);
-        this->filter.order = s.SortOrder == "Ascending" ? 0 : 1;
-        for (size_t i = 0; i < std::size(FilterState::sortList); i++) {
-            if (FilterState::sortList[i] == s.SortBy) {
-                this->filter.sort = (int)i;
-            }
+    // 服务端响应可能不含这两个字段，甚至整体为 null；统一按默认值处理
+    std::string sortBy = "SortName";
+    if (this->displayPrefs.is_object()) {
+        sortBy = this->displayPrefs.value("SortBy", sortBy);
+        this->filter.order = this->displayPrefs.value("SortOrder", "Ascending") == "Ascending" ? 0 : 1;
+    }
+    for (size_t i = 0; i < std::size(FilterState::sortList); i++) {
+        if (FilterState::sortList[i] == sortBy) {
+            this->filter.sort = (int)i;
+            break;
         }
-    } catch (const std::exception& ex) {
-        brls::Logger::warning("MediaCollection parse sort: {}", ex.what());
-        brls::Application::notify(fmt::format("sort: {}", ex.what()));
     }
 }
 
 void MediaCollection::saveFilter() {
-    nlohmann::json value = {
-        {"SortBy", this->filter.getSortBy()},
-        {"SortOrder", this->filter.getSortOrder()},
-    };
-    MediaCollection::customPrefs[this->prefKey] = value.dump();
+    if (!this->prefsLoaded) {
+        brls::Logger::warning("MediaCollection saveFilter: prefs not loaded, skip");
+        this->doRequest();
+        return;
+    }
 
+    nlohmann::json data = this->displayPrefs;
+    data["Id"] = this->itemId;
+    data["SortBy"] = this->filter.getSortBy();
+    data["SortOrder"] = this->filter.getSortOrder();
+    data["RememberSorting"] = true;
+
+    // POST returns 204 with empty body, so postJSON never invokes then/error; refresh must not depend on it
     jellyfin::postJSON(
-        {
-            {"Id", this->prefId},
-            {"CustomPrefs", MediaCollection::customPrefs},
-            {"Client", "emby"},
+        data, [](...) {},
+        [](const std::string& ex) {
+            brls::Logger::warning("MediaCollection saveFilter: {}", ex);
+            brls::Application::notify(fmt::format("sort: {}", ex));
         },
-        [this](...) { this->doRequest(); }, nullptr, jellyfin::apiUserSetting, AppConfig::instance().getUserId());
+        jellyfin::apiDisplayPreferences, this->itemId, AppConfig::instance().getUserId(), "emby");
+
+    this->doRequest();
 }
 
 void MediaCollection::doRequest() {

@@ -25,6 +25,11 @@ struct FilterState {
 
     const std::string& getSortBy() const { return sortList[(size_t)sort]; }
     const char* getSortOrder() const { return order ? "Descending" : "Ascending"; }
+
+    friend bool operator==(const FilterState& lhs, const FilterState& rhs) {
+        return lhs.sort == rhs.sort && lhs.order == rhs.order && lhs.played == rhs.played &&
+               lhs.unplayed == rhs.unplayed && lhs.favorite == rhs.favorite;
+    }
 };
 
 class MediaFilter : public brls::Box {

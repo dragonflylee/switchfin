@@ -29,7 +29,7 @@ const std::string apiQuickEnabled = "/QuickConnect/Enabled";
 const std::string apiQuickInitiate = "/QuickConnect/Initiate";
 const std::string apiQuickConnect = "/QuickConnect/Connect?secret={}";
 const std::string apiAuthWithQuickConnect = "/Users/AuthenticateWithQuickConnect";
-const std::string apiUserSetting = "/DisplayPreferences/usersettings?userId={}&client=emby";
+const std::string_view apiDisplayPreferences = "/DisplayPreferences/{}?userId={}&client={}";
 
 const std::string_view apiPlugins = "/Plugins";
 
@@ -117,14 +117,6 @@ struct SessionInfo {
     TranscodeInfo TranscodingInfo;
 };
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(SessionInfo, Id, PlayState, TranscodingInfo);
-
-struct DisplayPreferences {
-    std::string Id;
-    nlohmann::json CustomPrefs;
-    std::string SortBy;
-    std::string SortOrder;
-};
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(DisplayPreferences, Id, CustomPrefs, SortBy, SortOrder);
 
 struct BrandingConfig {
     std::string LoginDisclaimer;
