@@ -261,6 +261,7 @@
       "header": "Network",
       "threads": "Number of image loading threads",
       "timeout": "Request timeout (ms)",
+      "tls": "Verify TLS Certificate",
       "proxy": "Proxy Setting",
       "host": "Host"
     },

@@ -260,6 +260,7 @@
       "header": "Netzwerk",
       "threads": "Anzahl an Bildladethreads",
       "timeout": "Maximale Anfragedauer (ms)",
+      "tls": "TLS-Zertifikat prüfen",
       "proxy": "Proxy-Einstellung",
       "host": "Host"
     },

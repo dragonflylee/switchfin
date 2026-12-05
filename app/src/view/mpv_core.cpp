@@ -5,6 +5,7 @@
 #include "view/mpv_core.hpp"
 #include "api/http.hpp"
 #include "utils/config.hpp"
+#include <borealis/core/assets.hpp>
 #include <cstring>
 #include <fmt/ranges.h>
 
@@ -170,6 +171,10 @@ void MPVCore::init() {
     mpv_set_option_string(mpv, "ytdl", "no");
     mpv_set_option_string(mpv, "referrer", conf.getUrl().c_str());
     mpv_set_option_string(mpv, "user-agent", HTTP::USER_AGENT.c_str());
+    mpv_set_option_string(mpv, "tls-verify", HTTP::TLS_VERIFY ? "yes" : "no");
+#if defined(__SWITCH__) || defined(__PSV__) || defined(__PS4__) || defined(TRIMUI)
+    mpv_set_option_string(mpv, "tls-ca-file", BRLS_ASSET("cacert.pem"));
+#endif
     mpv_set_option_string(mpv, "osd-level", "0");
     mpv_set_option_string(mpv, "video-timing-offset", "0");  // 60fps
     mpv_set_option_string(mpv, "video-latency-hacks", MPVCore::LATENCY_HACKS ? "yes" : "no");
@@ -817,7 +822,15 @@ void MPVCore::setSpeed(double value) {
     this->command("set", "speed", speed.c_str());
 }
 
-void MPVCore::enableVO(bool value) { mpv_set_option_string(mpv, "vo", value ? MPVCore::VO.c_str() : "null"); }
+void MPVCore::enableVO(bool value) {
+    if (this->mpv == nullptr) return;
+    mpv_set_property_string(this->mpv, "vo", value ? MPVCore::VO.c_str() : "null");
+}
+
+void MPVCore::setTlsVerify(bool value) {
+    if (this->mpv == nullptr) return;
+    mpv_set_property_string(this->mpv, "tls-verify", value ? "yes" : "no");
+}
 
 void MPVCore::setAspect(const std::string &value) {
     if (value == "auto") {

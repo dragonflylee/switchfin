@@ -260,6 +260,7 @@
       "header": "Configuración de red",
       "threads": "Número de hilos para cargar imágenes",
       "timeout": "Tiempo de espera de las peticiones (ms)",
+      "tls": "Verificar certificado TLS",
       "proxy": "Proxy",
       "host": "Dirección"
     },

@@ -34,7 +34,7 @@ build() {
   CFLAGS="${CFLAGS} -DSOL_IP=0" LIBS="${LIBS} -lSceNet" \
   ./configure --prefix="${OPENORBIS}/usr" --host=x86_64-freebsd12 \
     --disable-shared --enable-static --enable-websockets \
-    --with-mbedtls --disable-manual --with-ca-bundle="/system/common/cert/CA_LIST.cer"
+    --with-mbedtls --disable-manual --with-ca-bundle="app0:resources/cacert.pem"
 
   make -j$(nproc) -C lib
 }

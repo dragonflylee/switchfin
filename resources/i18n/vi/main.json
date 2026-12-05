@@ -260,6 +260,7 @@
       "header": "Network",
       "threads": "Số lượng hình ảnh tải về",
       "timeout": "Thời gian quá hạn (ms)",
+      "tls": "Xác minh chứng chỉ TLS",
       "proxy": "Cài đặt Proxy",
       "host": "Host"
     },

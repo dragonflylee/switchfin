@@ -260,6 +260,7 @@
       "header": "Paramètres réseau",
       "threads": "Nombre de threads de chargement des images",
       "timeout": "Temps d'attente de la requête (en millisecondes)",
+      "tls": "Vérifier le certificat TLS",
       "proxy": "Serveur proxy",
       "host": "Adresse"
     },
