@@ -223,6 +223,8 @@ void GalleryView::zoom(float factor) {
 
 void GalleryView::setIndicatorPosition(float height) { this->indicatorPosition = height; }
 
+brls::View* GalleryView::getDefaultFocus() { return this; }
+
 void GalleryView::draw(
     NVGcontext* vg, float x, float y, float width, float height, brls::Style style, brls::FrameContext* ctx) {
     // Enable scissoring

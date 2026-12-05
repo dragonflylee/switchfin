@@ -84,6 +84,8 @@ public:
 
     void setIndicatorPosition(float height);
 
+    brls::View* getDefaultFocus() override;
+
     void draw(NVGcontext *vg, float x, float y, float width, float height, brls::Style style,
         brls::FrameContext *ctx) override;
 
