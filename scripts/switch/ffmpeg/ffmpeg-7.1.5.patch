@@ -1,5 +1,5 @@
 diff --git a/configure b/configure
-index d77a55b653..5acd4a4414 100755
+index 1652b0d4a9..7e0688001e 100755
 --- a/configure
 +++ b/configure
 @@ -363,6 +363,7 @@ External library support:
@@ -10,7 +10,7 @@ index d77a55b653..5acd4a4414 100755
  
  Toolchain options:
    --arch=ARCH              select architecture [$arch]
-@@ -2025,6 +2026,7 @@ HWACCEL_LIBRARY_LIST="
+@@ -2027,6 +2028,7 @@ HWACCEL_LIBRARY_LIST="
      mmal
      omx
      opencl
@@ -18,7 +18,7 @@ index d77a55b653..5acd4a4414 100755
  "
  
  DOCUMENT_LIST="
-@@ -3151,6 +3153,7 @@ videotoolbox_hwaccel_deps="videotoolbox pthreads"
+@@ -3155,6 +3157,7 @@ videotoolbox_hwaccel_deps="videotoolbox pthreads"
  videotoolbox_hwaccel_extralibs="-framework QuartzCore"
  vulkan_deps="threads"
  vulkan_deps_any="libdl LoadLibrary"
@@ -26,7 +26,7 @@ index d77a55b653..5acd4a4414 100755
  
  av1_d3d11va_hwaccel_deps="d3d11va DXVA_PicParams_AV1"
  av1_d3d11va_hwaccel_select="av1_decoder"
-@@ -3190,6 +3193,8 @@ h264_videotoolbox_hwaccel_deps="videotoolbox"
+@@ -3194,6 +3197,8 @@ h264_videotoolbox_hwaccel_deps="videotoolbox"
  h264_videotoolbox_hwaccel_select="h264_decoder"
  h264_vulkan_hwaccel_deps="vulkan"
  h264_vulkan_hwaccel_select="h264_decoder"
@@ -35,7 +35,7 @@ index d77a55b653..5acd4a4414 100755
  hevc_d3d11va_hwaccel_deps="d3d11va DXVA_PicParams_HEVC"
  hevc_d3d11va_hwaccel_select="hevc_decoder"
  hevc_d3d11va2_hwaccel_deps="d3d11va DXVA_PicParams_HEVC"
-@@ -3208,16 +3213,22 @@ hevc_videotoolbox_hwaccel_deps="videotoolbox"
+@@ -3212,16 +3217,22 @@ hevc_videotoolbox_hwaccel_deps="videotoolbox"
  hevc_videotoolbox_hwaccel_select="hevc_decoder"
  hevc_vulkan_hwaccel_deps="vulkan"
  hevc_vulkan_hwaccel_select="hevc_decoder"
@@ -58,7 +58,7 @@ index d77a55b653..5acd4a4414 100755
  mpeg2_d3d11va_hwaccel_deps="d3d11va"
  mpeg2_d3d11va_hwaccel_select="mpeg2video_decoder"
  mpeg2_d3d11va2_hwaccel_deps="d3d11va"
-@@ -3234,6 +3245,8 @@ mpeg2_vdpau_hwaccel_deps="vdpau"
+@@ -3238,6 +3249,8 @@ mpeg2_vdpau_hwaccel_deps="vdpau"
  mpeg2_vdpau_hwaccel_select="mpeg2video_decoder"
  mpeg2_videotoolbox_hwaccel_deps="videotoolbox"
  mpeg2_videotoolbox_hwaccel_select="mpeg2video_decoder"
@@ -67,7 +67,7 @@ index d77a55b653..5acd4a4414 100755
  mpeg4_nvdec_hwaccel_deps="nvdec"
  mpeg4_nvdec_hwaccel_select="mpeg4_decoder"
  mpeg4_vaapi_hwaccel_deps="vaapi"
-@@ -3244,6 +3257,8 @@ mpeg4_videotoolbox_hwaccel_deps="videotoolbox"
+@@ -3248,6 +3261,8 @@ mpeg4_videotoolbox_hwaccel_deps="videotoolbox"
  mpeg4_videotoolbox_hwaccel_select="mpeg4_decoder"
  prores_videotoolbox_hwaccel_deps="videotoolbox"
  prores_videotoolbox_hwaccel_select="prores_decoder"
@@ -76,7 +76,7 @@ index d77a55b653..5acd4a4414 100755
  vc1_d3d11va_hwaccel_deps="d3d11va"
  vc1_d3d11va_hwaccel_select="vc1_decoder"
  vc1_d3d11va2_hwaccel_deps="d3d11va"
-@@ -3258,10 +3273,14 @@ vc1_vaapi_hwaccel_deps="vaapi"
+@@ -3262,10 +3277,14 @@ vc1_vaapi_hwaccel_deps="vaapi"
  vc1_vaapi_hwaccel_select="vc1_decoder"
  vc1_vdpau_hwaccel_deps="vdpau"
  vc1_vdpau_hwaccel_select="vc1_decoder"
@@ -91,7 +91,7 @@ index d77a55b653..5acd4a4414 100755
  vp9_d3d11va_hwaccel_deps="d3d11va DXVA_PicParams_VP9"
  vp9_d3d11va_hwaccel_select="vp9_decoder"
  vp9_d3d11va2_hwaccel_deps="d3d11va DXVA_PicParams_VP9"
-@@ -3278,6 +3297,8 @@ vp9_vdpau_hwaccel_deps="vdpau VdpPictureInfoVP9"
+@@ -3282,6 +3301,8 @@ vp9_vdpau_hwaccel_deps="vdpau VdpPictureInfoVP9"
  vp9_vdpau_hwaccel_select="vp9_decoder"
  vp9_videotoolbox_hwaccel_deps="videotoolbox"
  vp9_videotoolbox_hwaccel_select="vp9_decoder"
@@ -100,7 +100,7 @@ index d77a55b653..5acd4a4414 100755
  wmv3_d3d11va_hwaccel_select="vc1_d3d11va_hwaccel"
  wmv3_d3d11va2_hwaccel_select="vc1_d3d11va2_hwaccel"
  wmv3_d3d12va_hwaccel_select="vc1_d3d12va_hwaccel"
-@@ -3285,6 +3306,7 @@ wmv3_dxva2_hwaccel_select="vc1_dxva2_hwaccel"
+@@ -3289,6 +3310,7 @@ wmv3_dxva2_hwaccel_select="vc1_dxva2_hwaccel"
  wmv3_nvdec_hwaccel_select="vc1_nvdec_hwaccel"
  wmv3_vaapi_hwaccel_select="vc1_vaapi_hwaccel"
  wmv3_vdpau_hwaccel_select="vc1_vdpau_hwaccel"
@@ -108,7 +108,7 @@ index d77a55b653..5acd4a4414 100755
  
  # hardware-accelerated codecs
  d3d12va_encode_deps="d3d12va ID3D12VideoEncoder d3d12_encoder_feature"
-@@ -3854,8 +3876,10 @@ cropdetect_filter_deps="gpl"
+@@ -3858,8 +3880,10 @@ cropdetect_filter_deps="gpl"
  deinterlace_qsv_filter_deps="libmfx"
  deinterlace_qsv_filter_select="qsvvpp"
  deinterlace_vaapi_filter_deps="vaapi"
@@ -119,7 +119,7 @@ index d77a55b653..5acd4a4414 100755
  derain_filter_select="dnn"
  deshake_filter_select="pixelutils"
  deshake_opencl_filter_deps="opencl"
-@@ -3938,6 +3962,7 @@ scale_qsv_filter_select="qsvvpp"
+@@ -3942,6 +3966,7 @@ scale_qsv_filter_select="qsvvpp"
  scdet_filter_select="scene_sad"
  select_filter_select="scene_sad"
  sharpness_vaapi_filter_deps="vaapi"
@@ -127,7 +127,7 @@ index d77a55b653..5acd4a4414 100755
  showcqt_filter_deps="avformat swscale"
  showcqt_filter_suggest="libfontconfig libfreetype"
  signature_filter_deps="gpl avcodec avformat"
-@@ -5970,6 +5995,10 @@ case $target_os in
+@@ -5983,6 +6008,10 @@ case $target_os in
          ;;
      minix)
          ;;
@@ -138,7 +138,7 @@ index d77a55b653..5acd4a4414 100755
      none)
          ;;
      *)
-@@ -7719,6 +7748,10 @@ haiku)
+@@ -7744,6 +7773,10 @@ haiku)
          disable memalign
      fi
      ;;
@@ -150,7 +150,7 @@ index d77a55b653..5acd4a4414 100755
  
  flatten_extralibs(){
 diff --git a/libavcodec/Makefile b/libavcodec/Makefile
-index a4fcce3b42..c8fc0a1ded 100644
+index 9d1c1fc30f..ec3d9c4fd2 100644
 --- a/libavcodec/Makefile
 +++ b/libavcodec/Makefile
 @@ -1001,6 +1001,7 @@ OBJS-$(CONFIG_VAAPI)                      += vaapi_decode.o
@@ -225,7 +225,7 @@ index a4fcce3b42..c8fc0a1ded 100644
  TESTPROGS = avcodec                                                     \
              avpacket                                                    \
 diff --git a/libavcodec/h263dec.c b/libavcodec/h263dec.c
-index 0c23012584..5a98a33841 100644
+index 5eefdc4602..ca01a84e99 100644
 --- a/libavcodec/h263dec.c
 +++ b/libavcodec/h263dec.c
 @@ -60,6 +60,9 @@ static const enum AVPixelFormat h263_hwaccel_pixfmt_list_420[] = {
@@ -238,7 +238,7 @@ index 0c23012584..5a98a33841 100644
  #endif
      AV_PIX_FMT_YUV420P,
      AV_PIX_FMT_NONE
-@@ -701,6 +704,9 @@ static const AVCodecHWConfigInternal *const h263_hw_config_list[] = {
+@@ -706,6 +709,9 @@ static const AVCodecHWConfigInternal *const h263_hw_config_list[] = {
  #if CONFIG_MPEG4_VDPAU_HWACCEL
      HWACCEL_VDPAU(mpeg4),
  #endif
@@ -249,10 +249,10 @@ index 0c23012584..5a98a33841 100644
      HWACCEL_VIDEOTOOLBOX(h263),
  #endif
 diff --git a/libavcodec/h264_slice.c b/libavcodec/h264_slice.c
-index a66b75ca80..26d408772f 100644
+index aa51a588fa..f768d8bee9 100644
 --- a/libavcodec/h264_slice.c
 +++ b/libavcodec/h264_slice.c
-@@ -784,7 +784,8 @@ static enum AVPixelFormat get_pixel_format(H264Context *h, int force_callback)
+@@ -796,7 +796,8 @@ static enum AVPixelFormat get_pixel_format(H264Context *h, int force_callback)
                       CONFIG_H264_VAAPI_HWACCEL + \
                       CONFIG_H264_VIDEOTOOLBOX_HWACCEL + \
                       CONFIG_H264_VDPAU_HWACCEL + \
@@ -262,7 +262,7 @@ index a66b75ca80..26d408772f 100644
      enum AVPixelFormat pix_fmts[HWACCEL_MAX + 2], *fmt = pix_fmts;
  
      switch (h->ps.sps->bit_depth_luma) {
-@@ -888,6 +889,9 @@ static enum AVPixelFormat get_pixel_format(H264Context *h, int force_callback)
+@@ -900,6 +901,9 @@ static enum AVPixelFormat get_pixel_format(H264Context *h, int force_callback)
  #endif
  #if CONFIG_H264_VAAPI_HWACCEL
              *fmt++ = AV_PIX_FMT_VAAPI;
@@ -287,10 +287,10 @@ index 0154fe17b6..f8c0a0f5ff 100644
                                 NULL
                             },
 diff --git a/libavcodec/hevc/hevcdec.c b/libavcodec/hevc/hevcdec.c
-index 0dc24f82f8..21ffcd3384 100644
+index 7bd3a706a7..f359e90e37 100644
 --- a/libavcodec/hevc/hevcdec.c
 +++ b/libavcodec/hevc/hevcdec.c
-@@ -530,7 +530,8 @@ static enum AVPixelFormat get_format(HEVCContext *s, const HEVCSPS *sps)
+@@ -531,7 +531,8 @@ static enum AVPixelFormat get_format(HEVCContext *s, const HEVCSPS *sps)
                       CONFIG_HEVC_VAAPI_HWACCEL + \
                       CONFIG_HEVC_VIDEOTOOLBOX_HWACCEL + \
                       CONFIG_HEVC_VDPAU_HWACCEL + \
@@ -300,7 +300,7 @@ index 0dc24f82f8..21ffcd3384 100644
      enum AVPixelFormat pix_fmts[HWACCEL_MAX + 2], *fmt = pix_fmts;
      int ret;
  
-@@ -561,6 +562,9 @@ static enum AVPixelFormat get_format(HEVCContext *s, const HEVCSPS *sps)
+@@ -562,6 +563,9 @@ static enum AVPixelFormat get_format(HEVCContext *s, const HEVCSPS *sps)
  #endif
  #if CONFIG_HEVC_VULKAN_HWACCEL
          *fmt++ = AV_PIX_FMT_VULKAN;
@@ -310,7 +310,7 @@ index 0dc24f82f8..21ffcd3384 100644
  #endif
          break;
      case AV_PIX_FMT_YUV420P10:
-@@ -588,6 +592,9 @@ static enum AVPixelFormat get_format(HEVCContext *s, const HEVCSPS *sps)
+@@ -589,6 +593,9 @@ static enum AVPixelFormat get_format(HEVCContext *s, const HEVCSPS *sps)
  #endif
  #if CONFIG_HEVC_NVDEC_HWACCEL
          *fmt++ = AV_PIX_FMT_CUDA;
@@ -320,7 +320,7 @@ index 0dc24f82f8..21ffcd3384 100644
  #endif
          break;
      case AV_PIX_FMT_YUV444P:
-@@ -708,6 +715,7 @@ static int hls_slice_header(SliceHeader *sh, const HEVCContext *s, GetBitContext
+@@ -709,6 +716,7 @@ static int hls_slice_header(SliceHeader *sh, const HEVCContext *s, GetBitContext
      const HEVCVPS *vps;
      unsigned pps_id, layer_idx;
      int i, ret;
@@ -328,7 +328,7 @@ index 0dc24f82f8..21ffcd3384 100644
  
      // Coded parameters
      sh->first_slice_in_pic_flag = get_bits1(gb);
-@@ -782,6 +790,8 @@ static int hls_slice_header(SliceHeader *sh, const HEVCContext *s, GetBitContext
+@@ -783,6 +791,8 @@ static int hls_slice_header(SliceHeader *sh, const HEVCContext *s, GetBitContext
              return AVERROR_INVALIDDATA;
          }
  
@@ -337,7 +337,7 @@ index 0dc24f82f8..21ffcd3384 100644
          // when flag is not present, picture is inferred to be output
          sh->pic_output_flag = 1;
          if (pps->output_flag_present_flag)
-@@ -841,6 +851,7 @@ static int hls_slice_header(SliceHeader *sh, const HEVCContext *s, GetBitContext
+@@ -842,6 +852,7 @@ static int hls_slice_header(SliceHeader *sh, const HEVCContext *s, GetBitContext
              }
              sh->long_term_ref_pic_set_size = pos - get_bits_left(gb);
  
@@ -345,7 +345,7 @@ index 0dc24f82f8..21ffcd3384 100644
              if (sps->temporal_mvp_enabled)
                  sh->slice_temporal_mvp_enabled_flag = get_bits1(gb);
              else
-@@ -853,6 +864,7 @@ static int hls_slice_header(SliceHeader *sh, const HEVCContext *s, GetBitContext
+@@ -854,6 +865,7 @@ static int hls_slice_header(SliceHeader *sh, const HEVCContext *s, GetBitContext
              sh->short_term_rps                  = NULL;
              sh->long_term_ref_pic_set_size      = 0;
              sh->slice_temporal_mvp_enabled_flag = 0;
@@ -353,7 +353,7 @@ index 0dc24f82f8..21ffcd3384 100644
          }
  
          sh->inter_layer_pred = 0;
-@@ -4107,6 +4119,9 @@ const FFCodec ff_hevc_decoder = {
+@@ -4136,6 +4148,9 @@ const FFCodec ff_hevc_decoder = {
  #endif
  #if CONFIG_HEVC_VULKAN_HWACCEL
                                 HWACCEL_VULKAN(hevc),
@@ -364,7 +364,7 @@ index 0dc24f82f8..21ffcd3384 100644
                                 NULL
                             },
 diff --git a/libavcodec/hevc/hevcdec.h b/libavcodec/hevc/hevcdec.h
-index 6ba2ca3887..c076cbbc80 100644
+index 473709b4e8..fe121abb48 100644
 --- a/libavcodec/hevc/hevcdec.h
 +++ b/libavcodec/hevc/hevcdec.h
 @@ -283,6 +283,8 @@ typedef struct SliceHeader {
@@ -458,10 +458,10 @@ index ee29ca631d..a3c3402c77 100644
  #define HW_CONFIG_ENCODER(device, frames, ad_hoc, format, device_type_) \
      &(const AVCodecHWConfigInternal) { \
 diff --git a/libavcodec/mjpegdec.c b/libavcodec/mjpegdec.c
-index 86ec58713c..1010e7a9cd 100644
+index 66c98b60b1..2bfd1cb3b6 100644
 --- a/libavcodec/mjpegdec.c
 +++ b/libavcodec/mjpegdec.c
-@@ -733,6 +733,9 @@ int ff_mjpeg_decode_sof(MJpegDecodeContext *s)
+@@ -741,6 +741,9 @@ int ff_mjpeg_decode_sof(MJpegDecodeContext *s)
  #endif
  #if CONFIG_MJPEG_VAAPI_HWACCEL
                  AV_PIX_FMT_VAAPI,
@@ -471,7 +471,7 @@ index 86ec58713c..1010e7a9cd 100644
  #endif
                  s->avctx->pix_fmt,
                  AV_PIX_FMT_NONE,
-@@ -3019,6 +3022,9 @@ const FFCodec ff_mjpeg_decoder = {
+@@ -3027,6 +3030,9 @@ const FFCodec ff_mjpeg_decoder = {
  #endif
  #if CONFIG_MJPEG_VAAPI_HWACCEL
                          HWACCEL_VAAPI(mjpeg),
@@ -541,10 +541,10 @@ index debcafc4c0..0575ea4236 100644
                             },
 diff --git a/libavcodec/nvtegra_decode.c b/libavcodec/nvtegra_decode.c
 new file mode 100644
-index 0000000000..1978fcf644
+index 0000000000..af687442e9
 --- /dev/null
 +++ b/libavcodec/nvtegra_decode.c
-@@ -0,0 +1,522 @@
+@@ -0,0 +1,526 @@
 +/*
 + * Copyright (c) 2024 averne <averne381@gmail.com>
 + *
@@ -686,6 +686,7 @@ index 0000000000..1978fcf644
 +        av_nvtegra_dfs_uninit(hw_device_ctx, ctx->channel);
 +    }
 +
++    ctx->channel = NULL;
 +
 +    return 0;
 +}
@@ -707,8 +708,8 @@ index 0000000000..1978fcf644
 +int ff_nvtegra_wait_decode(void *logctx, AVFrame *frame) {
 +    FrameDecodeData             *fdd = (FrameDecodeData *)frame->private_ref->data;
 +    FFNVTegraDecodeFrame         *tf = fdd->hwaccel_priv;
-+    AVNVTegraMap          *input_map = (AVNVTegraMap *)tf->input_map_ref->data;
-+    AVHWDeviceContext *hw_device_ctx = (AVHWDeviceContext *)tf->hw_device_ref->data;
++    AVNVTegraMap          *input_map;
++    AVHWDeviceContext *hw_device_ctx;
 +
 +    nvdec_status_s *nvdec_status;
 +    nvjpg_dec_status *nvjpg_status;
@@ -716,8 +717,11 @@ index 0000000000..1978fcf644
 +    uint8_t *mem;
 +    int err;
 +
-+    if (!tf->in_flight)
++    if (!tf || !tf->in_flight)
 +        return 0;
++
++    input_map     = (AVNVTegraMap *)tf->input_map_ref->data;
++    hw_device_ctx = (AVHWDeviceContext *)tf->hw_device_ref->data;
 +
 +    mem = av_nvtegra_map_get_addr(input_map);
 +
@@ -1069,7 +1073,7 @@ index 0000000000..1978fcf644
 +}
 diff --git a/libavcodec/nvtegra_decode.h b/libavcodec/nvtegra_decode.h
 new file mode 100644
-index 0000000000..5260c8b3c5
+index 0000000000..36e5237149
 --- /dev/null
 +++ b/libavcodec/nvtegra_decode.h
 @@ -0,0 +1,101 @@
@@ -4823,7 +4827,7 @@ index 0000000000..f9544de09f
 +};
 +#endif
 diff --git a/libavcodec/vc1dec.c b/libavcodec/vc1dec.c
-index 5f1a5bd437..62ef919ca9 100644
+index 2c314e7b55..94bde0a5bf 100644
 --- a/libavcodec/vc1dec.c
 +++ b/libavcodec/vc1dec.c
 @@ -71,6 +71,9 @@ static const enum AVPixelFormat vc1_hwaccel_pixfmt_list_420[] = {
@@ -4836,7 +4840,7 @@ index 5f1a5bd437..62ef919ca9 100644
  #endif
      AV_PIX_FMT_YUV420P,
      AV_PIX_FMT_NONE
-@@ -1425,6 +1428,9 @@ const FFCodec ff_vc1_decoder = {
+@@ -1426,6 +1429,9 @@ const FFCodec ff_vc1_decoder = {
  #endif
  #if CONFIG_VC1_VDPAU_HWACCEL
                          HWACCEL_VDPAU(vc1),
@@ -4846,7 +4850,7 @@ index 5f1a5bd437..62ef919ca9 100644
  #endif
                          NULL
                      },
-@@ -1464,6 +1470,9 @@ const FFCodec ff_wmv3_decoder = {
+@@ -1465,6 +1471,9 @@ const FFCodec ff_wmv3_decoder = {
  #endif
  #if CONFIG_WMV3_VDPAU_HWACCEL
                          HWACCEL_VDPAU(wmv3),
@@ -4857,7 +4861,7 @@ index 5f1a5bd437..62ef919ca9 100644
                          NULL
                      },
 diff --git a/libavcodec/vp8.c b/libavcodec/vp8.c
-index d6df018655..6ae6980abd 100644
+index 3826123db6..a34e669065 100644
 --- a/libavcodec/vp8.c
 +++ b/libavcodec/vp8.c
 @@ -184,6 +184,9 @@ static enum AVPixelFormat get_pixel_format(VP8Context *s)
@@ -4870,7 +4874,7 @@ index d6df018655..6ae6980abd 100644
  #endif
          AV_PIX_FMT_YUV420P,
          AV_PIX_FMT_NONE,
-@@ -2980,6 +2983,9 @@ const FFCodec ff_vp8_decoder = {
+@@ -2983,6 +2986,9 @@ const FFCodec ff_vp8_decoder = {
  #endif
  #if CONFIG_VP8_NVDEC_HWACCEL
                                 HWACCEL_NVDEC(vp8),
@@ -4881,7 +4885,7 @@ index d6df018655..6ae6980abd 100644
                                 NULL
                             },
 diff --git a/libavcodec/vp9.c b/libavcodec/vp9.c
-index 8ede2e2eb3..6f2b6f5241 100644
+index ba4e403778..a463f235b8 100644
 --- a/libavcodec/vp9.c
 +++ b/libavcodec/vp9.c
 @@ -165,7 +165,8 @@ static int update_size(AVCodecContext *avctx, int w, int h)
@@ -4894,7 +4898,7 @@ index 8ede2e2eb3..6f2b6f5241 100644
      enum AVPixelFormat pix_fmts[HWACCEL_MAX + 2], *fmtp = pix_fmts;
      VP9Context *s = avctx->priv_data;
      uint8_t *p;
-@@ -180,6 +181,10 @@ static int update_size(AVCodecContext *avctx, int w, int h)
+@@ -182,6 +183,10 @@ static int update_size(AVCodecContext *avctx, int w, int h)
  
          switch (s->pix_fmt) {
          case AV_PIX_FMT_YUV420P:
@@ -4905,7 +4909,7 @@ index 8ede2e2eb3..6f2b6f5241 100644
          case AV_PIX_FMT_YUV420P10:
  #if CONFIG_VP9_DXVA2_HWACCEL
              *fmtp++ = AV_PIX_FMT_DXVA2_VLD;
-@@ -1870,6 +1875,9 @@ const FFCodec ff_vp9_decoder = {
+@@ -1876,6 +1881,9 @@ const FFCodec ff_vp9_decoder = {
  #endif
  #if CONFIG_VP9_VIDEOTOOLBOX_HWACCEL
                                 HWACCEL_VIDEOTOOLBOX(vp9),
@@ -7057,7 +7061,7 @@ index 0000000000..cefa634164
 +#endif
 +#endif // _cle7d0_h
 diff --git a/libavutil/cpu.c b/libavutil/cpu.c
-index df00bd541f..9d0563b144 100644
+index 44cbb9e9ff..691162384e 100644
 --- a/libavutil/cpu.c
 +++ b/libavutil/cpu.c
 @@ -48,6 +48,9 @@
@@ -7070,7 +7074,7 @@ index df00bd541f..9d0563b144 100644
  
  #if HAVE_GETAUXVAL || HAVE_ELF_AUX_INFO
  #include <sys/auxv.h>
-@@ -249,6 +252,10 @@ int av_cpu_count(void)
+@@ -251,6 +254,10 @@ int av_cpu_count(void)
  #elif HAVE_WINRT
      GetNativeSystemInfo(&sysinfo);
      nb_cpus = sysinfo.dwNumberOfProcessors;
