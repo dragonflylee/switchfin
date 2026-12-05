@@ -260,6 +260,7 @@
       "header": "Síť",
       "threads": "Počet vláken pro načítání obrázku",
       "timeout": "Časový limit požadavku (ms)",
+      "tls": "Ověřit TLS certifikát",
       "proxy": "Nastavení proxy",
       "host": "Hostitel"
     },

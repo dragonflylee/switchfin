@@ -19,6 +19,8 @@ cmake_dependent_option(CMAKE_INSTALL "Install to system path" OFF "UNIX;NOT APPL
 cmake_dependent_option(BUILTIN_NSP "Built in NSP forwarder" OFF "PLATFORM_SWITCH" OFF)
 cmake_dependent_option(USE_LIBUSBHSFS "Use libusbhsfs for ums access" OFF "PLATFORM_SWITCH" OFF)
 
+set(CURL_CA_BUNDLE_URL "https://curl.se/ca/cacert.pem")
+
 # mpv related
 # If your system does not support OpenGL(ES), you can use software rendering, but it will affect performance.
 option(MPV_SW_RENDER "Using CPU to draw videos" OFF)
@@ -94,6 +96,13 @@ if (USE_LIBROMFS)
     add_definitions(-DUSE_LIBROMFS)
     set(LIBROMFS_PROJECT_NAME ${PROJECT_NAME})
     set(LIBROMFS_RESOURCE_LOCATION "${PROJECT_RESOURCES}")
+endif ()
+
+# CA bundle for curl (--with-ca-bundle / CURL_CA_BUNDLE) on Switch/PSV/PS4
+if (PLATFORM_SWITCH OR PLATFORM_PSV OR PLATFORM_PS4)
+    if (NOT EXISTS "${CMAKE_BINARY_DIR}/cacert.pem")
+        file(DOWNLOAD "${CURL_CA_BUNDLE_URL}" "${CMAKE_BINARY_DIR}/cacert.pem" TLS_VERIFY ON)
+    endif ()
 endif ()
 
 # build borealis and other third party libraries
@@ -279,6 +288,7 @@ elseif (PLATFORM_SWITCH)
     add_custom_target(${PROJECT_NAME}.nro DEPENDS ${PROJECT_NAME}
         COMMAND ${NX_NACPTOOL_EXE} --create "${PROJECT_NAME}" "${PROJECT_AUTHOR}" "${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_ALTER}" ${PROJECT_NAME}.nacp
         COMMAND ${CMAKE_COMMAND} -E copy_directory ${PROJECT_RESOURCES} ${CMAKE_BINARY_DIR}/resources
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_BINARY_DIR}/cacert.pem ${CMAKE_BINARY_DIR}/resources/cacert.pem
         COMMAND ${CMAKE_COMMAND} -E remove ${CMAKE_BINARY_DIR}/resources/font/keymap*.ttf ${CMAKE_BINARY_DIR}/resources/font/*_fallback.ttf ${CMAKE_BINARY_DIR}/resources/font/switch_font.ttf
         COMMAND ${NX_ELF2NRO_EXE} ${PROJECT_NAME}.elf ${PROJECT_NAME}.nro --icon=${PROJECT_ICON} --nacp=${PROJECT_NAME}.nacp --romfsdir=${CMAKE_BINARY_DIR}/resources
     )
@@ -294,6 +304,7 @@ elseif (PLATFORM_PSV)
     if (NOT USE_LIBROMFS)
         list(APPEND PSV_ASSETS_FILES ${CMAKE_SOURCE_DIR}/resources resources)
     endif ()
+    list(APPEND PSV_ASSETS_FILES FILE ${CMAKE_BINARY_DIR}/cacert.pem resources/cacert.pem)
     if (USE_VITA_SHARK)
         list(APPEND PSV_ASSETS_FILES "${CMAKE_BINARY_DIR}/vendor/SceShaccCg" module)
     endif ()
@@ -321,5 +332,6 @@ elseif (PLATFORM_PS4)
         COMMAND "${CMAKE_COMMAND}" -E copy_directory ${CMAKE_SOURCE_DIR}/app/platform/ps4/sce_sys ${CMAKE_BINARY_DIR}/ps4/sce_sys
         COMMAND "${CMAKE_COMMAND}" -E copy_directory ${BOREALIS_DIR}/ps4/sce_sys/about ${CMAKE_BINARY_DIR}/ps4/sce_sys/about
         COMMAND "${CMAKE_COMMAND}" -E copy_directory ${PROJECT_RESOURCES} ${CMAKE_BINARY_DIR}/ps4/resources
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${CMAKE_BINARY_DIR}/cacert.pem ${CMAKE_BINARY_DIR}/ps4/resources/cacert.pem
     )
 endif ()

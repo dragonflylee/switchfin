@@ -105,6 +105,7 @@ public:
         REQUEST_TIMEOUT,
         HTTP_PROXY_STATUS,
         HTTP_PROXY,
+        TLS_VERIFY,
 
         DOWNLOAD_QUALITY,
         DOWNLOAD_PATH,

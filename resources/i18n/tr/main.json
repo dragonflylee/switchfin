@@ -260,6 +260,7 @@
       "header": "Ağ",
       "threads": "Görsel yükleme işlem sayısı",
       "timeout": "İstek zaman aşımı (ms)",
+      "tls": "TLS sertifikasını doğrula",
       "proxy": "Vekil Sunucu Seçenekleri",
       "host": "Adres"
     },

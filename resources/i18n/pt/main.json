@@ -260,6 +260,7 @@
       "header": "Opções de Rede",
       "threads": "Número de threads para carregar imagens",
       "timeout": "Tempo limite da requisição (ms)",
+      "tls": "Verificar certificado TLS",
       "proxy": "Opções do proxy",
       "host": "Endereço IP"
     },

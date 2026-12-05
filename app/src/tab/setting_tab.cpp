@@ -422,6 +422,12 @@ void SettingTab::onCreate() {
             AppConfig::instance().setItem(AppConfig::REQUEST_TIMEOUT, HTTP::TIMEOUT);
         });
 
+    btnTls->init("main/setting/network/tls"_i18n, HTTP::TLS_VERIFY, [](bool value) {
+        HTTP::TLS_VERIFY = value;
+        AppConfig::instance().setItem(AppConfig::TLS_VERIFY, value);
+        MPVCore::instance().setTlsVerify(value);
+    });
+
     btnProxy->init("main/setting/network/proxy"_i18n, HTTP::PROXY_STATUS, [this](bool value) {
         inputProxy->setVisibility(value ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
         HTTP::PROXY_STATUS = value;

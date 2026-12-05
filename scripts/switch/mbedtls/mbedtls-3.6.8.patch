@@ -1,0 +1,149 @@
+diff --git a/include/mbedtls/mbedtls_config.h b/include/mbedtls/mbedtls_config.h
+index f684347519..d4364efdcd 100644
+--- a/include/mbedtls/mbedtls_config.h
++++ b/include/mbedtls/mbedtls_config.h
+@@ -540,8 +540,10 @@
+  *
+  * Uncomment to use your own hardware entropy collector.
+  */
+-//#define MBEDTLS_ENTROPY_HARDWARE_ALT
++#if defined(__SWITCH__)
++#define MBEDTLS_ENTROPY_HARDWARE_ALT
++#endif
+ 
+ /**
+  * \def MBEDTLS_AES_ROM_TABLES
+
+@@ -1222,8 +1224,10 @@
+  *
+  * Uncomment this macro to disable the built-in platform entropy functions.
+  */
+-//#define MBEDTLS_NO_PLATFORM_ENTROPY
++#if defined(__SWITCH__)
++#define MBEDTLS_NO_PLATFORM_ENTROPY
++#endif
+ 
+ /**
+  * \def MBEDTLS_ENTROPY_FORCE_SHA256
+
+@@ -1547,8 +1551,10 @@
+  *
+  * Enable the checkup functions (*_self_test).
+  */
+-#define MBEDTLS_SELF_TEST
++#if !defined(__SWITCH__)
++#define MBEDTLS_SELF_TEST
++#endif
+ 
+ /**
+  * \def MBEDTLS_SHA256_SMALLER
+
+diff --git a/library/common.h b/library/common.h
+index 1f59b32426..95db1ed4d9 100644
+--- a/library/common.h
++++ b/library/common.h
+@@ -38,6 +38,7 @@
+ #elif defined(unix) || defined(__unix) || defined(__unix__) ||    \
+     (defined(__APPLE__) && defined(__MACH__)) ||                  \
+     defined(__HAIKU__) ||                                         \
+     defined(__midipix__) ||                                       \
++    defined(__SWITCH__) ||                                        \
+     /* Add other Unix-like platform indicators here ^^^^ */ 0
+ /* defined(MBEDTLS_PLATFORM_IS_UNIXLIKE) ==> we can include <unistd.h> */
+ #define MBEDTLS_PLATFORM_IS_UNIXLIKE
+
+diff --git a/library/entropy_poll.c b/library/entropy_poll.c
+--- a/library/entropy_poll.c
++++ b/library/entropy_poll.c
+@@ -31,7 +31,8 @@
+ 
+ #if !defined(unix) && !defined(__unix__) && !defined(__unix) && \
+     !defined(__APPLE__) && !defined(_WIN32) && !defined(__QNXNTO__) && \
+-    !defined(__HAIKU__) && !defined(__midipix__) && !defined(__MVS__)
++    !defined(__HAIKU__) && !defined(__midipix__) && !defined(__MVS__) && \
++    !defined(__SWITCH__)
+ #error \
+     "Platform entropy sources only work on Unix and Windows, see MBEDTLS_NO_PLATFORM_ENTROPY in mbedtls_config.h"
+ #endif
+@@ -213,6 +214,45 @@
+ #endif /* _WIN32 && !EFIX64 && !EFI32 */
+ #endif /* !MBEDTLS_NO_PLATFORM_ENTROPY */
+ 
++#if defined(__SWITCH__)
++#include <switch.h>
++
++/*
++ * Nintendo Switch has no /dev/urandom; the RNG comes from the csrng service.
++ * Nothing else initialises it for us, so do it on first use. If the service is
++ * unavailable (e.g. applet mode) fall back to svcGetSystemTick() so the
++ * accumulator still gets its "2 bytes data + 64 bytes output" instead of
++ * feeding uninitialised memory into the hash.
++ */
++int mbedtls_hardware_poll( void *data,
++                           unsigned char *output, size_t len, size_t *olen )
++{
++    static bool csrng_ready = false;
++    (void)(data);
++
++    if( !csrng_ready )
++        csrng_ready = R_SUCCEEDED( csrngInitialize() );
++
++    if( csrng_ready && R_SUCCEEDED( csrngGetRandomBytes( output, len ) ) )
++    {
++        if( olen )
++            *olen = len;
++        return( 0 );
++    }
++
++    for( size_t i = 0; i < len; i++ )
++    {
++        static unsigned long long state = 0x9E3779B97F4A7C15ULL;
++        state = state * 6364136223846793005ULL + 1442695040888963407ULL;
++        output[i] = (unsigned char)( ( state >> 32 ) ^ svcGetSystemTick() ^
++                                     ( ( unsigned long long )i * 2654435761U ) );
++    }
++    if( olen )
++        *olen = len;
++    return( 0 );
++}
++#endif /* __SWITCH__ */
++
+ #if defined(MBEDTLS_ENTROPY_NV_SEED)
+ int mbedtls_nv_seed_poll(void *data,
+                          unsigned char *output, size_t len, size_t *olen)
+
+diff --git a/library/net_sockets.c b/library/net_sockets.c
+--- a/library/net_sockets.c
++++ b/library/net_sockets.c
+@@ -406,12 +406,14 @@
+             memcpy(client_ip, &addr4->sin_addr.s_addr, *cip_len);
++#ifndef __SWITCH__
+         } else {
+             struct sockaddr_in6 *addr6 = (struct sockaddr_in6 *) &client_addr;
+             *cip_len = sizeof(addr6->sin6_addr.s6_addr);
+ 
+             if (buf_size < *cip_len) {
+                 return MBEDTLS_ERR_NET_BUFFER_TOO_SMALL;
+             }
+ 
+             memcpy(client_ip, &addr6->sin6_addr.s6_addr, *cip_len);
++#endif
+         }
+     }
+ 
+     return 0;
+ }
+
+diff --git a/library/platform_util.c b/library/platform_util.c
+--- a/library/platform_util.c
++++ b/library/platform_util.c
+@@ -219,7 +219,8 @@
+ #include <unistd.h>
+ #endif
+ 
+-#if (defined(_POSIX_VERSION) && _POSIX_VERSION >= 199309L) || defined(__HAIKU__)
++#if (defined(_POSIX_VERSION) && _POSIX_VERSION >= 199309L) || defined(__HAIKU__) || \
++    defined(__SWITCH__)
+ mbedtls_ms_time_t mbedtls_ms_time(void)
+ {
+     int ret;

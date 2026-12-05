@@ -205,8 +205,6 @@ HTTP::HTTP() {
     // enable all supported built-in compressions
     curl_easy_setopt(easy, CURLOPT_ACCEPT_ENCODING, "");
     curl_easy_setopt(easy, CURLOPT_VERBOSE, 0L);
-    curl_easy_setopt(easy, CURLOPT_SSL_VERIFYPEER, 0L);
-    curl_easy_setopt(easy, CURLOPT_SSL_VERIFYHOST, 0L);
     // 请求都在后台线程，禁止 libcurl 用信号做超时
     curl_easy_setopt(easy, CURLOPT_NOSIGNAL, 1L);
 #if LIBCURL_VERSION_NUM >= 0x071900 && !defined(__PS4__)
@@ -302,6 +300,9 @@ int HTTP::perform(std::ostream* body) {
     curl_easy_setopt(easy, CURLOPT_WRITEFUNCTION, easy_write_cb);
     curl_easy_setopt(easy, CURLOPT_WRITEDATA, body);
     curl_easy_setopt(easy, CURLOPT_PROXY, PROXY_STATUS ? PROXY.c_str() : nullptr);
+    // 句柄会被复用，每次传输前重新设置以保证开关即时生效
+    curl_easy_setopt(easy, CURLOPT_SSL_VERIFYPEER, TLS_VERIFY ? 1L : 0L);
+    curl_easy_setopt(easy, CURLOPT_SSL_VERIFYHOST, TLS_VERIFY ? 2L : 0L);
 
     // 每次传输都要 add/remove 一次，连接缓存挂在 multi 上不会丢
     CURLMcode mc = curl_multi_add_handle(multi, easy);

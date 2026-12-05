@@ -131,6 +131,7 @@ std::unordered_map<AppConfig::Item, AppConfig::Option> AppConfig::settingMap = {
         {"request_timeout", {"3000", "5000", "10000", "20000", "30000"}, {3000, 5000, 10000, 20000, 30000}}},
     {HTTP_PROXY_STATUS, {"http_proxy_status"}},
     {HTTP_PROXY, {"http_proxy"}},
+    {TLS_VERIFY, {"tls_verify"}},
 
     {DOWNLOAD_QUALITY, {"download_quality", {"Original", "1080p", "720p", "480p"}, {0, 1, 2, 3}}},
     {DOWNLOAD_PATH, {"download_path"}},
@@ -343,6 +344,7 @@ bool AppConfig::init() {
     HTTP::TIMEOUT = this->getItem(REQUEST_TIMEOUT, 3000L);
     HTTP::PROXY_STATUS = this->getItem(HTTP_PROXY_STATUS, false);
     HTTP::PROXY = this->getItem(HTTP_PROXY, std::string("http://192.168.1.1:1080"));
+    HTTP::TLS_VERIFY = this->getItem(TLS_VERIFY, false);
 
     // 初始化是否全屏，必须在创建窗口前设置此值
     brls::VideoContext::FULLSCREEN = this->getItem(FULLSCREEN, false);

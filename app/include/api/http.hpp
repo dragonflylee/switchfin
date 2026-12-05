@@ -27,6 +27,7 @@ public:
     const static std::string USER_AGENT;
     inline static bool PROXY_STATUS = false;
     inline static std::string PROXY;
+    inline static bool TLS_VERIFY = false;
 
     struct Range {
         int64_t start = 0;
