@@ -38,6 +38,7 @@ public:
         this->setAlignItems(brls::AlignItems::CENTER);
         this->setJustifyContent(brls::JustifyContent::CENTER);
         this->setBackgroundColor(nvgRGBA(0, 0, 0, 180));
+        this->setFocusable(true);
 
         auto* spinner = new brls::ProgressSpinner(brls::ProgressSpinnerSize::LARGE);
         spinner->setWidth(80);
@@ -66,6 +67,8 @@ public:
             },
             jellyfin::apiUserLibrary, AppConfig::instance().getUserId(), query);
     }
+
+    brls::View* getDefaultFocus() override { return this; }
 };
 
 const std::string badgeXML = R"xml(
