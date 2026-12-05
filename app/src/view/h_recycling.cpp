@@ -99,6 +99,10 @@ void HRecyclerFrame::clearData() {
     }
 }
 
+void HRecyclerFrame::showSkeleton(unsigned int num) {
+    this->applySkeleton(num > 0 ? num : 12);
+}
+
 void HRecyclerFrame::reloadData() {
     if (!layouted) return;
 

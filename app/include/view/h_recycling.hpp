@@ -20,6 +20,8 @@ public:
     void setPaddingBottom(float bottom) override;
     void setPaddingLeft(float left) override;
 
+    void showSkeleton(unsigned int num = 0) override;
+
     brls::View* getDefaultFocus() override;
     void setDataSource(RecyclingGridDataSource* source) override;
     void clearData();

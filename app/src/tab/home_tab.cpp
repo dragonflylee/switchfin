@@ -87,7 +87,6 @@ void HomeTab::onCreate() {
                 if (item.CollectionType == "livetv") {
                     recyler->setFrameHeight(150);
                     recyler->setItemWidth(200);
-                    recyler->setPageSize(24);
                     recyler->onQuery([](size_t start, size_t pageSize) {
                         std::string query = HTTP::encode_form({
                             {"fields", "ChannelInfo"},

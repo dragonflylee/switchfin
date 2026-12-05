@@ -21,7 +21,6 @@ public:
     void setTitle(const std::string& text);
     void setFrameHeight(float height);
     void setItemWidth(float width);
-    void setPageSize( size_t pageSize);
     void setNextPage();
 
     void onQuery(const Callback& callback = nullptr);
@@ -30,6 +29,9 @@ public:
     void doLiveTV(bool refresh = false);
 
 private:
+    /// 按当前逻辑宽度与格子宽推导每页条数
+    void updatePageSize();
+
     BRLS_BIND(brls::Header, title, "recycler/title");
     BRLS_BIND(HRecyclerFrame, recycler, "recycler/videos");
 

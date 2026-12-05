@@ -36,7 +36,6 @@ void FavoriteTab::onCreate() {
         group->setTitle(title);
         group->setFrameHeight(frameHeight);
         group->setItemWidth(itemWidth);
-        group->setPageSize(6);
         group->setNextPage();
         group->onQuery([itemType](size_t start, size_t pageSize) {
             std::string query = HTTP::encode_form({
