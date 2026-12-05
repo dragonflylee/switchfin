@@ -1,18 +1,5 @@
-From 70c9f1b048532a2bf9d1285c2f6bb622f7593030 Mon Sep 17 00:00:00 2001
-From: dragonflylee <dragonflylee@outlook.com>
-Date: Wed, 16 Apr 2025 15:01:56 +0800
-Subject: [PATCH] backports for win7 compatibility
-
----
- meson.build            |  7 ++++---
- misc/path_utils.c      |  6 ++++--
- options/options.c      |  2 ++
- player/main.c          |  2 +-
- video/out/w32_common.c | 31 +++++++++++++++++++++++++++----
- 5 files changed, 38 insertions(+), 10 deletions(-)
-
 diff --git a/meson.build b/meson.build
-index b15f31030627a..154a9e65e7cff 100644
+index b15f310306..154a9e65e7 100644
 --- a/meson.build
 +++ b/meson.build
 @@ -334,7 +334,7 @@ features += {'darwin': darwin}
@@ -48,38 +35,49 @@ index b15f31030627a..154a9e65e7cff 100644
                       'video/out/win32/displayconfig.c',
                       'video/out/win32/droptarget.c',
 diff --git a/misc/path_utils.c b/misc/path_utils.c
-index be47fbd3c2a08..26fe52b0e596e 100644
+index be47fbd3c2..117042f469 100644
 --- a/misc/path_utils.c
 +++ b/misc/path_utils.c
-@@ -34,7 +34,7 @@
- #include "misc/ctype.h"
- #include "misc/path_utils.h"
- 
--#if HAVE_DOS_PATHS
-+#if defined(HAVE_PATHCCH) && HAVE_PATHCCH
+@@ -37,6 +37,10 @@
+ #if HAVE_DOS_PATHS
  #include <windows.h>
  #include <pathcch.h>
++
++// PathCchCanonicalizeEx is available since Windows 8. Load it dynamically so
++// older systems (e.g. Windows 7) fall back to the non-canonicalized path.
++static HRESULT (WINAPI *pPathAllocCanonicalize)(PCWSTR, unsigned long, PWSTR *);
  #endif
-@@ -195,7 +195,7 @@ char *mp_normalize_path(void *talloc_ctx, const char *path)
-     void *tmp = talloc_new(NULL);
+ 
+ bstr mp_basename_bstr(bstr path)
+@@ -196,6 +200,17 @@ char *mp_normalize_path(void *talloc_ctx, const char *path)
      char *result;
  
--#if HAVE_DOS_PATHS
-+#if defined(HAVE_PATHCCH) && HAVE_PATHCCH
+ #if HAVE_DOS_PATHS
++    static bool pathcch_loaded;
++    if (!pathcch_loaded) {
++        HMODULE pathcch_dll = LoadLibraryW(L"api-ms-win-core-path-l1-1-0.dll");
++        pPathAllocCanonicalize = !pathcch_dll ? NULL :
++                    (void *)GetProcAddress(pathcch_dll, "PathAllocCanonicalize");
++        pathcch_loaded = true;
++    }
++    if (!pPathAllocCanonicalize) {
++        talloc_free(tmp);
++        return talloc_strdup(talloc_ctx, path);
++    }
      wchar_t *pathw = mp_from_utf8(tmp, path);
      DWORD len = GetFullPathNameW(pathw, 0, NULL, NULL);
      wchar_t *pathc = talloc_array(tmp, wchar_t, len);
-@@ -211,6 +211,8 @@ char *mp_normalize_path(void *talloc_ctx, const char *path)
+@@ -207,7 +222,7 @@ char *mp_normalize_path(void *talloc_ctx, const char *path)
+     // removes it, so skip it for device paths.
+     wchar_t *pathx = NULL;
+     if (wcsncmp(pathc, L"\\\\.\\", 4) &&
+-        SUCCEEDED(PathAllocCanonicalize(pathc, PATHCCH_ALLOW_LONG_PATHS, &pathx)))
++        SUCCEEDED(pPathAllocCanonicalize(pathc, PATHCCH_ALLOW_LONG_PATHS, &pathx)))
          pathc = pathx;
      result = mp_to_utf8(talloc_ctx, pathc);
      LocalFree(pathx);
-+#elif HAVE_DOS_PATHS
-+    return talloc_strdup(talloc_ctx, path);
- #else
-     if (!mp_path_is_absolute(bstr0(path))) {
-         char *cwd = mp_getcwd(tmp);
 diff --git a/options/options.c b/options/options.c
-index a432414551911..c9a86898c93cf 100644
+index a432414551..c9a86898c9 100644
 --- a/options/options.c
 +++ b/options/options.c
 @@ -539,7 +539,9 @@ static const m_option_t mp_opts[] = {
@@ -93,9 +91,18 @@ index a432414551911..c9a86898c93cf 100644
          {"no",          0},
          {"realtime",    REALTIME_PRIORITY_CLASS},
 diff --git a/player/main.c b/player/main.c
-index 2fbb19d602ad5..7d57bdfe77870 100644
+index 2fbb19d602..e274bfbca4 100644
 --- a/player/main.c
 +++ b/player/main.c
+@@ -80,7 +80,7 @@ static const char def_config[] =
+ #include "osdep/win32/smtc.h"
+ #endif
+ 
+-#if HAVE_WIN32_DESKTOP
++#if HAVE_WIN32_EXECUTABLE
+ #include "osdep/w32_register.h"
+ #endif
+ 
 @@ -399,7 +399,7 @@ int mp_initialize(struct MPContext *mpctx, char **options)
      if (handle_help_options(mpctx))
          return 1; // help
@@ -106,7 +113,7 @@ index 2fbb19d602ad5..7d57bdfe77870 100644
          return 1; // register/unregister
  #endif
 diff --git a/video/out/w32_common.c b/video/out/w32_common.c
-index f4fd5498398bb..88ff350b4db71 100644
+index f4fd549839..2d8bd1c223 100644
 --- a/video/out/w32_common.c
 +++ b/video/out/w32_common.c
 @@ -79,6 +79,9 @@ EXTERN_C IMAGE_DOS_HEADER __ImageBase;
@@ -137,11 +144,11 @@ index f4fd5498398bb..88ff350b4db71 100644
 -    AdjustWindowRectExForDpi(rc, GetWindowLongPtrW(hwnd, GWL_STYLE), 0,
 -                             GetWindowLongPtrW(hwnd, GWL_EXSTYLE), w32->dpi);
 +    if (w32->api.pAdjustWindowRectExForDpi) {
-+        w32->api.pAdjustWindowRectExForDpi(rc,
-+            GetWindowLongPtrW(hwnd, GWL_STYLE), 0,
-+            GetWindowLongPtrW(hwnd, GWL_EXSTYLE), w32->dpi);
++        w32->api.pAdjustWindowRectExForDpi(rc, GetWindowLongPtrW(hwnd, GWL_STYLE),
++                                           0, GetWindowLongPtrW(hwnd, GWL_EXSTYLE), w32->dpi);
 +    } else {
-+        AdjustWindowRect(rc, GetWindowLongPtrW(hwnd, GWL_STYLE), 0);
++        AdjustWindowRectEx(rc, GetWindowLongPtrW(hwnd, GWL_STYLE),
++                           0, GetWindowLongPtrW(hwnd, GWL_EXSTYLE));
 +    }
  }
  
@@ -151,22 +158,20 @@ index f4fd5498398bb..88ff350b4db71 100644
      int dpi = 0;
  
 -    if (GetDpiForMonitor(w32->monitor, MDT_EFFECTIVE_DPI, &dpiX, &dpiY) == S_OK) {
-+    if (w32->api.pGetDpiForMonitor && w32->api.pGetDpiForMonitor(w32->monitor,
-+                                     MDT_EFFECTIVE_DPI, &dpiX, &dpiY) == S_OK) {
++    if (w32->api.pGetDpiForMonitor &&
++        w32->api.pGetDpiForMonitor(w32->monitor, MDT_EFFECTIVE_DPI, &dpiX, &dpiY) == S_OK) {
          dpi = (int)dpiX;
          MP_VERBOSE(w32, "DPI detected from the new API: %d\n", dpi);
      } else if ((hdc = GetDC(NULL))) {
-@@ -2030,6 +2041,18 @@ void vo_w32_config(struct vo *vo)
+@@ -2030,6 +2041,16 @@ void vo_w32_config(struct vo *vo)
  
  static void w32_api_load(struct vo_w32_state *w32)
  {
++    // These are only available on newer Windows versions, so load them at runtime
 +    HMODULE shcore_dll = LoadLibraryW(L"shcore.dll");
-+    // Available since Win8.1
++    HMODULE user32_dll = LoadLibraryW(L"user32.dll");
 +    w32->api.pGetDpiForMonitor = !shcore_dll ? NULL :
 +                (void *)GetProcAddress(shcore_dll, "GetDpiForMonitor");
-+
-+    HMODULE user32_dll = LoadLibraryW(L"user32.dll");
-+    // Available since Win10
 +    w32->api.pAdjustWindowRectExForDpi = !user32_dll ? NULL :
 +                (void *)GetProcAddress(user32_dll, "AdjustWindowRectExForDpi");
 +    w32->api.pGetSystemMetricsForDpi = !user32_dll ? NULL :

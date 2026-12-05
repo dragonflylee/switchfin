@@ -8,8 +8,8 @@ pkgname=(
   switch-${pkgbasename}-deko3d
 )
 provides=(switch-${pkgbasename})
-pkgver=0.36.0
-pkgrel=5
+pkgver=0.42.0
+pkgrel=2
 pkgdesc='Command line video player (library only)'
 arch=('any')
 url='https://mpv.io/'
@@ -17,28 +17,27 @@ license=('GPL')
 options=(!strip libtool staticlibs)
 source=(
   "${pkgbasename}-${pkgver}.tar.gz::https://github.com/mpv-player/mpv/archive/v${pkgver}.tar.gz"
-  "deko3d.patch" "backports.patch"
+  "deko3d.patch"
 )
-sha256sums=('29abc44f8ebee013bb2f9fe14d80b30db19b534c679056e4851ceadf5a5e8bf6' 'SKIP' 'SKIP')
+sha256sums=('bcfebbfa2b65a6d88dc97ea18117831072373e38b5785a2afb874ed4df5070dd' 'SKIP')
 makedepends=("dkp-toolchain-vars" "dkp-meson-scripts")
 depends=('switch-libjpeg-turbo' 'switch-libass' 'switch-ffmpeg' 'switch-mesa')
 groups=('switch-portlibs')
 
 prepare() {
   cd mpv-$pkgver
-  patch -Np1 -i "$srcdir/backports.patch"
   patch -Np1 -i "$srcdir/deko3d.patch"
 }
 
 build() {
   /opt/devkitpro/meson-cross.sh switch crossfile.txt build mpv-$pkgver \
     -Dlibmpv=true -Dcplayer=false -Dtests=false -Dlua=disabled -Ddeko3d=disabled \
-    -Dplain-gl=enabled -Dsdl2=disabled -Dlibarchive=disabled -Dlibplacebo=disabled
+    -Dplain-gl=enabled -Dlibarchive=disabled
   meson compile -C build
 
   /opt/devkitpro/meson-cross.sh switch crossfile-deko3d.txt build-deko3d mpv-$pkgver \
     -Dlibmpv=true -Dcplayer=false -Dtests=false -Dlua=disabled -Ddeko3d=enabled \
-    -Dgl=disabled -Dsdl2=disabled -Dlibarchive=disabled -Dlibplacebo=disabled
+    -Dgl=disabled -Dlibarchive=disabled
   meson compile -C build-deko3d
 }
 

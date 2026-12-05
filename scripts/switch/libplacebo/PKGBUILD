@@ -1,0 +1,29 @@
+pkgbasename=libplacebo
+pkgname=switch-${pkgbasename}
+pkgver=7.387.0
+pkgrel=1
+pkgdesc="Reusable library for GPU-accelerated video/image rendering primitives"
+arch=('any')
+url="https://code.videolan.org/videolan/libplacebo"
+license=('LGPL2.1')
+options=(!strip libtool staticlibs)
+source=("git+https://github.com/haasn/libplacebo.git#tag=v${pkgver}")
+sha256sums=('SKIP')
+groups=('switch-portlibs')
+makedepends=("dkp-toolchain-vars" "dkp-meson-scripts")
+
+prepare() {
+  cd ${pkgbasename}
+  git submodule update --init --depth 1 3rdparty/Vulkan-Headers 3rdparty/jinja 3rdparty/markupsafe
+}
+
+build() {
+  /opt/devkitpro/meson-cross.sh switch crossfile.txt build ${pkgbasename} \
+    -Dopengl=disabled -Dgl-proc-addr=disabled -Dd3d11=disabled -Dvulkan=disabled \
+    -Dglslang=disabled -Dshaderc=disabled -Dlcms=disabled -Ddemos=false -Dtests=false
+  meson compile -C build
+}
+
+package() {
+  DESTDIR="$pkgdir" meson install -C build
+}
