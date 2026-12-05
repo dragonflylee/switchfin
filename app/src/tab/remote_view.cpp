@@ -43,16 +43,15 @@ public:
             case MpvEventEnum::MPV_LOADED: {
                 if (titles.empty()) this->loadList();
                 view->getProfile()->init("Local");
-                const char* flag = MPVCore::SUBS_FALLBACK ? "select" : "auto";
                 for (auto& it : this->subtitles) {
-                    mpv.command("sub-add", it.second.c_str(), flag, it.first.c_str());
+                    mpv.command("sub-add", it.second.c_str(), "select", it.first.c_str());
                 }
 
                 // If item has a Jellyfin item ID and user is logged in, attach remote server subtitles
                 if (!this->itemId.empty()) {
                     ASYNC_RETAIN
                     jellyfin::getJSON<jellyfin::Detail>(
-                        [ASYNC_TOKEN, flag](const jellyfin::Detail& detail) {
+                        [ASYNC_TOKEN](const jellyfin::Detail& detail) {
                             ASYNC_RELEASE
                             auto& svr = AppConfig::instance().getUrl();
                             for (const auto& src : detail.MediaSources) {
@@ -62,7 +61,7 @@ public:
                                         svr, this->itemId, src.Id, s.Index, s.Codec, s.IsExternal, s.DeliveryUrl);
                                     if (!subUrl.empty()) {
                                         auto& mpv = MPVCore::instance();
-                                        mpv.command("sub-add", subUrl.c_str(), flag, s.DisplayTitle.c_str());
+                                        mpv.command("sub-add", subUrl.c_str(), "select", s.DisplayTitle.c_str());
                                     }
                                 }
                             }

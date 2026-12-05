@@ -175,7 +175,6 @@ public:
 
     // 低画质解码，剔除解码过程中的部分步骤，可以用来节省cpu
     inline static bool LOW_QUALITY = false;
-    inline static bool SUBS_FALLBACK = true;
 
     // mpv video-latency-hacks: only queue one frame and take frame durations
     // from the container fps. A wrong container fps (e.g. interlaced sources

@@ -218,7 +218,6 @@
       "bottom_bar": "下部にプログレスバーを表示",
       "low_quality": "低品質なデコード (CPU使用率が低い)",
       "in_memory_cache": "インメモリーキャッシュ",
-      "subs_fallback": "字幕の自動読み込み",
       "vo": "ビデオ出力",
       "hwdec": "ハードウェアデコード",
       "force_directplay": "ダイレクトプレーを強制する",

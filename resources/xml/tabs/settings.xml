@@ -58,8 +58,6 @@
                     id="setting/video/inmemory" />
                 <brls:SelectorCell
                     id="setting/playback/audio_channels" />
-                <brls:BooleanCell
-                    id="setting/video/subs_fallback" />
             </brls:Box>
 
             <brls:Header

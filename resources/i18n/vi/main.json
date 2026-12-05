@@ -218,7 +218,6 @@
       "bottom_bar": "Hiển thị thanh tiến trình bên dưới",
       "low_quality": "Giải mã chất lượng thấp (sử dụng ít CPU hơn)",
       "in_memory_cache": "Trong bộ nhớ đệm",
-      "subs_fallback": "Tự động tải phụ đề",
       "hwdec": "Giải mã phần cứng",
       "force_directplay": "Buộc phát trực tiếp",
       "osd_on_toggle": "Hiển thị OSD khi tạm ngưng",

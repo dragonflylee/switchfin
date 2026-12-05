@@ -84,7 +84,6 @@ public:
         PLAYER_HWDEC,
         PLAYER_HWDEC_CUSTOM,
         PLAYER_ASPECT,
-        PLAYER_SUBS_FALLBACK,
         PLAYER_TV_MODE,
         PLAYER_LATENCY_HACKS,
         DANMAKU,

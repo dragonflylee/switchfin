@@ -73,7 +73,6 @@ std::unordered_map<AppConfig::Item, AppConfig::Option> AppConfig::settingMap = {
     {MPV_RENDER, {"mpv_render"}},
     {PLAYER_BOTTOM_BAR, {"player_bottom_bar"}},
     {PLAYER_LOW_QUALITY, {"player_low_quality"}},
-    {PLAYER_SUBS_FALLBACK, {"player_subs_fallback"}},
     {PLAYER_INMEMORY_CACHE,
         {
             "player_inmemory_cache",
@@ -361,7 +360,6 @@ bool AppConfig::init() {
 #else
     MPVCore::LOW_QUALITY = this->getItem(PLAYER_LOW_QUALITY, false);
 #endif
-    MPVCore::SUBS_FALLBACK = this->getItem(PLAYER_SUBS_FALLBACK, true);
 
     // 初始化是否使用硬件加速
     MPVCore::VO = this->getItem(MPV_VO, MPVCore::VO);

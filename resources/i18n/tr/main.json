@@ -218,7 +218,6 @@
       "bottom_bar": "Oynatma arayüzünde ilerleme çubuğunu göster",
       "low_quality": "Düşük kalite video çözümü (daha az işlemci kullanır)",
       "in_memory_cache": "Bellek içi önbellek",
-      "subs_fallback": "Alt yazıları otomatik yükle",
       "vo": "Video çıktısı",
       "hwdec": "Donanımsal kod çözme",
       "force_directplay": "Doğrudan oynatmaya zorla",

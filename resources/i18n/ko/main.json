@@ -218,7 +218,6 @@
       "bottom_bar": "하단 진행 표시줄 표시",
       "low_quality": "저화질 디코딩 (화질을 희생하여 전력 소모를 줄입니다)",
       "in_memory_cache": "디코딩 캐시",
-      "subs_fallback": "자동으로 자막 불러오기",
       "vo": "비디오 출력",
       "hwdec": "하드웨어 디코딩",
       "force_directplay": "Direct Play 강제",

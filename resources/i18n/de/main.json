@@ -218,7 +218,6 @@
       "bottom_bar": "Zeige unteren Fortschrittsbalken",
       "low_quality": "Dekodierung in geringer Qualität (weniger CPU-Last)",
       "in_memory_cache": "Arbeitsspeicher-Cache",
-      "subs_fallback": "Untertitel automatisch laden",
       "vo": "Videoausgabe",
       "hwdec": "Hardwaredekodierung",
       "force_directplay": "Direct Play erzwingen",

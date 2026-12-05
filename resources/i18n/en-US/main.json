@@ -219,7 +219,6 @@
       "low_quality": "Low quality decoding (with less CPU usage)",
       "latency_hacks": "Low latency video timing (may cause dropped frames)",
       "in_memory_cache": "Inmemory cache",
-      "subs_fallback": "Autoload subtitles",
       "vo": "Video output",
       "hwdec": "Hardware decode",
       "force_directplay": "Force direct play",

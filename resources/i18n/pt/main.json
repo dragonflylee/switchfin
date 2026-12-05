@@ -218,7 +218,6 @@
       "bottom_bar": "Exibir a barra de progresso na parte inferior",
       "low_quality": "Descodificação de baixa qualidade (sacrificando a qualidade da imagem em prol de um menor uso do CPU)",
       "in_memory_cache": "Cache em memória",
-      "subs_fallback": "Carregamento automático de subtítulos",
       "vo": "Saída de Vídeo",
       "hwdec": "Decodificação por hardware",
       "force_directplay": "Forçar reprodução direta",

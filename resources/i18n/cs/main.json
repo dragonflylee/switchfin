@@ -218,7 +218,6 @@
       "bottom_bar": "Zobrazit spodní indikátor průběhu",
       "low_quality": "Nízká kvalita dekódování (s menším využitím CPU)",
       "in_memory_cache": "Ve vyrovnávací paměti",
-      "subs_fallback": "Automatické načítání titulků",
       "vo": "Video výstup",
       "hwdec": "Hardwarové dekódování",
       "force_directplay": "Vynutit přímé přehrávání",
