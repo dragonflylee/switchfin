@@ -219,6 +219,12 @@ void PlayerView::playMedia(const uint64_t seekTicks) {
             {"Value", 40},
             {"IsRequired", false},
         },
+        {
+            {"Condition", "LessThanEqual"},
+            {"Property", "Width"},
+            {"Value", (maxAllowedHeight * 16 / 9) & ~15},
+            {"IsRequired", false},
+        },
 #endif
         {
             {"Condition", "LessThanEqual"},
