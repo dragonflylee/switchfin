@@ -12,14 +12,12 @@
 
             <RecylingVideo
                 nextPage="auto"
-                pageSize="6"
                 frameHeight="235"
                 itemWidth="325"
                 id="suggest/show/resume"
                 title="@i18n/main/home/resume" />
 
             <RecylingVideo
-                pageSize="20"
                 frameHeight="300"
                 itemWidth="175"
                 id="suggest/show/latest"
@@ -27,7 +25,6 @@
 
             <RecylingVideo
                 nextPage="auto"
-                pageSize="6"
                 frameHeight="235"
                 itemWidth="325"
                 id="suggest/show/nextup"

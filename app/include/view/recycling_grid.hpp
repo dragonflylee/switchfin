@@ -87,8 +87,11 @@ public:
 
     RecyclingGridDataSource* getDataSource() const;
 
-    void showSkeleton(unsigned int num = 12);
+    virtual void showSkeleton(unsigned int num = 0) = 0;
+
 protected:
+    void applySkeleton(unsigned int num);
+
     // 回收列表项
     void queueReusableCell(RecyclingGridItem* cell);
 
@@ -157,6 +160,8 @@ public:
     void setPaddingRight(float right) override;
     void setPaddingBottom(float bottom) override;
     void setPaddingLeft(float left) override;
+
+    void showSkeleton(unsigned int num = 0) override;
 
     brls::View* getDefaultFocus() override;
 

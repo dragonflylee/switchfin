@@ -34,9 +34,8 @@ RecylingVideo::RecylingVideo() {
     this->registerFloatXMLAttribute("itemSpace", [this](float value) {
         this->recycler->estimatedRowSpace = value;
         this->recycler->reloadData();
+        this->updatePageSize();
     });
-
-    this->registerFloatXMLAttribute("pageSize", [this](float value) { this->setPageSize(value); });
 
     this->registerAutoXMLAttribute("nextPage", [this]() { this->setNextPage(); });
 
@@ -52,9 +51,16 @@ void RecylingVideo::setFrameHeight(float height) { this->recycler->setHeight(hei
 void RecylingVideo::setItemWidth(float width) {
     this->recycler->estimatedRowWidth = width;
     this->recycler->reloadData();
+    this->updatePageSize();
 }
 
-void RecylingVideo::setPageSize(size_t pageSize) { this->pageSize = pageSize; }
+void RecylingVideo::updatePageSize() {
+    // 每页条数按当前逻辑宽度可容纳的列数（向上取整）推导，铺满两屏以便提前预取下一页
+    const float cellWidth = this->recycler->estimatedRowWidth + this->recycler->estimatedRowSpace;
+    const float totalWidth = (float)brls::Application::ORIGINAL_WINDOW_WIDTH;
+    size_t columns = cellWidth > 0 ? (size_t)std::ceil(totalWidth / cellWidth) : 4;
+    this->pageSize = columns * 2;
+}
 
 void RecylingVideo::setNextPage() {
     this->recycler->onNextPage([this]() { this->doRequest(); });

@@ -126,8 +126,7 @@ void RecyclingView::removeCell(brls::View* view) {
 
 RecyclingGridDataSource* RecyclingView::getDataSource() const { return this->dataSource; }
 
-void RecyclingView::showSkeleton(unsigned int num) { this->setDataSource(new DataSourceSkeleton(num)); }
-
+void RecyclingView::applySkeleton(unsigned int num) { this->setDataSource(new DataSourceSkeleton(num)); }
 /// RecyclingGrid
 
 RecyclingGrid::RecyclingGrid() {
@@ -180,7 +179,7 @@ RecyclingGrid::RecyclingGrid() {
     });
 
     this->registerCell("Skeleton", []() { return SkeletonCell::create(); });
-    this->showSkeleton();
+    brls::sync([this]() { this->showSkeleton(); });
 }
 
 RecyclingGrid::~RecyclingGrid() {
@@ -422,6 +421,18 @@ void RecyclingGrid::setError(std::string error) {
 }
 
 void RecyclingGrid::setDefaultCellFocus(size_t index) { this->defaultCellFocus = index; }
+
+void RecyclingGrid::showSkeleton(unsigned int num) {
+    if (num > 0) {
+        this->applySkeleton(num);
+        return;
+    }
+    // 按当前逻辑高度能容纳的行数 × 列数计算，保证骨架铺满屏幕
+    const float rowHeight = this->estimatedRowHeight + this->estimatedRowSpace;
+    const float totalHeight = (float)brls::Application::ORIGINAL_WINDOW_HEIGHT - paddingTop - paddingBottom;
+    unsigned int rows = rowHeight > 0 ? (unsigned int)std::ceil(totalHeight / rowHeight) : 2;
+    this->applySkeleton(rows * (unsigned int)this->spanCount);
+}
 
 size_t RecyclingGrid::getDefaultCellFocus() const { return this->defaultCellFocus; }
 
