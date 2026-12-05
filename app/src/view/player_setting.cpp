@@ -1,5 +1,3 @@
-#include <algorithm>
-
 #include "utils/config.hpp"
 #include "view/button_close.hpp"
 #include "view/mpv_core.hpp"
@@ -7,7 +5,14 @@
 
 using namespace brls::literals;
 
-PlayerSetting::PlayerSetting(const jellyfin::Source* src) {
+/// "title - lang", or whichever is present.
+static std::string trackLabel(const MPVTrackInfo& t) {
+    if (t.title.empty()) return t.lang;
+    if (t.lang.empty()) return t.title;
+    return fmt::format("{} - {}", t.title, t.lang);
+}
+
+PlayerSetting::PlayerSetting(const jellyfin::Source* src, const std::string& playMethod) {
     this->inflateFromXMLRes("xml/view/player_setting.xml");
     brls::Logger::debug("PlayerSetting: create");
     this->audioTrack->detail->setVisibility(brls::Visibility::GONE);
@@ -26,88 +31,14 @@ PlayerSetting::PlayerSetting(const jellyfin::Source* src) {
 
     auto& mpv = MPVCore::instance();
 
-    std::vector<std::string> audioTrack, audioSource;
-    std::vector<int> audioStream;
-    // mpv track ids, parallel to audioTrack / subTrack (0 = no subtitle)
-    std::vector<int64_t> audioId, subId = {0};
-    std::vector<std::string> subTrack = {"main/player/none"_i18n};
-    std::vector<std::string> subSource = {"main/player/none"_i18n};
-    std::vector<int> subStream = {0};
+    // Direct play: ff-index is Stream.Index. Transcode: no such mapping.
+    const bool direct = playMethod != jellyfin::methodTranscode;
+    TrackOptions subs, audios;
+    makeOptions(subs, audios, src, direct ? mpv.getTrackList() : std::vector<MPVTrackInfo>{}, direct);
 
-    int64_t count = mpv.getInt("track-list/count");
-    for (int64_t n = 0; n < count; n++) {
-        std::string type  = mpv.getString(fmt::format("track-list/{}/type", n));
-        std::string title = mpv.getString(fmt::format("track-list/{}/title", n));
-        std::string lang  = mpv.getString(fmt::format("track-list/{}/lang", n));
-        if (!title.empty() && !lang.empty())
-            title = fmt::format("{} - {}", title, lang);
-        else if (title.empty())
-            title = lang;
-        if (title.empty()) title = fmt::format("{} track {}", type, n);
-        int64_t id = mpv.getInt(fmt::format("track-list/{}/id", n));
-        if (type == "sub") {
-            subTrack.push_back(title);
-            subId.push_back(id);
-        } else if (type == "audio") {
-            audioTrack.push_back(title);
-            audioId.push_back(id);
-        }
-    }
-
-    if (src != nullptr) {
-        for (auto& s : src->MediaStreams) {
-            if (s.Type == jellyfin::streamTypeAudio) {
-                audioSource.push_back(s.DisplayTitle);
-                audioStream.push_back(s.Index);
-            } else if (s.Type == jellyfin::streamTypeSubtitle) {
-                subSource.push_back(s.DisplayTitle);
-                subStream.push_back(s.Index);
-            }
-        }
-    }
-    // 字幕选择
-    if (subTrack.size() > 1) {
-        // sid may name a track missing from the list (e.g. a sub-add that
-        // finished after track-list was read), so map ids instead of indexing
-        int64_t sid = mpv.getInt("sid");
-        auto it = std::find(subId.begin(), subId.end(), sid);
-        int value = it != subId.end() ? it - subId.begin() : 0;
-        this->subtitleTrack->init("main/player/subtitle"_i18n, subTrack, value, [&mpv, subId](int selected) {
-            selectedSubtitle = subId[selected];
-            mpv.setInt("sid", selectedSubtitle);
-        });
-    } else if (subSource.size() > 1) {
-        int value = 0;
-        for (size_t i = 0; i < subStream.size(); i++)
-            if (subStream[i] == selectedSubtitle) value = i;
-        this->subtitleTrack->init("main/player/subtitle"_i18n, subSource, value, [subStream](int selected) {
-            selectedSubtitle = subStream[selected];
-            MPVCore::instance().getCustomEvent()->fire(QUALITY_CHANGE, nullptr);
-        });
-    } else {
-        this->subtitleTrack->setVisibility(brls::Visibility::GONE);
-    }
-    // 音轨选择
-    if (audioTrack.size() > 1) {
-        int64_t aid = mpv.getInt("aid", 1);
-        auto it = std::find(audioId.begin(), audioId.end(), aid);
-        int value = it != audioId.end() ? it - audioId.begin() : 0;
-        this->audioTrack->init("main/player/audio"_i18n, audioTrack, value, [&mpv, audioId](int selected) {
-            selectedAudio = audioId[selected];
-            mpv.setInt("aid", selectedAudio);
-        });
-        this->audioTrack->detail->setVisibility(brls::Visibility::GONE);
-    } else if (audioSource.size() > 1) {
-        int value = 0;
-        for (size_t i = 0; i < audioStream.size(); i++)
-            if (audioStream[i] == selectedAudio) value = i;
-        this->audioTrack->init("main/player/audio"_i18n, audioSource, value, [audioStream](int selected) {
-            selectedAudio = audioStream[selected];
-            MPVCore::instance().getCustomEvent()->fire(QUALITY_CHANGE, nullptr);
-        });
-    } else {
-        this->audioTrack->setVisibility(brls::Visibility::GONE);
-    }
+    applyTrackOptions(this->subtitleTrack, subs, subTracks.selected, direct);
+    applyTrackOptions(this->audioTrack, audios, audioTracks.selected, direct);
+    this->audioTrack->detail->setVisibility(brls::Visibility::GONE);
 
     auto& conf = AppConfig::instance();
 
@@ -281,8 +212,140 @@ void PlayerSetting::setupEqualizer(brls::SliderCell* cell, const std::string& ti
     registerHideBackground(cell->getDefaultFocus());
 }
 
+void PlayerSetting::applyTrackOptions(
+    brls::SelectorCell* cell, const TrackOptions& options, int& selected, bool direct) {
+    if (options.entries.size() < 2) {
+        cell->setVisibility(brls::Visibility::GONE);
+        return;
+    }
+
+    std::vector<std::string> labels;
+    labels.reserve(options.entries.size());
+    for (const auto& o : options.entries) labels.push_back(o.label);
+
+    // direct: match by mpv track id; transcode: match by Stream.Index
+    const int64_t currentId = direct ? MPVCore::instance().getInt(options.mpvProperty, options.defaultMpvId) : 0;
+    int value = 0;
+    for (size_t i = 0; i < options.entries.size(); i++) {
+        const auto& o = options.entries[i];
+        if (direct ? o.mpvId == currentId : o.index == selected) value = (int)i;
+    }
+
+    cell->init(brls::getStr(options.titleKey), std::move(labels), value,
+        [entries = options.entries, direct, property = options.mpvProperty, &selected](int index) {
+            auto& mpv = MPVCore::instance();
+            const TrackOption& opt = entries[index];
+            mpv.setInt(property, opt.mpvId);
+            selected = opt.index;
+            // Server-side track when transcoding: rebuild the playback URL
+            if (!direct) mpv.getCustomEvent()->fire(QUALITY_CHANGE, nullptr);
+        });
+}
+
 void PlayerSetting::registerHideBackground(brls::View* view) {
     view->getFocusEvent()->subscribe([this](...) { this->setBackgroundColor(nvgRGBAf(0.0f, 0.0f, 0.0f, 0.0f)); });
     view->getFocusLostEvent()->subscribe(
         [this](...) { this->setBackgroundColor(brls::Application::getTheme().getColor("brls/backdrop")); });
+}
+
+void PlayerSetting::makeOptions(TrackOptions& subs, TrackOptions& audios, const jellyfin::Source* src,
+    const std::vector<MPVTrackInfo>& list, bool direct) {
+    subs.titleKey = "main/player/subtitle";
+    subs.mpvProperty = "sid";
+    subs.defaultMpvId = 0;
+    audios.titleKey = "main/player/audio";
+    audios.mpvProperty = "aid";
+    audios.defaultMpvId = 1;
+
+    // mpv track id 0 is the reserved "off" value, matching kNoSubtitle
+    subs.entries.push_back({"main/player/none"_i18n, 0, kNoSubtitle});
+    if (direct) {
+        for (const auto& t : list) {
+            TrackList* out;
+            const char* kindName;
+            if (t.type == MPVTrackType::Subtitle) {
+                out = &subs.entries;
+                kindName = "sub";
+            } else if (t.type == MPVTrackType::Audio) {
+                out = &audios.entries;
+                kindName = "audio";
+            } else {
+                continue;
+            }
+
+            std::string label = trackLabel(t);
+            if (label.empty()) label = fmt::format("{} track {}", kindName, t.id);
+            // Sub-add tracks have no ff-index and map to no Jellyfin stream
+            const int index = t.ffIndex >= 0 ? static_cast<int>(t.ffIndex) : kUnset;
+            out->push_back({label, t.id, index});
+        }
+        // mpv already reported both kinds
+        if (subs.entries.size() > 1 && audios.entries.size() > 0) return;
+    }
+
+    // Transcode, or mpv tracks pending (sub-add): fill from MediaStreams
+    if (src == nullptr) return;
+    const bool hasSubs = subs.entries.size() > 1;
+    const bool hasAudios = !audios.entries.empty();
+    for (const auto& s : src->MediaStreams) {
+        TrackList* out;
+        bool filled;
+        if (s.Type == jellyfin::streamTypeSubtitle) {
+            out = &subs.entries;
+            filled = hasSubs;
+        } else if (s.Type == jellyfin::streamTypeAudio) {
+            out = &audios.entries;
+            filled = hasAudios;
+        } else {
+            continue;
+        }
+        // Keep mpv entries for kinds that already have real tracks
+        if (filled) continue;
+        out->push_back({s.DisplayTitle, 0, static_cast<int>(s.Index)});
+    }
+}
+
+void PlayerSetting::updateTracks(const std::vector<MPVTrackInfo>& list, bool direct) {
+    auto fill = [&list](TrackState& state, MPVTrackType type) {
+        state.clear();
+        for (const auto& t : list) {
+            if (t.ffIndex < 0 || t.type != type) continue;
+            const int index = static_cast<int>(t.ffIndex);
+            if (!state.index2Id.count(index)) state.index2Id[index] = t.id;
+        }
+    };
+    fill(audioTracks, MPVTrackType::Audio);
+    fill(subTracks, MPVTrackType::Subtitle);
+
+    // Transcode has no Stream.Index mapping: validating would drop a fresh selection
+    if (!direct) return;
+    if (audioTracks.selected >= 0 && audioTracks.idOf(audioTracks.selected) < 0) audioTracks.selected = kUnset;
+    if (subTracks.selected >= 0 && subTracks.idOf(subTracks.selected) < 0) subTracks.selected = kUnset;
+}
+
+void PlayerSetting::applyTrackSelection(
+    const std::vector<MPVTrackInfo>& list, const jellyfin::Source* src, bool direct) {
+    updateTracks(list, direct);
+    // Transcode tracks come from the server; only direct play can switch them here
+    if (!direct) return;
+
+    auto& mpv = MPVCore::instance();
+
+    // Untouched selections fall through to the server default, then to mpv's own
+    // slang / subs-fallback logic
+    if (const auto sub = subtitleIndex()) {
+        const int64_t id = *sub == kNoSubtitle ? 0 : subTracks.idOf(*sub);  // kNoSubtitle = sid 0
+        if (id >= 0) mpv.setInt("sid", id);
+    } else if (src != nullptr && src->DefaultSubtitleStreamIndex >= 0) {
+        const int64_t id = subTracks.idOf(src->DefaultSubtitleStreamIndex);
+        if (id >= 0) mpv.setInt("sid", id);
+    }
+
+    if (const auto audio = audioIndex()) {
+        const int64_t id = audioTracks.idOf(*audio);
+        if (id >= 0) mpv.setInt("aid", id);
+    } else if (src != nullptr && src->DefaultAudioStreamIndex > 0) {
+        const int64_t id = audioTracks.idOf(src->DefaultAudioStreamIndex);
+        if (id >= 0) mpv.setInt("aid", id);
+    }
 }

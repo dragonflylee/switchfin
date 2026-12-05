@@ -32,6 +32,16 @@
 
 typedef std::unordered_map<std::string, std::string> MPVMap;
 
+enum class MPVTrackType { Unknown, Video, Audio, Subtitle };
+
+struct MPVTrackInfo {
+    int64_t id = 0;  // aid / sid
+    MPVTrackType type = MPVTrackType::Unknown;
+    int64_t ffIndex = -1;  // ffprobe stream index (= Jellyfin Stream.Index)
+    std::string lang;
+    std::string title;
+};
+
 // Render mpv frames from a brls::Ticking (before Application::frame()) instead
 // of a brls::sync task (after it). Other backends that draw mpv into a borealis
 // FBO (deko3d, D3D11) can opt in by defining this.
@@ -104,6 +114,8 @@ public:
     void setInt(const std::string &key, int64_t value);
 
     std::unordered_map<std::string, mpv_node> getNodeMap(const std::string &key);
+
+    std::vector<MPVTrackInfo> getTrackList();
 
     void togglePlay();
 

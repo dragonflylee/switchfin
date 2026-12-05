@@ -31,7 +31,7 @@ PlayerView::PlayerView(const jellyfin::Item& item, const uint64_t seekTicks, con
     playSubscribeID = view->getPlayEvent()->subscribe([this](int index) { this->playIndex(index); });
 
     settingSubscribeID = view->getSettingEvent()->subscribe([this]() {
-        brls::View* setting = new PlayerSetting(&this->stream);
+        brls::View* setting = new PlayerSetting(&this->stream, this->playMethod);
         brls::Application::pushActivity(new brls::Activity(setting));
     });
 
@@ -64,9 +64,9 @@ PlayerView::PlayerView(const jellyfin::Item& item, const uint64_t seekTicks, con
                     }
                 }
             }
-            if (PlayerSetting::selectedSubtitle > 0 && this->playMethod == jellyfin::methodDirectPlay) {
-                mpv.setInt("sid", PlayerSetting::selectedSubtitle);
-            }
+            // track-list is only complete after sub-add: refresh the map and apply the choice
+            PlayerSetting::applyTrackSelection(
+                mpv.getTrackList(), &this->stream, this->playMethod == jellyfin::methodDirectPlay);
             if (DanmakuCore::PLUGIN_ACTIVE && !this->stream.IsInfiniteStream) {
                 this->requestDanmaku();
             }
@@ -117,8 +117,7 @@ PlayerView::~PlayerView() {
         DanmakuCore::instance().reset();
     }
 
-    PlayerSetting::selectedSubtitle = 0;
-    PlayerSetting::selectedAudio = 0;
+    PlayerSetting::resetTrackSelection();
 
     if (!mpv.isStopped()) this->reportStop();
     brls::Application::getExitEvent()->unsubscribe(this->exitSubscribeID);
@@ -326,14 +325,14 @@ void PlayerView::playMedia(const uint64_t seekTicks) {
         {"UserId", AppConfig::instance().getUserId()},
         {"MediaSourceId", this->sourceId},
 #if defined(__PSV__)
-        {"AlwaysBurnInSubtitleWhenTranscoding", PlayerSetting::selectedSubtitle > 0},
+        {"AlwaysBurnInSubtitleWhenTranscoding", PlayerSetting::hasSubtitleStream()},
 #endif
         {"AllowAudioStreamCopy", true},
         {"DeviceProfile", profile},
     };
 
-    if (PlayerSetting::selectedAudio > 0) param.push_back({"AudioStreamIndex", PlayerSetting::selectedAudio});
-    if (PlayerSetting::selectedSubtitle > 0) param.push_back({"SubtitleStreamIndex", PlayerSetting::selectedSubtitle});
+    if (auto audio = PlayerSetting::audioIndex()) param["AudioStreamIndex"] = *audio;
+    if (auto subtitle = PlayerSetting::subtitleIndex()) param["SubtitleStreamIndex"] = *subtitle;
 
     ASYNC_RETAIN
     jellyfin::postJSON(
@@ -431,16 +430,18 @@ void PlayerView::reportStop() {
 
 void PlayerView::reportPlay(bool isPaused) {
     uint64_t ticks = MPVCore::instance().video_progress * jellyfin::PLAYTICKS;
-    jellyfin::postJSON(
-        {
-            {"ItemId", this->itemId},
-            {"PlayMethod", this->playMethod},
-            {"PlaySessionId", this->playSessionId},
-            {"MediaSourceId", this->stream.Id},
-            {"IsPaused", isPaused},
-            {"PositionTicks", ticks},
-        },
-        [](...) {}, nullptr, jellyfin::apiPlaying);
+    nlohmann::json param = {
+        {"ItemId", this->itemId},
+        {"PlayMethod", this->playMethod},
+        {"PlaySessionId", this->playSessionId},
+        {"MediaSourceId", this->stream.Id},
+        {"IsPaused", isPaused},
+        {"PositionTicks", ticks},
+    };
+    if (auto audio = PlayerSetting::audioIndex()) param["AudioStreamIndex"] = *audio;
+    if (auto subtitle = PlayerSetting::subtitleIndex()) param["SubtitleStreamIndex"] = *subtitle;
+
+    jellyfin::postJSON(param, [](...) {}, nullptr, jellyfin::apiPlaying);
 }
 
 /// 获取视频弹幕

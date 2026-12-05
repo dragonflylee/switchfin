@@ -371,8 +371,7 @@ RemoteView::RemoteView(Client c) : client(c) { brls::Logger::debug("RemoteView: 
 RemoteView::~RemoteView() {
     brls::Logger::debug("RemoteView: deleted");
     this->setDimensions(View::AUTO, View::AUTO);
-    PlayerSetting::selectedSubtitle = 0;
-    PlayerSetting::selectedAudio = 0;
+    PlayerSetting::resetTrackSelection();
 
     /// 通知 MusicView 已关闭
     MusicView::instance().setParent(nullptr);

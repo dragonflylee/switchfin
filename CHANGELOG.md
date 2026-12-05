@@ -19,6 +19,7 @@
 * image: request artwork at the laid-out size, snapped to 32 px to reuse cache
 * detail: keep poster and logo aspect ratio, add a 720p layout, route D-pad down from action buttons to the cast row and use a shorter card height for home video libraries
 * player: map mpv track ids in the subtitle/audio selectors (#290) @NotTimm
+* player: honour the server's default audio/subtitle track on direct play
 * mpv: read the system language on Switch and Vita
 * vita: report storage space via `sceAppMgrGetDevInfo` on `ux0:`
 

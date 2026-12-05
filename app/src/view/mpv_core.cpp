@@ -5,6 +5,7 @@
 #include "view/mpv_core.hpp"
 #include "api/http.hpp"
 #include "utils/config.hpp"
+#include <cstring>
 #include <fmt/ranges.h>
 
 static inline void check_error(int status) {
@@ -866,6 +867,50 @@ int64_t MPVCore::getInt(const std::string &key, int64_t default_value) {
 
 void MPVCore::setInt(const std::string &key, int64_t value) {
     mpv_set_property_async(mpv, 0, key.c_str(), MPV_FORMAT_INT64, &value);
+}
+
+std::vector<MPVTrackInfo> MPVCore::getTrackList() {
+    std::vector<MPVTrackInfo> tracks;
+    if (!this->mpv) return tracks;
+
+    mpv_node node;
+    if (mpv_get_property(mpv, "track-list", MPV_FORMAT_NODE, &node) < 0) return tracks;
+    if (node.format != MPV_FORMAT_NODE_ARRAY) {
+        mpv_free_node_contents(&node);
+        return tracks;
+    }
+
+    mpv_node_list *array = node.u.list;
+    tracks.reserve(array->num);
+    for (int i = 0; i < array->num; i++) {
+        mpv_node &item = array->values[i];
+        if (item.format != MPV_FORMAT_NODE_MAP) continue;
+
+        auto find = [&item](const char *key) -> mpv_node * {
+            mpv_node_list *fields = item.u.list;
+            for (int n = 0; n < fields->num; n++) {
+                if (strcmp(fields->keys[n], key) == 0) return &fields->values[n];
+            }
+            return nullptr;
+        };
+
+        MPVTrackInfo info;
+        if (auto *v = find("type"); v && v->format == MPV_FORMAT_STRING) {
+            const char *type = v->u.string;
+            if (strcmp(type, "video") == 0) info.type = MPVTrackType::Video;
+            else if (strcmp(type, "audio") == 0) info.type = MPVTrackType::Audio;
+            else if (strcmp(type, "sub") == 0) info.type = MPVTrackType::Subtitle;
+        }
+        if (auto *v = find("id"); v && v->format == MPV_FORMAT_INT64) info.id = v->u.int64;
+        if (auto *v = find("ff-index"); v && v->format == MPV_FORMAT_INT64) info.ffIndex = v->u.int64;
+        if (auto *v = find("lang"); v && v->format == MPV_FORMAT_STRING) info.lang = v->u.string;
+        if (auto *v = find("title"); v && v->format == MPV_FORMAT_STRING) info.title = v->u.string;
+
+        tracks.push_back(std::move(info));
+    }
+
+    mpv_free_node_contents(&node);
+    return tracks;
 }
 
 std::unordered_map<std::string, mpv_node> MPVCore::getNodeMap(const std::string &key) {

@@ -4,22 +4,66 @@
 
 #pragma once
 
+#include <optional>
 #include <borealis.hpp>
 #include <api/jellyfin/media.hpp>
+#include <view/mpv_core.hpp>
 
 class ButtonClose;
 
 class PlayerSetting : public brls::Box {
 public:
-    PlayerSetting(const jellyfin::Source* src = nullptr);
+    PlayerSetting(const jellyfin::Source* src = nullptr, const std::string& playMethod = {});
     ~PlayerSetting() override;
 
     bool isTranslucent() override { return true; }
 
     View* getDefaultFocus() override { return this->settings->getDefaultFocus(); }
 
-    inline static int selectedSubtitle = -1;
-    inline static int selectedAudio = -1;
+    /// Local sentinel for "not selected", never sent to the server.
+    static constexpr int kUnset = -2;
+    /// "No subtitle", matching Jellyfin's SubtitleStreamIndex = -1.
+    static constexpr int kNoSubtitle = -1;
+
+    /// The user's choice plus the Stream.Index -> mpv id map for one track kind.
+    struct TrackState {
+        int selected;
+        std::map<int, int64_t> index2Id;
+
+        TrackState() : selected(kUnset) {}
+
+        int64_t idOf(int index) const {
+            auto it = index2Id.find(index);
+            return it != index2Id.end() ? it->second : -1;
+        }
+
+        void clear() {
+            selected = kUnset;
+            index2Id.clear();
+        }
+    };
+    inline static TrackState audioTracks;
+    inline static TrackState subTracks;
+
+    static std::optional<int> audioIndex() {
+        return audioTracks.selected >= 0 ? std::optional<int>(audioTracks.selected) : std::nullopt;
+    }
+
+    /// nullopt when not chosen; kNoSubtitle means subtitles off.
+    static std::optional<int> subtitleIndex() {
+        return subTracks.selected >= kNoSubtitle ? std::optional<int>(subTracks.selected) : std::nullopt;
+    }
+
+    /// Excludes "no subtitle".
+    static bool hasSubtitleStream() { return subTracks.selected >= 0; }
+
+    /// Rebuild the maps and switch mpv to the selection: user choice, then server default, then mpv.
+    static void applyTrackSelection(const std::vector<MPVTrackInfo>& list, const jellyfin::Source* src, bool direct);
+
+    static void resetTrackSelection() {
+        audioTracks.clear();
+        subTracks.clear();
+    }
 
     enum class Equalizer {
         BRIGHTNESS,
@@ -30,6 +74,31 @@ public:
     };
 
 private:
+    struct TrackOption {
+        std::string label;
+        int64_t mpvId = 0;
+        int index = kUnset;
+    };
+    using TrackList = std::vector<TrackOption>;
+
+    /// A dropdown's contents plus the mpv property that switches it.
+    struct TrackOptions {
+        TrackList entries;
+        const char* titleKey = nullptr;
+        const char* mpvProperty = nullptr;
+        int64_t defaultMpvId = 0;
+    };
+
+    /// Direct play: mpv's track-list (ff-index is Stream.Index). Transcode: MediaStreams.
+    static void makeOptions(TrackOptions& subs, TrackOptions& audios, const jellyfin::Source* src,
+        const std::vector<MPVTrackInfo>& list, bool direct);
+
+    /// Fill one dropdown; `selected` is updated when the user picks an entry.
+    static void applyTrackOptions(brls::SelectorCell* cell, const TrackOptions& options, int& selected, bool direct);
+
+    /// Rebuild the maps from `list`, dropping stale selections.
+    static void updateTracks(const std::vector<MPVTrackInfo>& list, bool direct);
+
     BRLS_BIND(brls::ScrollingFrame, settings, "player/settings");
     BRLS_BIND(brls::Box, cancel, "player/cancel");
 
