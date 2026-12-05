@@ -237,8 +237,8 @@ void PlayerSetting::applyTrackOptions(
             const TrackOption& opt = entries[index];
             mpv.setInt(property, opt.mpvId);
             selected = opt.index;
-            // Server-side track when transcoding: rebuild the playback URL
-            if (!direct) mpv.getCustomEvent()->fire(QUALITY_CHANGE, nullptr);
+            // Transcode rebuilds the URL; direct just reports the new pick
+            mpv.getCustomEvent()->fire(direct ? TRACK_CHANGE : QUALITY_CHANGE, nullptr);
         });
 }
 

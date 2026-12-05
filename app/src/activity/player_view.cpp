@@ -54,15 +54,11 @@ PlayerView::PlayerView(const jellyfin::Item& item, const uint64_t seekTicks, con
             break;
         case MpvEventEnum::MPV_LOADED: {
             auto& svr = AppConfig::instance().getUrl();
-            const char* flag = MPVCore::SUBS_FALLBACK ? "select" : "auto";
-            // 移除其他备用链接
+            // Only tracks the server delivers as a URL need sub-add
             for (auto& s : this->stream.MediaStreams) {
-                if (s.Type == jellyfin::streamTypeSubtitle) {
-                    if (s.DeliveryUrl.size() > 0 && (s.IsExternal || this->playMethod == jellyfin::methodTranscode)) {
-                        std::string url = svr + s.DeliveryUrl;
-                        mpv.command("sub-add", url.c_str(), flag, s.DisplayTitle.c_str());
-                    }
-                }
+                if (s.Type != jellyfin::streamTypeSubtitle || s.DeliveryUrl.empty()) continue;
+                const char* flag = s.Index == this->stream.DefaultSubtitleStreamIndex ? "select" : "auto";
+                mpv.command("sub-add", (svr + s.DeliveryUrl).c_str(), flag, s.DisplayTitle.c_str());
             }
             // track-list is only complete after sub-add: refresh the map and apply the choice
             PlayerSetting::applyTrackSelection(
@@ -82,6 +78,8 @@ PlayerView::PlayerView(const jellyfin::Item& item, const uint64_t seekTicks, con
     customEventSubscribeID = mpv.getCustomEvent()->subscribe([this](const std::string& event, void* data) {
         if (event == QUALITY_CHANGE) {
             this->playMedia(MPVCore::instance().playback_time * jellyfin::PLAYTICKS);
+        } else if (event == TRACK_CHANGE) {
+            this->reportPlay();
         } else if (event == SYNC_STOP) {
             VideoView::close();
         } else if (event == "PreviousTrack") {
@@ -429,7 +427,8 @@ void PlayerView::reportStop() {
 }
 
 void PlayerView::reportPlay(bool isPaused) {
-    uint64_t ticks = MPVCore::instance().video_progress * jellyfin::PLAYTICKS;
+    // video_progress only advances on whole seconds and could move the position backwards
+    uint64_t ticks = MPVCore::instance().playback_time * jellyfin::PLAYTICKS;
     nlohmann::json param = {
         {"ItemId", this->itemId},
         {"PlayMethod", this->playMethod},
