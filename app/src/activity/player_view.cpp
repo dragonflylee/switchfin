@@ -210,7 +210,7 @@ void PlayerView::playMedia(const uint64_t seekTicks) {
         {
             {"Condition", "EqualsAny"},
             {"Property", "VideoProfile"},
-            {"Value", "high|main|baseline"},
+            {"Value", "baseline|constrained baseline|main|high"},
             {"IsRequired", false},
         },
         {
@@ -221,8 +221,21 @@ void PlayerView::playMedia(const uint64_t seekTicks) {
         },
         {
             {"Condition", "LessThanEqual"},
+            {"Property", "VideoBitDepth"},
+            {"Value", 8},
+            {"IsRequired", false},
+        },
+        {
+            {"Condition", "LessThanEqual"},
             {"Property", "Width"},
             {"Value", (maxAllowedHeight * 16 / 9) & ~15},
+            {"IsRequired", false},
+        },
+#elif defined(__SWITCH__)
+        {
+            {"Condition", "EqualsAny"},
+            {"Property", "VideoRangeType"},
+            {"Value", "SDR"},
             {"IsRequired", false},
         },
 #endif
@@ -279,7 +292,7 @@ void PlayerView::playMedia(const uint64_t seekTicks) {
                     {"VideoCodec", "h264"},
                     {"AudioCodec", "aac,mp3"},
 #else
-                    {"VideoCodec", MPVCore::VIDEO_CODEC + ",mpeg4,mpeg2video"},
+                    {"VideoCodec", MPVCore::VIDEO_CODEC},
                     {"AudioCodec", "aac,mp3,ac3,opus,vorbis"},
 #endif
                     {"Protocol", "hls"},
