@@ -1,5 +1,6 @@
 #include "utils/bandwidth.hpp"
 #include "utils/config.hpp"
+#include "utils/misc.hpp"
 #include "api/http.hpp"
 #include <borealis/core/application.hpp>
 #include <borealis/core/logger.hpp>
@@ -37,7 +38,7 @@ static int64_t measureBitrate(const std::string& url, const std::string& token) 
         size_t bytes = static_cast<size_t>(body.tellp());
         if ((complete && bytes < size / 2) || seconds <= 0) return 0;
         int64_t bps = static_cast<int64_t>(bytes * 8 / seconds);
-        brls::Logger::info("Bitrate test: {} bytes in {:.2f}s = {:.1f} Mbps", bytes, seconds, bps / 1e6);
+        brls::Logger::info("Bitrate test: {} in {:.2f}s = {:.1f} Mbps", misc::formatSize(bytes), seconds, bps / 1e6);
         if (!complete) return bps;
         // a sample that arrives too quickly is dominated by latency: retry bigger
         if (seconds >= 1.0 || i == 1) return bps;

@@ -525,12 +525,8 @@ bool PlayerView::toggleQuality() {
         {"4 Mbps", 4000000}, {"3 Mbps", 3000000}, {"1.5 Mbps", 1500000},
         {"720 kbps", 720000}, {"420 kbps", 420000},
     };
-    bool hasHigher = false;
     for (auto [label, bitrate] : steps) {
-        if (bitrate > videoBitRate) {
-            if (hasHigher && bitrate > 720000) continue;
-            hasHigher = true;
-        }
+        if (bitrate > videoBitRate && bitrate > 720000) continue;
         options.push_back(label), values.push_back(bitrate);
     }
     auto it = std::find(values.begin(), values.end(), MPVCore::VIDEO_QUALITY);
