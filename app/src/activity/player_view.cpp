@@ -1,5 +1,6 @@
 #include "activity/player_view.hpp"
 #include "api/jellyfin.hpp"
+#include "utils/bandwidth.hpp"
 #include "utils/dialog.hpp"
 #include "utils/misc.hpp"
 #include "view/danmaku_core.hpp"
@@ -175,15 +176,12 @@ bool PlayerView::playIndex(int index) {
 void PlayerView::playMedia(const uint64_t seekTicks) {
 #if defined(__PS4__)
     int maxAllowedHeight = 1080;
-    const int64_t maxBitrate = 8000000;
 #elif defined(__PSV__)
     // Like other platforms use the window size: by default don't ask for
     // more than the 960x544 screen can show (less to stream and decode).
     int maxAllowedHeight = 544;
-    const int64_t maxBitrate = 4000000;
 #else
     int maxAllowedHeight = brls::Application::windowHeight;
-    const int64_t maxBitrate = 120000000;
 #endif
     if (MPVCore::VIDEO_QUALITY <= 0) {
     } else if (MPVCore::VIDEO_QUALITY <= 420000) {
@@ -201,6 +199,7 @@ void PlayerView::playMedia(const uint64_t seekTicks) {
         maxAllowedHeight = 2160;
 #endif
     }
+    int64_t autoBitrate = Bandwidth::instance().cached();
 
     nlohmann::json conditions = {
 #if defined(__PSV__)
@@ -245,7 +244,7 @@ void PlayerView::playMedia(const uint64_t seekTicks) {
     };
 
     nlohmann::json profile = {
-        {"MaxStreamingBitrate", (MPVCore::VIDEO_QUALITY <= 0) ? maxBitrate : MPVCore::VIDEO_QUALITY},
+        {"MaxStreamingBitrate", MPVCore::VIDEO_QUALITY > 0 ? MPVCore::VIDEO_QUALITY : autoBitrate},
         {
             "DirectPlayProfiles",
             {
@@ -503,31 +502,37 @@ void PlayerView::requestDanmaku() {
 }
 
 bool PlayerView::toggleQuality() {
-    static std::set<std::string> codecs = {"hevc", "av1", "vp9"};
-    std::vector<std::string> options = {"main/player/auto"_i18n};
-    std::vector<int64_t> values = {0};
+    int64_t measured = Bandwidth::instance().cached();
+    auto& streams = this->stream.MediaStreams;
+    auto efficient = [](const auto& s) {
+        static const std::set<std::string> codecs = {"hevc", "av1", "vp9"};
+        return s.Type == "Video" && codecs.count(s.Codec) > 0;
+    };
+    // hevc/av1/vp9 look as good at a lower bitrate: raise the threshold so one step higher stays offered
     int64_t videoBitRate = this->stream.Bitrate;
-    if (videoBitRate <= 20000000) {
-        for (const auto& stream : this->stream.MediaStreams) {
-            if (stream.Type == "Video" && codecs.count(stream.Codec) > 0) {
-                videoBitRate = round(videoBitRate * 1.5);
-                break;
-            }
-        }
+    if (videoBitRate <= 20000000 && std::any_of(streams.begin(), streams.end(), efficient)) {
+        videoBitRate = round(videoBitRate * 1.5);
     }
-#ifndef __PSV__
-    if (videoBitRate >= 15000000) options.push_back("20 Mbps"), values.push_back(20000000);
-    if (videoBitRate >= 10000000) options.push_back("15 Mbps"), values.push_back(15000000);
-    if (videoBitRate >= 8000000) options.push_back("10 Mbps"), values.push_back(10000000);
-    if (videoBitRate >= 6000000) options.push_back("8 Mbps"), values.push_back(8000000);
-    if (videoBitRate >= 4000000) options.push_back("6 Mbps"), values.push_back(6000000);
-#endif
-    if (videoBitRate >= 3000000) options.push_back("4 Mbps"), values.push_back(4000000);
-    if (videoBitRate >= 1500000) options.push_back("3 Mbps"), values.push_back(3000000);
-    if (videoBitRate >= 720000) options.push_back("1.5 Mbps"), values.push_back(1500000);
-    options.push_back("720 kbps"), values.push_back(720000);
-    options.push_back("420 kbps"), values.push_back(420000);
 
+    // Auto is not in the table: its value is 0, and its label shows the bitrate it requests now
+    std::vector<int64_t> values = {0};
+    std::vector<std::string> options = {fmt::format("{} ({:.1f} Mbps)", "main/player/auto"_i18n, measured / 1e6)};
+    static constexpr std::pair<const char*, int64_t> steps[] = {
+#ifndef __PSV__
+        {"20 Mbps", 20000000}, {"15 Mbps", 15000000}, {"10 Mbps", 10000000},
+        {"8 Mbps", 8000000},   {"6 Mbps", 6000000},
+#endif
+        {"4 Mbps", 4000000}, {"3 Mbps", 3000000}, {"1.5 Mbps", 1500000},
+        {"720 kbps", 720000}, {"420 kbps", 420000},
+    };
+    bool hasHigher = false;
+    for (auto [label, bitrate] : steps) {
+        if (bitrate > videoBitRate) {
+            if (hasHigher && bitrate > 720000) continue;
+            hasHigher = true;
+        }
+        options.push_back(label), values.push_back(bitrate);
+    }
     auto it = std::find(values.begin(), values.end(), MPVCore::VIDEO_QUALITY);
     if (it == values.end()) it = values.begin();
 
@@ -535,6 +540,8 @@ bool PlayerView::toggleQuality() {
         "main/player/quality"_i18n, options,
         [values](int selected) {
             MPVCore::VIDEO_QUALITY = values[selected];
+            // picking Auto measures the bandwidth again before the stream restarts
+            if (MPVCore::VIDEO_QUALITY <= 0) Bandwidth::instance().reset();
             MPVCore::instance().getCustomEvent()->fire(QUALITY_CHANGE, nullptr);
             return true;
         },
