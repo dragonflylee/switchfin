@@ -2,7 +2,7 @@ build*/
 /.idea/
 /cmake-*/
 /.xmake/
-/.vscode/
+/.vscode/*
 !/.vscode/c_cpp_properties.json
 .gdbinit
 *.exe

@@ -76,6 +76,7 @@ const std::string streamTypeAudio = "Audio";
 const std::string streamTypeSubtitle = "Subtitle";
 
 const std::string methodDirectPlay = "Directplay";
+const std::string methodDirectStream = "DirectStream";
 const std::string methodTranscode = "Transcode";
 
 // The position, in ticks, where playback stopped. 1 tick = 10000 ms
@@ -169,9 +170,12 @@ struct Source {
     std::string Id;
     std::string Name;
     std::string Path;
+    std::string Container;
+    std::string LiveStreamId;
     int DefaultAudioStreamIndex;
     int DefaultSubtitleStreamIndex;
     bool SupportsDirectPlay;
+    bool SupportsDirectStream;
     bool SupportsTranscoding;
     bool IsRemote;
     bool IsInfiniteStream;
@@ -182,9 +186,9 @@ struct Source {
     std::vector<Attachment> MediaAttachments;
     int64_t Bitrate;
 };
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(Source, Id, Name, Path, DefaultAudioStreamIndex,
-    DefaultSubtitleStreamIndex, SupportsDirectPlay, SupportsTranscoding, IsRemote, IsInfiniteStream, ETag,
-    DirectStreamUrl, TranscodingUrl, MediaStreams, MediaAttachments, Bitrate);
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(Source, Id, Name, Path, Container, LiveStreamId,
+    DefaultAudioStreamIndex, DefaultSubtitleStreamIndex, SupportsDirectPlay, SupportsDirectStream, SupportsTranscoding,
+    IsRemote, IsInfiniteStream, ETag, DirectStreamUrl, TranscodingUrl, MediaStreams, MediaAttachments, Bitrate);
 
 struct Detail : public Item {
     std::string OriginalTitle;

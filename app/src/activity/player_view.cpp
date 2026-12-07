@@ -63,7 +63,7 @@ PlayerView::PlayerView(const jellyfin::Item& item, const uint64_t seekTicks, con
             }
             // track-list is only complete after sub-add: refresh the map and apply the choice
             PlayerSetting::applyTrackSelection(
-                mpv.getTrackList(), &this->stream, this->playMethod == jellyfin::methodDirectPlay);
+                mpv.getTrackList(), &this->stream, this->playMethod != jellyfin::methodTranscode);
             if (DanmakuCore::PLUGIN_ACTIVE && !this->stream.IsInfiniteStream) {
                 this->requestDanmaku();
             }
@@ -91,7 +91,7 @@ PlayerView::PlayerView(const jellyfin::Item& item, const uint64_t seekTicks, con
     });
 
     if (item.Type != jellyfin::mediaTypeTvChannel) {
-        this->sourceId = sourceId.empty() ? item.Id : sourceId;
+        this->requestedSourceId = sourceId.empty() ? item.Id : sourceId;
     }
 
     this->setChapters(item.Chapters, item.RunTimeTicks);
@@ -99,7 +99,7 @@ PlayerView::PlayerView(const jellyfin::Item& item, const uint64_t seekTicks, con
 
     // Report stop when application exit
     this->exitSubscribeID = brls::Application::getExitEvent()->subscribe([this]() {
-        if (!MPVCore::instance().isStopped()) this->reportStop();
+        if (!MPVCore::instance().isStopped() || !this->liveStreamId.empty()) this->reportStop();
     });
 }
 
@@ -118,7 +118,7 @@ PlayerView::~PlayerView() {
 
     PlayerSetting::resetTrackSelection();
 
-    if (!mpv.isStopped()) this->reportStop();
+    if (!mpv.isStopped() || !this->liveStreamId.empty()) this->reportStop();
     brls::Application::getExitEvent()->unsubscribe(this->exitSubscribeID);
     brls::Logger::debug("trying delete PlayerView...");
 }
@@ -166,11 +166,27 @@ bool PlayerView::playIndex(int index) {
 
     auto item = this->episodes.at(index);
     this->itemId = item.Id;
-    this->sourceId = item.Id;
+    this->requestedSourceId.clear();
     this->setChapters(item.Chapters, item.RunTimeTicks);
     this->playMedia(0);
     view->setTitie(fmt::format("S{}E{} - {}", item.ParentIndexNumber, item.IndexNumber, item.Name));
     return true;
+}
+
+static std::string staticStreamUrl(
+    const std::string& itemId, const jellyfin::Source& src, const std::string& playSessionId) {
+    std::string query = HTTP::encode_form({
+        {"static", "true"},
+        {"liveStreamId", src.LiveStreamId},
+        {"mediaSourceId", src.Id},
+        {"playSessionId", playSessionId},
+        {"tag", src.ETag},
+    });
+
+    if (!src.Container.empty()) {
+        return fmt::format("/Videos/{}/stream.{}?{}", itemId, src.Container, query);
+    }
+    return fmt::format(fmt::runtime(jellyfin::apiStream), itemId, query);
 }
 
 void PlayerView::playMedia(const uint64_t seekTicks) {
@@ -320,16 +336,22 @@ void PlayerView::playMedia(const uint64_t seekTicks) {
 
     nlohmann::json param = {
         {"UserId", AppConfig::instance().getUserId()},
-        {"MediaSourceId", this->sourceId},
 #if defined(__PSV__)
         {"AlwaysBurnInSubtitleWhenTranscoding", PlayerSetting::hasSubtitleStream()},
 #endif
         {"AllowAudioStreamCopy", true},
+        {"AutoOpenLiveStream", true},
+        {"EnableDirectPlay", true},
+        {"EnableDirectStream", true},
         {"DeviceProfile", profile},
     };
 
     if (auto audio = PlayerSetting::audioIndex()) param["AudioStreamIndex"] = *audio;
     if (auto subtitle = PlayerSetting::subtitleIndex()) param["SubtitleStreamIndex"] = *subtitle;
+    if (!this->requestedSourceId.empty()) param["MediaSourceId"] = this->requestedSourceId;
+    else if (!this->liveStreamId.empty()) param["MediaSourceId"] = this->stream.Id;
+    // Reuse the already opened tuner when playback is restarted (e.g. quality change)
+    if (!this->liveStreamId.empty()) param["LiveStreamId"] = this->liveStreamId;
 
     ASYNC_RETAIN
     jellyfin::postJSON(
@@ -354,37 +376,38 @@ void PlayerView::playMedia(const uint64_t seekTicks) {
                 }
 #endif
                 ssextra << fmt::format("network-timeout={}", HTTP::TIMEOUT / 100);
-                if (seekTicks > 0) ssextra << ",start=" << misc::sec2Time(seekTicks / jellyfin::PLAYTICKS);
-                if (item.IsInfiniteStream) view->hideVideoProgressSlider();
+                if (item.IsInfiniteStream)
+                    view->hideVideoProgressSlider();
+                else if (seekTicks > 0)
+                    ssextra << ",start=" << misc::sec2Time(seekTicks / jellyfin::PLAYTICKS);
 
-                if (item.IsRemote && MPVCore::FORCE_DIRECTPLAY) {
-                    mpv.setUrl(item.Path, ssextra.str());
-                    this->stream = std::move(item);
-                    return;
-                }
 
                 if (HTTP::PROXY_STATUS) ssextra << ",http-proxy=\"" << HTTP::PROXY << "\"";
 
-                if (item.SupportsDirectPlay || MPVCore::FORCE_DIRECTPLAY) {
-                    std::string url = fmt::format(fmt::runtime(jellyfin::apiStream), this->itemId,
-                        HTTP::encode_form({
-                            {"static", "true"},
-                            {"mediaSourceId", item.Id},
-                            {"playSessionId", r.PlaySessionId},
-                            {"tag", item.ETag},
-                        }));
-                    this->playMethod = jellyfin::methodDirectPlay;
-                    mpv.setUrl(svr + url, ssextra.str());
-                    this->stream = std::move(item);
-                    return;
+                // Pick the cheapest stream the server offers: DirectPlay > DirectStream > Transcode.
+                std::string url, method;
+                if (!item.LiveStreamId.empty() && item.IsInfiniteStream) {
+                    method = jellyfin::methodDirectPlay;
+                } else if (item.SupportsDirectPlay || MPVCore::FORCE_DIRECTPLAY) {
+                    method = jellyfin::methodDirectPlay;
+                } else if (item.SupportsDirectStream) {
+                    method = jellyfin::methodDirectStream;
+                } else if (item.SupportsTranscoding) {
+                    url = svr + item.TranscodingUrl;
+                    method = jellyfin::methodTranscode;
+                } else {
+                    continue;
                 }
 
-                if (item.SupportsTranscoding) {
-                    this->playMethod = jellyfin::methodTranscode;
-                    mpv.setUrl(svr + item.TranscodingUrl, ssextra.str());
-                    this->stream = std::move(item);
-                    return;
-                }
+                if (!item.LiveStreamId.empty()) this->liveStreamId = item.LiveStreamId;
+                // DirectPlay and DirectStream share the static stream; only the reported method differs
+                if (url.empty()) url = svr + staticStreamUrl(this->itemId, item, r.PlaySessionId);
+                brls::Logger::debug("PlaybackInfo {} {}", method, nlohmann::json(item).dump());
+
+                this->playMethod = std::move(method);
+                this->stream = std::move(item);
+                mpv.setUrl(url, ssextra.str());
+                return;
             }
 
             VideoView::close();
@@ -398,31 +421,35 @@ void PlayerView::playMedia(const uint64_t seekTicks) {
 
 void PlayerView::reportStart() {
     uint64_t ticks = MPVCore::instance().playback_time * jellyfin::PLAYTICKS;
-    jellyfin::postJSON(
-        {
-            {"ItemId", this->itemId},
-            {"PlayMethod", this->playMethod},
-            {"PlaySessionId", this->playSessionId},
-            {"PositionTicks", ticks},
-            {"MediaSourceId", this->stream.Id},
-            {"MaxStreamingBitrate", MPVCore::VIDEO_QUALITY},
-        },
-        [](...) {}, nullptr, jellyfin::apiPlayStart);
+    nlohmann::json param = {
+        {"ItemId", this->itemId},
+        {"PlayMethod", this->playMethod},
+        {"PlaySessionId", this->playSessionId},
+        {"PositionTicks", ticks},
+        {"MediaSourceId", this->stream.Id},
+        {"MaxStreamingBitrate", MPVCore::VIDEO_QUALITY},
+    };
+    if (!this->liveStreamId.empty()) param["LiveStreamId"] = this->liveStreamId;
+
+    jellyfin::postJSON(param, [](...) {}, nullptr, jellyfin::apiPlayStart);
 }
 
 void PlayerView::reportStop() {
     uint64_t ticks = MPVCore::instance().playback_time * jellyfin::PLAYTICKS;
-    jellyfin::postJSON(
-        {
-            {"ItemId", this->itemId},
-            {"PlayMethod", this->playMethod},
-            {"PlaySessionId", this->playSessionId},
-            {"PositionTicks", ticks},
-        },
-        [](...) {}, nullptr, jellyfin::apiPlayStop);
+    nlohmann::json param = {
+        {"ItemId", this->itemId},
+        {"PlayMethod", this->playMethod},
+        {"PlaySessionId", this->playSessionId},
+        {"PositionTicks", ticks},
+        {"MediaSourceId", this->stream.Id},
+    };
+    if (!this->liveStreamId.empty()) param["LiveStreamId"] = this->liveStreamId;
+
+    jellyfin::postJSON(param, [](...) {}, nullptr, jellyfin::apiPlayStop);
 
     brls::Logger::debug("PlayerView reportStop {}", this->playSessionId);
     this->playSessionId.clear();
+    this->liveStreamId.clear();
 }
 
 void PlayerView::reportPlay(bool isPaused) {
@@ -436,6 +463,7 @@ void PlayerView::reportPlay(bool isPaused) {
         {"IsPaused", isPaused},
         {"PositionTicks", ticks},
     };
+    if (!this->liveStreamId.empty()) param["LiveStreamId"] = this->liveStreamId;
     if (auto audio = PlayerSetting::audioIndex()) param["AudioStreamIndex"] = *audio;
     if (auto subtitle = PlayerSetting::subtitleIndex()) param["SubtitleStreamIndex"] = *subtitle;
 

@@ -45,7 +45,8 @@ private:
 
     // Playinfo
     std::string itemId;
-    std::string sourceId;
+    std::string requestedSourceId;
+    std::string liveStreamId;
     /// @brief DirectPlay, Transcode
     std::string playMethod;
     std::string playSessionId;
