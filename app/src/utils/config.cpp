@@ -15,13 +15,10 @@ unsigned int _pthread_stack_default_user = 2 * 1024 * 1024;
 #elif defined(__PS4__)
 #include <orbis/SystemService.h>
 #include <orbis/Sysmodule.h>
-#include <arpa/inet.h>
 
 extern "C" {
 extern int ps4_mpv_use_precompiled_shaders;
 extern int ps4_mpv_dump_shaders;
-extern in_addr_t primary_dns;
-extern in_addr_t secondary_dns;
 }
 #elif defined(ANDROID)
 #include <SDL2/SDL_system.h>
@@ -316,8 +313,6 @@ bool AppConfig::init() {
     }
 #elif defined(__PS4__)
     if (sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_NET) < 0) brls::Logger::error("cannot load net module");
-    primary_dns = inet_addr("223.5.5.5");
-    secondary_dns = inet_addr("1.1.1.1");
     ps4_mpv_use_precompiled_shaders = 1;
     ps4_mpv_dump_shaders = 0;
     // 在加载第一帧之后隐藏启动画面
