@@ -183,7 +183,7 @@ static std::string staticStreamUrl(
         {"tag", src.ETag},
     });
 
-    if (!src.Container.empty()) {
+    if (!src.IsInfiniteStream && !src.Container.empty()) {
         return fmt::format("/Videos/{}/stream.{}?{}", itemId, src.Container, query);
     }
     return fmt::format(fmt::runtime(jellyfin::apiStream), itemId, query);
