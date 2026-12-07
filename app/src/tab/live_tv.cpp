@@ -75,12 +75,14 @@ public:
         auto& item = this->list.at(index);
         cell->labelTitle->setText(item.Name);
         cell->labelExt->setText(item.CurrentProgram.Name);
-        cell->picture->setScalingType(brls::ImageScalingType::FIT);
+        cell->picture->setScalingType(brls::ImageScalingType::STRETCH);
 
         auto it = item.ImageTags.find(jellyfin::imageTypePrimary);
         if (it != item.ImageTags.end()) {
             Image::load(cell->picture, 300, jellyfin::apiPrimaryImage, item.Id,
                 HTTP::encode_form({{ "tag", it->second }}));
+        } else {
+            cell->picture->setImageFromRes("img/video-card-bg.png");
         }
         return cell;
     }

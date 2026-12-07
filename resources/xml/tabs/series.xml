@@ -45,7 +45,7 @@
                         id="series/image/logo"
                         width="@style/app/detail/logo/width"
                         height="120"
-                        scalingType="fit" />
+                        scalingType="stretch" />
                 </brls:Box>
             </brls:Box>
 
