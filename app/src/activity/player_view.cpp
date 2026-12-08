@@ -55,15 +55,15 @@ PlayerView::PlayerView(const jellyfin::Item& item, const uint64_t seekTicks, con
             break;
         case MpvEventEnum::MPV_LOADED: {
             auto& svr = AppConfig::instance().getUrl();
+            // Apply internal tracks first so the queued sub-add "select" wins.
+            PlayerSetting::applyTrackSelection(
+                mpv.getTrackList(), &this->stream, this->playMethod != jellyfin::methodTranscode);
             // Only tracks the server delivers as a URL need sub-add
             for (auto& s : this->stream.MediaStreams) {
                 if (s.Type != jellyfin::streamTypeSubtitle || s.DeliveryUrl.empty()) continue;
                 const char* flag = s.Index == this->stream.DefaultSubtitleStreamIndex ? "select" : "auto";
                 mpv.command("sub-add", (svr + s.DeliveryUrl).c_str(), flag, s.DisplayTitle.c_str());
             }
-            // track-list is only complete after sub-add: refresh the map and apply the choice
-            PlayerSetting::applyTrackSelection(
-                mpv.getTrackList(), &this->stream, this->playMethod != jellyfin::methodTranscode);
             if (DanmakuCore::PLUGIN_ACTIVE && !this->stream.IsInfiniteStream) {
                 this->requestDanmaku();
             }
