@@ -45,10 +45,19 @@ static std::string tintCacheKey(const std::string& key, const NVGcolor& tint) {
     return key + misc::colorHex(tint);
 }
 
+void SVGImage::setTintColor(NVGcolor color) {
+    brls::Image::setTintColor(color);
+    if (filePath.empty()) return;
+#ifdef USE_LIBROMFS
+    if (filePath.rfind("@res/", 0) == 0) return this->setImageFromSVGRes(filePath.substr(5));
+#endif
+    this->setImageFromSVGFile(filePath);
+}
+
 void SVGImage::setImageFromSVGRes(const std::string& value) {
 #ifdef USE_LIBROMFS
-    filePath = value;
-    auto cacheKey = tintCacheKey("@res/" + value, this->tintColor);
+    filePath = "@res/" + value;
+    auto cacheKey = tintCacheKey(filePath, this->tintColor);
     if (checkCache(cacheKey) > 0) return;
     auto& image = romfs::get(value);
     this->loadSVG(cacheKey, std::string((const char*)image.data(), image.size()));

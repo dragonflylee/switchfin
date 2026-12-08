@@ -15,7 +15,7 @@ using namespace brls::literals;
 
 class SegmentedBar : public brls::Rectangle {
 public:
-    SegmentedBar() : brls::Rectangle(nvgRGBA(0, 0, 0, 0)) {
+    SegmentedBar() {
         this->track = brls::Application::getTheme().getColor("color/pill");
     }
 

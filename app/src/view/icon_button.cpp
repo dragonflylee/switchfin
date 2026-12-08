@@ -67,21 +67,23 @@ void IconButton::setButtonStyle(const std::string& style) {
 
 void IconButton::applyStyle() {
     auto theme = brls::Application::getTheme();
+    NVGcolor textColor = theme.getColor("brls/text");
     if (this->styleName == "primary") {
         this->setBackgroundColor(theme.getColor("color/app"));
         this->setBorderThickness(0);
-        this->label->setTextColor(theme.getColor("brls/button/primary_enabled_text"));
+        textColor = theme.getColor("brls/button/primary_enabled_text");
     } else if (this->styleName == "disabled") {
         this->setBackgroundColor(theme.getColor("brls/button/default_disabled_background"));
-        this->setBorderColor(theme.getColor("color/grey_3"));
+        this->setBorderColor(theme.getColor("color/line"));
         this->setBorderThickness(2);
-        this->label->setTextColor(theme.getColor("brls/button/default_disabled_text"));
+        textColor = theme.getColor("brls/button/default_disabled_text");
     } else {
-        this->setBackgroundColor(nvgRGBA(0, 0, 0, 0));
-        this->setBorderColor(theme.getColor("color/grey_3"));
+        this->setBackgroundColor(theme.getColor("color/grey_2"));
+        this->setBorderColor(theme.getColor("color/line"));
         this->setBorderThickness(2);
-        this->label->setTextColor(theme.getColor("brls/text"));
     }
+    this->label->setTextColor(textColor);
+    this->icon->setTintColor(textColor);
 }
 
 brls::View* IconButton::create() { return new IconButton(); }

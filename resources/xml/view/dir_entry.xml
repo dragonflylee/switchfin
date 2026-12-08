@@ -6,6 +6,7 @@
 
     <SVGImage
         id="file/icon"
+        color="@theme/icon/default"
         width="40"
         height="40"
         marginRight="10"

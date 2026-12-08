@@ -21,6 +21,8 @@ public:
 
     void setImageFromSVGString(const std::string& value);
 
+    void setTintColor(NVGcolor color);
+
     void rotate(float value);
 
     void updateBitmap();
