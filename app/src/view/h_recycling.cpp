@@ -89,7 +89,10 @@ void HRecyclerFrame::setDataSource(RecyclingGridDataSource* source) {
     // 允许自动加载下一页
     this->requestNextPage = false;
     this->dataSource = source;
+    if (this->dataSource) this->updateContentWidth();
     if (layouted) reloadData();
+    brls::Logger::debug("HRecyclerFrame setDataSource: count={}, requestNextPage reset",
+        this->dataSource ? this->dataSource->getItemCount() : 0);
 }
 
 void HRecyclerFrame::clearData() {
@@ -121,8 +124,7 @@ void HRecyclerFrame::reloadData() {
     setContentOffsetX(0, false);
 
     if (this->dataSource) {
-        contentBox->setWidth(
-            (estimatedRowWidth + estimatedRowSpace) * dataSource->getItemCount() + paddingLeft + paddingRight);
+        this->updateContentWidth();
         // 填充足够多的cell到屏幕上
         brls::Rect frame = getLocalFrame();
         for (size_t row = 0; row < dataSource->getItemCount(); row++) {
@@ -138,10 +140,13 @@ void HRecyclerFrame::notifyDataChanged() {
     if (!layouted) return;
 
     if (this->dataSource) {
-        this->contentBox->setWidth(
-            (estimatedRowWidth + estimatedRowSpace) * dataSource->getItemCount() + paddingLeft + paddingRight);
+        this->updateContentWidth();
         this->setContentOffsetX(this->getContentOffsetX() + estimatedRowSpace, true);
     }
+    // 数据增加，允许再次请求下一页
+    this->requestNextPage = false;
+    brls::Logger::debug("HRecyclerFrame notifyDataChanged: count={}, requestNextPage reset",
+        this->dataSource ? this->dataSource->getItemCount() : 0);
 }
 
 void HRecyclerFrame::selectRowAt(size_t index, bool animated) {
@@ -212,17 +217,19 @@ void HRecyclerFrame::cellsRecyclingLoop() {
     // 右侧元素自动添加
     while (visibleMax + 1 < dataSource->getItemCount()) {
         if (renderedFrame.getMaxX() - cellWidth > visibleFrame.getMaxX() - paddingRight) {
-            requestNextPage = false;  // 允许加载下一页
+            // 不要在此复位 requestNextPage：draw() 每帧都会走到这里，
+            // 复位会导致数据未变时每帧重复请求下一页。
             break;
         }
         brls::Logger::debug("HRecyclerFrame Cell #{} - added right", visibleMax + 1);
         addCellAt(visibleMax + 1, true);
     }
 
-    if (this->visibleMax + 1 >= dataSource->getItemCount() && dataSource->getItemCount() > 0) {
+    if (this->visibleMax + 1 >= dataSource->getItemCount()) {
         // 只有当 requestNextPage 为false时，才可以请求下一页，避免多次重复请求
-        if (!this->requestNextPage && this->nextPageCallback) {
-            brls::Logger::debug("HRecyclerFrame request next page");
+        if (!this->requestNextPage && this->nextPageCallback && dataSource->getItemCount() > 0) {
+            brls::Logger::debug("HRecyclerFrame request next page (count={}, visibleMax={})",
+                dataSource->getItemCount(), visibleMax);
             requestNextPage = true;
             this->nextPageCallback();
         }
@@ -261,6 +268,11 @@ void HRecyclerFrame::addCellAt(size_t index, int downSide) {
     renderedFrame.size.width += cellWidth;
 
     brls::Logger::verbose("HRecyclerFrame Cell #{} - added", index);
+}
+
+void HRecyclerFrame::updateContentWidth() {
+    this->contentBox->setWidth(
+        (estimatedRowWidth + estimatedRowSpace) * dataSource->getItemCount() + paddingLeft + paddingRight);
 }
 
 void HRecyclerFrame::onLayout() {

@@ -265,6 +265,11 @@ void Image::doRequest(HTTP& s) {
             }
         });
     } catch (const std::exception& ex) {
+        // 主动取消时 curl 会抛 aborted，属正常路径，不打 warning
+        if (isCancelCopy && isCancelCopy->load()) {
+            brls::Logger::verbose("request image canceled {} {}", url, ex.what());
+            return;
+        }
         brls::Logger::warning("request image {} {}", url, ex.what());
         // 取消时已清理过，避免误清该 view 上的新请求
         if (!isCancelCopy->load()) Image::clear(imagePtr);

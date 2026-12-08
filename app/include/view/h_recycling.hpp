@@ -64,4 +64,5 @@ private:
     void cellsRecyclingLoop();
     void addCellAt(size_t index, int downSide);
     bool checkHeight();
+    void updateContentWidth();
 };
