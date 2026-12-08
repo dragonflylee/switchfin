@@ -1,5 +1,5 @@
 diff --git a/audio/decode/ad_spdif.c b/audio/decode/ad_spdif.c
-index decd97206d..1c49b2c031 100644
+index decd97206d..31258e2c2d 100644
 --- a/audio/decode/ad_spdif.c
 +++ b/audio/decode/ad_spdif.c
 @@ -37,6 +37,12 @@
@@ -15,7 +15,19 @@ index decd97206d..1c49b2c031 100644
  struct spdifContext {
      struct mp_log   *log;
      enum AVCodecID   codec_id;
-@@ -90,7 +96,7 @@ static void determine_codec_params(struct mp_filter *da, AVPacket *pkt,
+@@ -53,7 +59,11 @@ struct spdifContext {
+     struct mp_decoder public;
+ };
+ 
++#if LIBAVFORMAT_VERSION_MAJOR < 61
+ static int write_packet(void *p, uint8_t *buf, int buf_size)
++#else
++static int write_packet(void *p, const uint8_t *buf, int buf_size)
++#endif
+ {
+     struct spdifContext *ctx = p;
+ 
+@@ -90,7 +100,7 @@ static void determine_codec_params(struct mp_filter *da, AVPacket *pkt,
                                     int *out_profile, int *out_rate)
  {
      struct spdifContext *spdif_ctx = da->priv;
@@ -24,7 +36,7 @@ index decd97206d..1c49b2c031 100644
      AVCodecContext *ctx = NULL;
      AVFrame *frame = NULL;
  
-@@ -115,7 +121,7 @@ static void determine_codec_params(struct mp_filter *da, AVPacket *pkt,
+@@ -115,7 +125,7 @@ static void determine_codec_params(struct mp_filter *da, AVPacket *pkt,
          av_parser_close(parser);
      }
  
@@ -33,7 +45,7 @@ index decd97206d..1c49b2c031 100644
          return;
  
      const AVCodec *codec = avcodec_find_decoder(spdif_ctx->codec_id);
-@@ -145,7 +151,7 @@ done:
+@@ -145,7 +155,7 @@ done:
      av_frame_free(&frame);
      avcodec_free_context(&ctx);
  
@@ -42,7 +54,7 @@ index decd97206d..1c49b2c031 100644
          MP_WARN(da, "Failed to parse codec profile.\n");
  }
  
-@@ -153,7 +159,7 @@ static int init_filter(struct mp_filter *da, AVPacket *pkt)
+@@ -153,7 +163,7 @@ static int init_filter(struct mp_filter *da, AVPacket *pkt)
  {
      struct spdifContext *spdif_ctx = da->priv;
  
@@ -51,7 +63,7 @@ index decd97206d..1c49b2c031 100644
      int c_rate = 0;
      determine_codec_params(da, pkt, &profile, &c_rate);
      MP_VERBOSE(da, "In: profile=%d samplerate=%d\n", profile, c_rate);
-@@ -206,15 +212,15 @@ static int init_filter(struct mp_filter *da, AVPacket *pkt)
+@@ -206,15 +216,15 @@ static int init_filter(struct mp_filter *da, AVPacket *pkt)
          num_channels                    = 2;
          break;
      case AV_CODEC_ID_DTS: {
@@ -721,10 +733,48 @@ index 0eb13a7eed..f9add30bc2 100644
          set_osd_msg(mpctx, osdl, osd_duration, "Could not read: '%s'", name);
          cmd->success = false;
 diff --git a/player/loadfile.c b/player/loadfile.c
-index 851413bb06..b3b6d452ed 100644
+index 851413bb06..5c452791fa 100644
 --- a/player/loadfile.c
 +++ b/player/loadfile.c
-@@ -1276,6 +1276,10 @@ static void open_demux_reentrant(struct MPContext *mpctx)
+@@ -333,9 +333,36 @@ void update_demuxer_properties(struct MPContext *mpctx)
+     }
+     struct demuxer *tracks = mpctx->demuxer;
+     if (tracks->events & DEMUX_EVENT_STREAMS) {
++        int num_old_tracks = mpctx->num_tracks;
+         add_demuxer_tracks(mpctx, tracks);
+-        print_track_list(mpctx, NULL);
+         tracks->events &= ~DEMUX_EVENT_STREAMS;
++
++        // Streams surfaced after play_current_file's selection phase (e.g.
++        // disc-nav playlist hop, or lavf identifying a PES stream only once
++        // its first packet arrives) wouldn't otherwise get auto-selected.
++        // Only such a stream may claim a free slot, one that disc navigation
++        // or a failed decoder emptied stays empty.
++        if (mpctx->playback_initialized && mpctx->opts->stream_auto_sel) {
++            for (int t = 0; t < STREAM_TYPE_COUNT; t++) {
++                for (int i = 0; i < num_ptracks[t]; i++) {
++                    if (mpctx->current_track[i][t])
++                        continue;
++                    // The output belongs to a complex filter.
++                    if ((t == STREAM_VIDEO && mpctx->vo_chain) ||
++                        (t == STREAM_AUDIO && mpctx->ao_chain))
++                        continue;
++                    if (mpctx->opts->stream_id[i][t] == -2)
++                        continue;
++                    struct track *sel = select_default_track(mpctx, i, t);
++                    bool is_new = false;
++                    for (int n = num_old_tracks; n < mpctx->num_tracks; n++)
++                        is_new |= mpctx->tracks[n] == sel;
++                    if (is_new)
++                        mp_switch_track_n(mpctx, i, t, sel, 0);
++                }
++            }
++        }
++        print_track_list(mpctx, NULL);
+     }
+     if (events & DEMUX_EVENT_METADATA) {
+         struct mp_tags *info =
+@@ -1276,6 +1303,10 @@ static void open_demux_reentrant(struct MPContext *mpctx)
      if (!mpctx->open_active)
          start_open(mpctx, url, mpctx->playing->stream_flags, false);
  
@@ -735,7 +785,7 @@ index 851413bb06..b3b6d452ed 100644
      // User abort should cancel the opener now.
      mp_cancel_set_parent(mpctx->open_cancel, mpctx->playback_abort);
  
-@@ -1294,6 +1298,7 @@ static void open_demux_reentrant(struct MPContext *mpctx)
+@@ -1294,6 +1325,7 @@ static void open_demux_reentrant(struct MPContext *mpctx)
          mpctx->error_playing = mpctx->open_res_error;
      }
  
