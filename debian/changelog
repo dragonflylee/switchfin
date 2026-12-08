@@ -1,4 +1,4 @@
-switchfin (0.9.6-1) unstable; urgency=medium
+switchfin (1.0.0-1) unstable; urgency=medium
 
   * episodes: show duration beside episode titles
   * movie: show runtime and estimated end time
@@ -8,8 +8,18 @@ switchfin (0.9.6-1) unstable; urgency=medium
   * remote: reload in place after editing, skip the test when unchanged
   * player: keep progress slider pointer in sync with the finger while dragging
   * websocket: abort blocking receive on exit so teardown no longer hangs the app
+  * favorite: add a Favorites tab grouped by media type
+  * movie/series: complete detail page with metadata, crew, tagline, tags, studios, provider links and stream info
+  * album: show track count, total duration and genres
+  * player: support remote control back and media keys as playback controls
+  * danmaku: smooth scrolling text with subpixel rendering
+  * theme: load JSON theme files, tint icons and color the bottom bar
+  * http: reuse connections between requests to speed up image and API loading
+  * image: request artwork at the laid-out size to reuse cache
+  * detail: keep poster and logo aspect ratio, add a 720p layout
+  * player: honour the server's default audio/subtitle track on direct play
 
- -- dragonflylee <dragonflylee@outlook.com>  Sat, 21 Nov 2026 10:53:00 +0800
+ -- dragonflylee <dragonflylee@outlook.com>  Tue, 08 Dec 2026 10:30:00 +0800
 
 switchfin (0.9.5-1) unstable; urgency=medium
 
