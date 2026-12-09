@@ -241,7 +241,11 @@ void Image::doRequest(HTTP& s) {
 #else
                     tex = nvgCreateImageRGBA(vg, imageW, imageH, 0, imageData);
 #endif
-                    brls::TextureCache::instance().addCache(url, tex);
+                    if (tex > 0) {
+                        brls::TextureCache::instance().addCache(url, tex);
+                    } else {
+                        brls::Logger::warning("create texture failed {} ({}x{})", url, imageW, imageH);
+                    }
                 }
                 if (tex > 0) {
                     // 复用 view 时归还旧纹理引用计数，避免泄漏
