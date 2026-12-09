@@ -238,7 +238,7 @@ void PlayerSetting::applyTrackOptions(
             mpv.setInt(property, opt.mpvId);
             selected = opt.index;
             // Transcode rebuilds the URL; direct just reports the new pick
-            mpv.getCustomEvent()->fire(direct ? TRACK_CHANGE : QUALITY_CHANGE, nullptr);
+            CustomEvent::instance().fire(direct ? TRACK_CHANGE : QUALITY_CHANGE, nullptr);
         });
 }
 

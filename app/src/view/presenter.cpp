@@ -1,9 +1,8 @@
 #include <view/presenter.hpp>
-#include <view/mpv_core.hpp>
+#include <utils/event.hpp>
 
 Presenter::Presenter() {
-    auto mpvce = MPVCore::instance().getCustomEvent();
-    this->customEventSubscribeID = mpvce->subscribe([this](const std::string& event, void* data) {
+    this->customEventSubscribeID = CustomEvent::instance().subscribe([this](const std::string& event, void* data) {
         if (event == VIDEO_CLOSE) {
             this->doRequest();
         }
@@ -11,6 +10,5 @@ Presenter::Presenter() {
 }
 
 Presenter::~Presenter() {
-    auto mpvce = MPVCore::instance().getCustomEvent();
-    mpvce->unsubscribe(this->customEventSubscribeID);
+    CustomEvent::instance().unsubscribe(this->customEventSubscribeID);
 }

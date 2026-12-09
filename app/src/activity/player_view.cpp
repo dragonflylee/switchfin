@@ -3,6 +3,7 @@
 #include "utils/bandwidth.hpp"
 #include "utils/dialog.hpp"
 #include "utils/misc.hpp"
+#include "utils/event.hpp"
 #include "view/danmaku_core.hpp"
 #include "view/mpv_core.hpp"
 #include "view/player_setting.hpp"
@@ -76,7 +77,7 @@ PlayerView::PlayerView(const jellyfin::Item& item, const uint64_t seekTicks, con
         }
     });
     // 自定义的mpv事件
-    customEventSubscribeID = mpv.getCustomEvent()->subscribe([this](const std::string& event, void* data) {
+    customEventSubscribeID = CustomEvent::instance().subscribe([this](const std::string& event, void* data) {
         if (event == QUALITY_CHANGE) {
             this->playMedia(MPVCore::instance().playback_time * jellyfin::PLAYTICKS);
         } else if (event == TRACK_CHANGE) {
@@ -106,11 +107,11 @@ PlayerView::PlayerView(const jellyfin::Item& item, const uint64_t seekTicks, con
 PlayerView::~PlayerView() {
     auto& mpv = MPVCore::instance();
     mpv.getEvent()->unsubscribe(eventSubscribeID);
-    mpv.getCustomEvent()->unsubscribe(customEventSubscribeID);
+    CustomEvent::instance().unsubscribe(customEventSubscribeID);
     view->getPlayEvent()->unsubscribe(playSubscribeID);
     view->getSettingEvent()->unsubscribe(settingSubscribeID);
 
-    brls::sync([&mpv]() { mpv.getCustomEvent()->fire(VIDEO_CLOSE, nullptr); });
+    brls::sync([]() { CustomEvent::instance().fire(VIDEO_CLOSE, nullptr); });
 
     if (DanmakuCore::PLUGIN_ACTIVE) {
         DanmakuCore::instance().reset();
@@ -566,7 +567,7 @@ bool PlayerView::toggleQuality() {
             MPVCore::VIDEO_QUALITY = values[selected];
             // picking Auto measures the bandwidth again before the stream restarts
             if (MPVCore::VIDEO_QUALITY <= 0) Bandwidth::instance().reset();
-            MPVCore::instance().getCustomEvent()->fire(QUALITY_CHANGE, nullptr);
+            CustomEvent::instance().fire(QUALITY_CHANGE, nullptr);
             return true;
         },
         std::distance(values.begin(), it));

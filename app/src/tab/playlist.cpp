@@ -4,7 +4,6 @@
 #include "utils/image.hpp"
 #include "utils/misc.hpp"
 #include "view/music_view.hpp"
-#include "view/mpv_core.hpp"
 #include "view/recycling_grid.hpp"
 #include <fmt/ranges.h>
 
@@ -141,8 +140,7 @@ Playlist::Playlist(const jellyfin::Item& item) : itemId(item.Id) {
     this->stats->addView(&stats);
     stats.registerViewAction(this);
 
-    auto mpvce = MPVCore::instance().getCustomEvent();
-    this->customEventSubscribeID = mpvce->subscribe([this](const std::string& event, void* data) {
+    this->customEventSubscribeID = CustomEvent::instance().subscribe([this](const std::string& event, void* data) {
         if (event == TRACK_START) {
             auto item = reinterpret_cast<MusicView::Track*>(data);
             for (auto i : this->list->getGridItems()) {
@@ -156,8 +154,7 @@ Playlist::Playlist(const jellyfin::Item& item) : itemId(item.Id) {
 Playlist::~Playlist() {
     brls::Logger::debug("Tab Playlist: delete");
     Image::cancel(this->cover);
-    auto mpvce = MPVCore::instance().getCustomEvent();
-    mpvce->unsubscribe(this->customEventSubscribeID);
+    CustomEvent::instance().unsubscribe(this->customEventSubscribeID);
     /// 通知 MusicView 已关闭
     MusicView::instance().setParent(nullptr);
     this->stats->clearViews(false);

@@ -146,10 +146,6 @@ public:
     /// @return
     MPVEvent *getEvent() { return &this->mpvCoreEvent; }
 
-    /// @brief 可以用于共享自定义事件
-    /// @return
-    MPVCustomEvent *getCustomEvent() { return &this->mpvCoreCustomEvent; }
-
     /// @brief 异步命令回调
     /// @return
     MPVCommandReply *getCommandReply() { return &this->mpvCommandReply; }
@@ -308,8 +304,6 @@ private:
 
     // MPV 内部事件，传递内容为: 事件类型
     MPVEvent mpvCoreEvent;
-    // 自定义的事件，传递内容为: string类型的事件名与一个任意类型的指针
-    MPVCustomEvent mpvCoreCustomEvent;
     // 命令异步回调
     MPVCommandReply mpvCommandReply;
 

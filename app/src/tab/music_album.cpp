@@ -1,5 +1,4 @@
 #include "tab/music_album.hpp"
-#include "view/mpv_core.hpp"
 #include "view/recycling_grid.hpp"
 #include "view/music_view.hpp"
 #include "api/jellyfin.hpp"
@@ -111,8 +110,7 @@ MusicAlbum::MusicAlbum(const jellyfin::Item& item) : itemId(item.Id) {
     this->albumStats->addView(&stats);
     stats.registerViewAction(this);
 
-    auto mpvce = MPVCore::instance().getCustomEvent();
-    this->customEventSubscribeID = mpvce->subscribe([this](const std::string& event, void* data) {
+    this->customEventSubscribeID = CustomEvent::instance().subscribe([this](const std::string& event, void* data) {
         if (event == TRACK_START) {
             auto item = reinterpret_cast<MusicView::Track*>(data);
             for (auto i : this->tracks->getGridItems()) {
@@ -127,8 +125,7 @@ MusicAlbum::~MusicAlbum() {
     brls::Logger::debug("Tab MusicAlbum: delete");
 
     Image::cancel(this->imageCover);
-    auto mpvce = MPVCore::instance().getCustomEvent();
-    mpvce->unsubscribe(this->customEventSubscribeID);
+    CustomEvent::instance().unsubscribe(this->customEventSubscribeID);
     /// 通知 MusicView 已关闭
     this->albumStats->clearViews(false);
     auto& stats = MusicView::instance();

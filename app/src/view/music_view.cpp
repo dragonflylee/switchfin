@@ -68,7 +68,7 @@ void MusicView::registerMpvEvent() {
                 if (it != playList.end()) {
                     this->playTitle->setText(it->second.Title);
                     this->itemId = it->second.Id;
-                    mpv.getCustomEvent()->fire(TRACK_START, &it->second);
+                    CustomEvent::instance().fire(TRACK_START, &it->second);
                 }
             }
             break;

@@ -142,7 +142,7 @@ void DanmakuCore::loadDanmakuData(const std::vector<DanmakuItem>& data) {
     this->refresh();
 
     // 通过mpv来通知弹幕加载完成
-    MPVCore::instance().getCustomEvent()->fire("DANMAKU_LOADED", nullptr);
+    CustomEvent::instance().fire("DANMAKU_LOADED", nullptr);
 }
 
 void DanmakuCore::refresh() {

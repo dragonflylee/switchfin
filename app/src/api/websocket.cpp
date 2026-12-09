@@ -134,12 +134,12 @@ size_t websocket::onMsg(char* b, size_t size, size_t nitems, void* ptr) {
                 if (cmd == "PlayPause") {
                     mpv.togglePlay();
                 } else if (cmd == "Stop") {
-                    mpv.getCustomEvent()->fire(SYNC_STOP, nullptr);
+                    CustomEvent::instance().fire(SYNC_STOP, nullptr);
                 } else if (cmd == "Seek") {
                     int64_t seek = m.Data.value("SeekPositionTicks", int64_t{0});
                     mpv.seek(seek / jellyfin::PLAYTICKS, "absolute");
                 } else {
-                    mpv.getCustomEvent()->fire(cmd, nullptr);
+                    CustomEvent::instance().fire(cmd, nullptr);
                 }
             });
         } else if (m.MessageType == "Play") {
@@ -185,7 +185,7 @@ void websocket::onPlayNow(const std::string& itemId, uint64_t seekTicks) {
     jellyfin::getJSON<jellyfin::Episode>(
         [seekTicks](const jellyfin::Episode& item) {
             if (item.Type == "Audio") return;
-            MPVCore::instance().getCustomEvent()->fire(SYNC_STOP, nullptr);
+            CustomEvent::instance().fire(SYNC_STOP, nullptr);
             PlayerView* view = new PlayerView(item, seekTicks);
             if (item.Type == jellyfin::mediaTypeEpisode) {
                 view->setTitie(fmt::format("S{}E{} - {}", item.ParentIndexNumber, item.IndexNumber, item.Name));
