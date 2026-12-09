@@ -32,6 +32,11 @@ PlayerView::PlayerView(const jellyfin::Item& item, const uint64_t seekTicks, con
 
     playSubscribeID = view->getPlayEvent()->subscribe([this](int index) { this->playIndex(index); });
 
+    chapterSelectSubscribeID = view->getChapterSelectEvent()->subscribe([this](int index) {
+        if (index < 0 || index >= (int)this->chapters.size()) return;
+        MPVCore::instance().seek(this->chapters[index].StartPositionTicks / jellyfin::PLAYTICKS);
+    });
+
     settingSubscribeID = view->getSettingEvent()->subscribe([this]() {
         brls::View* setting = new PlayerSetting(&this->stream, this->playMethod);
         brls::Application::pushActivity(new brls::Activity(setting));
@@ -110,6 +115,7 @@ PlayerView::~PlayerView() {
     CustomEvent::instance().unsubscribe(customEventSubscribeID);
     view->getPlayEvent()->unsubscribe(playSubscribeID);
     view->getSettingEvent()->unsubscribe(settingSubscribeID);
+    view->getChapterSelectEvent()->unsubscribe(chapterSelectSubscribeID);
 
     brls::sync([]() { CustomEvent::instance().fire(VIDEO_CLOSE, nullptr); });
 
@@ -156,7 +162,14 @@ void PlayerView::setSeries(const std::string& seriesId) {
 void PlayerView::setTitie(const std::string& title) { this->view->setTitie(title); }
 
 void PlayerView::setChapters(const std::vector<jellyfin::MediaChapter>& chaps, uint64_t duration) {
-    this->view->setChapters(chaps, duration);
+    this->chapters = chaps;
+    std::vector<ChapterMark> marks;
+    marks.reserve(chaps.size());
+    for (auto& c : chaps) {
+        float position = duration > 0 ? float(c.StartPositionTicks) / float(duration) : 0.f;
+        marks.push_back({c.Name, position});
+    }
+    this->view->setChapters(marks);
 }
 
 bool PlayerView::playIndex(int index) {
@@ -165,7 +178,7 @@ bool PlayerView::playIndex(int index) {
     }
     MPVCore::instance().reset();
 
-    auto item = this->episodes.at(index);
+    auto& item = this->episodes.at(index);
     this->itemId = item.Id;
     this->requestedSourceId.clear();
     this->setChapters(item.Chapters, item.RunTimeTicks);

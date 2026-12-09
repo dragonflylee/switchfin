@@ -6,11 +6,15 @@
 
 #include <borealis.hpp>
 #include <utils/event.hpp>
-#include <api/jellyfin/media.hpp>
 
 class VideoProgressSlider;
 class SVGImage;
 class VideoProfile;
+
+struct ChapterMark {
+    std::string title;
+    float position = 0;
+};
 
 enum class OSDState {
     HIDDEN = 0,
@@ -48,7 +52,9 @@ public:
 
     void setDanmakuEnable(brls::Visibility v);
 
-    void setChapters(const std::vector<jellyfin::MediaChapter>& chaps, uint64_t duration);
+    void setChapters(const std::vector<ChapterMark>& chapters);
+
+    brls::Event<int>* getChapterSelectEvent() { return &this->chapterSelect; }
 
     void playNext(int offset);
 
@@ -118,6 +124,9 @@ private:
 
     bool toggleDanmaku();
     void refreshDanmakuIcon();
+    bool toggleChapter();
+    std::vector<ChapterMark> chapters;
+    brls::Event<int> chapterSelect;
 
     void registerMpvEvent();
     void unRegisterMpvEvent();

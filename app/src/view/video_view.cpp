@@ -335,6 +335,10 @@ VideoView::VideoView() {
     this->registerActions(
         "main/player/speed"_i18n, brls::BUTTON_LSB, KeyBind::getVideoSpeed(),
         [this](...) { return this->toggleSpeed(); }, true);
+
+    /// 章节按钮
+    this->btnVideoChapter->registerClickAction([this](...) { return this->toggleChapter(); });
+    this->btnVideoChapter->addGestureRecognizer(new brls::TapGestureRecognizer(this->btnVideoChapter));
 }
 
 VideoView::~VideoView() {
@@ -873,41 +877,39 @@ void VideoView::refreshDanmakuIcon() {
     }
 }
 
-void VideoView::setChapters(const std::vector<jellyfin::MediaChapter>& chaps, uint64_t duration) {
-    if (chaps.empty()) {
-        this->osdSlider->clearClipPoint();
-        return;
-    }
-    if (MPVCore::CLIP_POINT) {
-        std::vector<float> clips;
-        for (auto& c : chaps) {
-            clips.push_back(float(c.StartPositionTicks) / float(duration));
-        }
-        this->osdSlider->setClipPoint(clips);
-    }
-    /// 章节信息
-    this->btnVideoChapter->registerClickAction([chaps](brls::View* view) {
-        int selectedChapter = -1;
-        uint64_t ticks = MPVCore::instance().video_progress * jellyfin::PLAYTICKS;
-        std::vector<std::string> values;
-        for (auto& item : chaps) {
-            values.push_back(item.Name);
-            if (item.StartPositionTicks <= ticks) selectedChapter++;
-        }
+void VideoView::setChapters(const std::vector<ChapterMark>& chapters) {
+    this->chapters = chapters;
 
-        brls::Dropdown* dropdown = new brls::Dropdown(
-            "main/player/chapter"_i18n, values,
-            [chaps](int selected) {
-                int64_t offset = chaps[selected].StartPositionTicks;
-                MPVCore::instance().seek(offset / jellyfin::PLAYTICKS);
-            },
-            selectedChapter);
-        brls::Application::pushActivity(new brls::Activity(dropdown));
-        return true;
-    });
-    this->btnVideoChapter->addGestureRecognizer(new brls::TapGestureRecognizer(this->btnVideoChapter));
-    this->btnVideoChapter->setVisibility(brls::Visibility::VISIBLE);
-    for (auto& view : this->btnVideoChapter->getChildren()) view->setVisibility(brls::Visibility::VISIBLE);
+    std::vector<float> marks;
+    if (MPVCore::CLIP_POINT) {
+        marks.reserve(chapters.size());
+        for (auto& c : chapters) marks.push_back(c.position);
+    }
+    this->osdSlider->setClipPoint(marks);
+
+    auto visibility = chapters.empty() ? brls::Visibility::GONE : brls::Visibility::VISIBLE;
+    this->btnVideoChapter->setVisibility(visibility);
+    for (auto& view : this->btnVideoChapter->getChildren()) view->setVisibility(visibility);
+}
+
+bool VideoView::toggleChapter() {
+    if (this->chapters.empty()) return false;
+
+    uint64_t duration = MPVCore::instance().duration;
+    double progress = duration > 0 ? MPVCore::instance().playback_time / duration : 0;
+
+    std::vector<std::string> values;
+    values.reserve(this->chapters.size());
+    int selected = 0;
+    for (size_t i = 0; i < this->chapters.size(); i++) {
+        values.push_back(this->chapters[i].title);
+        if (this->chapters[i].position <= progress) selected = (int)i;
+    }
+
+    auto dropdown = new brls::Dropdown("main/player/chapter"_i18n, values,
+        [this](int index) { this->chapterSelect.fire(index); }, selected);
+    brls::Application::pushActivity(new brls::Activity(dropdown));
+    return true;
 }
 
 void VideoView::playNext(int offset) { this->playIndexEvent.fire(this->playIndex + offset); }
