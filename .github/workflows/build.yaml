@@ -388,6 +388,7 @@ jobs:
         install: >-
           mingw-w64-${{ matrix.env }}-ninja
           mingw-w64-${{ matrix.env }}-cc
+          unzip
     - uses: actions/checkout@v7
       with:
         submodules: recursive
