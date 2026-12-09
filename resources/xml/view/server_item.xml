@@ -16,6 +16,7 @@
         marginRight="@style/brls/sidebar/item_accent_margin_sides" />
 
     <SVGImage
+        color="@theme/icon/default"
         width="80"
         height="80"
         svg="@res/icon/ico-server.svg" />

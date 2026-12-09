@@ -136,6 +136,7 @@ RecyclingGrid::RecyclingGrid() {
     this->hintImage = new SVGImage();
     this->hintImage->detach();
     this->hintImage->setDimensions(56, 56);
+    this->hintImage->setTintColor(brls::Application::getTheme()["icon/default"]);
     this->hintImage->setImageFromSVGRes("icon/ico-list.svg");
     this->hintLabel = new brls::Label();
     this->hintLabel->detach();

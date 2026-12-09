@@ -17,6 +17,7 @@
 
         <SVGImage
             id="video/card/badge/top"
+            color="@theme/icon/default"
             positionType="absolute"
             positionTop="8"
             positionRight="8"

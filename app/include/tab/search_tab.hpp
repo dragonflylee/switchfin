@@ -27,7 +27,6 @@ private:
     BRLS_BIND(brls::Label, clearLabel, "tv/search/clear");
     BRLS_BIND(brls::Label, deleteLabel, "tv/search/delete");
     BRLS_BIND(brls::Label, searchLabel, "tv/search/label");
-    BRLS_BIND(SVGImage, searchSVG, "tv/search/svg");
 
     void doSuggest();
     void doSearch(const std::string& searchTerm);

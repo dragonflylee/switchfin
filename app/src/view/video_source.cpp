@@ -104,11 +104,11 @@ public:
 
         auto epimage = item.ImageTags.find(jellyfin::imageTypePrimary);
         if (epimage != item.ImageTags.end()) {
-            Image::load(cell->picture, 300, jellyfin::apiPrimaryImage, item.Id,
-                HTTP::encode_form({{ "tag", epimage->second }}));
+            Image::load(
+                cell->picture, 300, jellyfin::apiPrimaryImage, item.Id, HTTP::encode_form({{"tag", epimage->second}}));
         } else if (item.SeriesId.is_string()) {
             Image::load(cell->picture, 300, jellyfin::apiPrimaryImage, item.SeriesId.get<std::string>(),
-                HTTP::encode_form({{ "tag", item.SeriesPrimaryImageTag }}));
+                HTTP::encode_form({{"tag", item.SeriesPrimaryImageTag}}));
         }
 
         if (item.IndexNumber > 0) {
@@ -239,17 +239,16 @@ RecyclingGridItem* VideoDataSource::cellForRow(RecyclingView* recycler, size_t i
 
         auto it = item.ImageTags.find(jellyfin::imageTypeThumb);
         if (it != item.ImageTags.end()) {
-            Image::load(cell->picture, 325, jellyfin::apiThumbImage, item.Id,
-                HTTP::encode_form({{ "tag", it->second }}));
+            Image::load(cell->picture, 325, jellyfin::apiThumbImage, item.Id, HTTP::encode_form({{"tag", it->second}}));
         } else if (item.ParentThumbImageTag.size() > 0) {
             Image::load(cell->picture, 325, jellyfin::apiThumbImage, item.ParentThumbItemId,
-                HTTP::encode_form({{ "tag", item.ParentThumbImageTag }}));
+                HTTP::encode_form({{"tag", item.ParentThumbImageTag}}));
         } else if (item.ParentBackdropImageTags.size() > 0) {
             Image::load(cell->picture, 325, jellyfin::apiBackdropImage, item.ParentBackdropItemId, 0,
-                HTTP::encode_form({{ "tag", item.ParentBackdropImageTags.at(0) }}));
+                HTTP::encode_form({{"tag", item.ParentBackdropImageTags.at(0)}}));
         } else if (item.SeriesId.is_string()) {
             Image::load(cell->picture, 325, jellyfin::apiPrimaryImage, item.SeriesId.get<std::string>(),
-                HTTP::encode_form({{ "tag", item.SeriesPrimaryImageTag }}));
+                HTTP::encode_form({{"tag", item.SeriesPrimaryImageTag}}));
         }
     } else {
         cell->labelTitle->setText(item.Name);
@@ -264,8 +263,8 @@ RecyclingGridItem* VideoDataSource::cellForRow(RecyclingView* recycler, size_t i
 
         auto it = item.ImageTags.find(jellyfin::imageTypePrimary);
         if (it != item.ImageTags.end()) {
-            Image::load(cell->picture, 325, jellyfin::apiPrimaryImage, item.Id,
-                HTTP::encode_form({{ "tag", it->second }}));
+            Image::load(
+                cell->picture, 325, jellyfin::apiPrimaryImage, item.Id, HTTP::encode_form({{"tag", it->second}}));
         }
     }
 
@@ -294,7 +293,7 @@ RecyclingGridItem* VideoDataSource::cellForRow(RecyclingView* recycler, size_t i
     } else if (item.UserData.UnplayedItemCount > 0) {
         cell->labelRating->setVisibility(brls::Visibility::INVISIBLE);
         auto theme = brls::Application::getTheme();
-        cell->badgeTopRight->setImageFromSVGString(fmt::format(badgeXML, misc::colorHex(theme["icon/active"]),
+        cell->badgeTopRight->setImageFromSVGString(fmt::format(badgeXML, misc::colorHex(theme["brls/background"]),
             misc::colorHex(theme["brls/text"]), item.UserData.UnplayedItemCount));
         cell->badgeTopRight->setVisibility(brls::Visibility::VISIBLE);
     } else {

@@ -20,6 +20,7 @@ const std::string menuItemXML = R"xml(
 
         <SVGImage
             id="menu_item/icon"
+            color="@theme/icon/default"
             width="20"
             height="20"
             marginRight="16" />

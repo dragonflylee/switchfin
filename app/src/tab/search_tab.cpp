@@ -4,7 +4,6 @@
 
 #include "tab/search_tab.hpp"
 #include "view/recycling_grid.hpp"
-#include "view/svg_image.hpp"
 #include "view/video_source.hpp"
 #include "view/video_card.hpp"
 #include "tab/search_result.hpp"
@@ -145,12 +144,6 @@ SearchTab::SearchTab() {
     // Inflate the tab from the XML file
     this->inflateFromXMLRes("xml/tabs/search_tv.xml");
     brls::Logger::debug("SearchTab: create");
-
-    if (brls::Application::getThemeVariant() == brls::ThemeVariant::LIGHT) {
-        this->searchSVG->setImageFromSVGRes("img/header-search-dark.svg");
-    } else {
-        this->searchSVG->setImageFromSVGRes("img/header-search.svg");
-    }
 
     this->searchBox->registerClickAction([this](brls::View* view) {
         brls::Application::getImeManager()->openForText(

@@ -47,7 +47,7 @@
                 id="music/shuffle/icon"
                 height="30"
                 width="30"
-                color="@theme/icon/default"
+                color="@theme/brls/text"
                 svg="@res/icon/ico-shuffle.svg" />
         </brls:Box>
         <brls:Box
@@ -63,7 +63,7 @@
                 id="music/prev/icon"
                 height="30"
                 width="30"
-                color="@theme/icon/default"
+                color="@theme/brls/text"
                 svg="@res/icon/ico-backward.svg" />
         </brls:Box>
         <brls:Box
@@ -79,7 +79,7 @@
                 id="music/toggle/icon"
                 height="30"
                 width="30"
-                color="@theme/icon/default"
+                color="@theme/brls/text"
                 svg="@res/icon/ico-play.svg" />
         </brls:Box>
         <brls:Box
@@ -95,7 +95,7 @@
                 id="music/next/icon"
                 height="30"
                 width="30"
-                color="@theme/icon/default"
+                color="@theme/brls/text"
                 svg="@res/icon/ico-forward.svg" />
         </brls:Box>
         <brls:Box
@@ -113,7 +113,7 @@
                 id="music/repeat/icon"
                 height="30"
                 width="30"
-                color="@theme/icon/default"
+                color="@theme/brls/text"
                 svg="@res/icon/ico-playlist.svg" />
         </brls:Box>
     </brls:Box>

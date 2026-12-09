@@ -18,7 +18,8 @@
             alignItems="center"
             width="310">
             <SVGImage
-                id="tv/search/svg"
+                color="@theme/brls/text"
+                svg="@res/icon-search.svg"
                 width="19"
                 height="18"
                 marginLeft="10"
