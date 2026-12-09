@@ -534,18 +534,18 @@ void MPVCore::setFrameSize(brls::Rect area) {
     sw_size[1] = drawHeight;
     pitch = PIXCEL_SIZE * drawWidth;
 #elif defined(BOREALIS_USE_GXM)
-    // This line will be called between beginFrame() and endFrame() in Application::frame(),
-    // but mpvRenderContextRender(...) will call functions similar to beginFrame() and endFrame() to draw content to FBO,
-    // and that will cause error in GXM, so call in brls::sync to make the mpv drawing calls outside the brls::Application::frame().
     brls::sync([this]() {
         if (!this->mpv_context) return;
         mpv_render_context_render(this->mpv_context, mpv_params);
         mpv_render_context_report_swap(this->mpv_context);
     });
+#elif defined(BOREALIS_USE_DEKO3D)
+    this->mpv_fbo.w = brls::Application::windowWidth;
+    this->mpv_fbo.h = brls::Application::windowHeight;
 #elif defined(BOREALIS_USE_OPENGL)
     // Using default framebuffer
-    opengl_fbo.w = brls::Application::windowWidth;
-    opengl_fbo.h = brls::Application::windowHeight;
+    this->opengl_fbo.w = brls::Application::windowWidth;
+    this->opengl_fbo.h = brls::Application::windowHeight;
 #endif
 }
 
