@@ -46,6 +46,7 @@ constexpr uint32_t MINIMUM_WINDOW_HEIGHT = 360;
 #include "utils/thread.hpp"
 #include "view/mpv_core.hpp"
 #include "view/danmaku_core.hpp"
+#include "view/video_view.hpp"
 #include <lunasvg.h>
 
 std::unordered_map<AppConfig::Item, AppConfig::Option> AppConfig::settingMap = {
@@ -87,6 +88,7 @@ std::unordered_map<AppConfig::Item, AppConfig::Option> AppConfig::settingMap = {
     {PLAYER_ASPECT, {"player_aspect", {"auto", "stretch", "crop", "4:3", "16:9"}}},
     {PLAYER_TV_MODE, {"player_tv_mode"}},
     {PLAYER_LATENCY_HACKS, {"player_latency_hacks"}},
+    {PLAYER_SEGMENT_MODE, {"player_segment_mode", {"off", "ask", "skip"}, {0, 1, 2}}},
     {DANMAKU, {"danmaku"}},
     {DANMAKU_ON, {"danmaku_on"}},
     {DANMAKU_STYLE_AREA, {"danmaku_style_area", {"1/4", "1/2", "3/4", "1"}, {25, 50, 75, 100}}},
@@ -150,6 +152,7 @@ std::unordered_map<AppConfig::Item, AppConfig::Option> AppConfig::settingMap = {
     {KEY_PLAY_PAUSE, {"key_play_pause"}},
     {KEY_PLAY_PREV, {"key_play_prev"}},
     {KEY_PLAY_NEXT, {"key_play_next"}},
+    {KEY_SKIP_SEGMENT, {"key_skip_segment"}},
 };
 
 static std::string generateDeviceId() {
@@ -372,6 +375,8 @@ bool AppConfig::init() {
     MPVCore::VIDEO_ASPECT = this->getItem(PLAYER_ASPECT, MPVCore::VIDEO_ASPECT);
     MPVCore::OSD_TV_MODE = this->getItem(PLAYER_TV_MODE, false);
     MPVCore::LATENCY_HACKS = this->getItem(PLAYER_LATENCY_HACKS, MPVCore::LATENCY_HACKS);
+    // 初始化片头/片尾片段的处理方式（默认询问）
+    VideoView::SEGMENT_MODE = segment::toMode(this->getItem(PLAYER_SEGMENT_MODE, 1));
 
     // 初始化弹幕相关内容
     DanmakuCore::DANMAKU_ON = this->getItem(DANMAKU_ON, true);
@@ -410,6 +415,7 @@ bool AppConfig::init() {
     KeyBind::setPlayPause(this->getItem(KEY_PLAY_PAUSE, std::string{"play"}));
     KeyBind::setPlayPrev(this->getItem(KEY_PLAY_PREV, std::string{"prev"}));
     KeyBind::setPlayNext(this->getItem(KEY_PLAY_NEXT, std::string{"next"}));
+    KeyBind::setSkipSegment(this->getItem(KEY_SKIP_SEGMENT, std::string{"n"}));
 
     // 初始化一些在创建窗口之后才能初始化的内容
     brls::Application::getWindowCreationDoneEvent()->subscribe([this]() {
