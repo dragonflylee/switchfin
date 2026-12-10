@@ -312,6 +312,9 @@ elseif (PLATFORM_PSV)
     # appends; without it the build fails whenever .text ends just below a
     # 64 KiB boundary ("segment 1 overlaps").
     target_link_options(${PROJECT_NAME} PRIVATE -Wl,--defsym=__sce_headroom=0x2000)
+    # newlib lacks C99 printf length modifiers (%zd...), see utils/psv_printf.cpp
+    target_link_options(${PROJECT_NAME} PRIVATE
+        -Wl,--wrap=_svfprintf_r -Wl,--wrap=_vfprintf_r -Wl,--wrap=vfprintf)
     vita_create_self(${PROJECT_NAME}.self ${PROJECT_NAME} UNSAFE NOASLR)
     vita_create_vpk(${PROJECT_NAME}.vpk ${VITA_TITLEID} ${PROJECT_NAME}.self
         VERSION ${VITA_VERSION}
