@@ -36,7 +36,7 @@
     "restart": "Reiniciar",
     "confirm_restart": "¿Estás seguro qué deseas reiniciar Jellyfin?",
     "scan_all": "Escanear todas las bibliotecas",
-    "within_minute": "Menos de 1 minuto",
+    "within_minute": "Menos de 1 minuto",
     "minute_ago": "Hace {} minutos"
   },
   "player": {
@@ -61,8 +61,8 @@
     "zoom_out": "Alejar",
     "single_page": "Página única",
     "double_page": "Doble página",
-    "outline": "Outline",
-    "no_outline": "No outline"
+    "outline": "Índice",
+    "no_outline": "Sin índice"
   },
   "danmaku": {
     "header": "Configuración de comentarios",
@@ -101,8 +101,9 @@
     "ascending": "Ascendente",
     "descending": "Descendente",
     "name": "Nombre",
-    "seasons": "temporadas",
+    "seasons": "Temporadas",
     "add_favorite": "Añadir a favoritos",
+    "del_favorite": "Quitar de favoritos",
     "mark_played": "Marcar como reproducido",
     "mark_unplayed": "Marcar como no reproducido",
     "play": "Reproducir",
@@ -117,7 +118,7 @@
     "providers": "Proveedores",
     "tags": "Etiquetas",
     "media_info": "Vídeo",
-    "special": "Características Especiales",
+    "special": "Contenido extra",
     "duration_minutes": "{} min",
     "duration_hours_minutes": "{} h {} min",
     "ends_at": "Termina a las {}",
@@ -125,14 +126,13 @@
     "original_title": "Título original",
     "date_add": "Fecha en que se añadió",
     "date_played": "Fecha de reproducción",
-    "premiere_date": "Fecha de lanzamiento",
+    "premiere_date": "Fecha de estreno",
     "play_count": "Número de reproducciones",
     "rating": "Calificación",
     "random": "Aleatorio",
     "played": "Reproducido",
     "unplayed": "No reproducido",
-    "favorite": "Favorito",
-    "del_favorite": "Remove favorites"
+    "favorite": "Favorito"
   },
   "search": {
     "hint": "Admitir palabras clave y sus letras iniciales",
@@ -156,39 +156,39 @@
     "local": "Almacenamiento local",
     "folder": "Carpeta",
     "up": "Subir",
-    "add": "Añadir un servidor",
+    "add": "Nuevo servidor",
     "type": "Tipo",
     "name": "Nombre",
-    "host": "Host",
+    "host": "Servidor",
     "port": "Puerto",
     "username": "Usuario",
     "password": "Contraseña",
     "path": "Ruta inicial",
     "optional": "Opcional",
     "test_failed": "Error de conexión: {}",
-    "required": "Introduce al menos un nombre y un host."
+    "required": "Introduce al menos un nombre y un servidor."
   },
   "download": {
+    "quality": "Calidad de descarga",
+    "original": "Original",
     "start": "Descargar",
-    "remove": "Eliminar descarga",
+    "remove": "Quitar descarga",
     "resume": "Reanudar",
     "downloading": "Descargando...",
     "completed": "Descargado",
-    "failed": "Descarga fallida",
+    "failed": "Error en la descarga",
     "queued": "En cola",
-    "no_downloads": "No hay descargas",
-    "confirm_remove": "¿Eliminar esta descarga?",
+    "items": "elementos",
+    "no_downloads": "Sin descargas",
+    "confirm_remove": "¿Quitar esta descarga?",
     "confirm_cancel": "¿Cancelar esta descarga?",
     "confirm_season": "¿Descargar {} episodios?",
     "storage": "Almacenamiento",
     "storage_free": "{} libres de {}",
     "section_active": "En curso",
-    "section_done": "Descargado",
-    "remove_all": "Eliminar todo",
-    "confirm_remove_all": "¿Eliminar todas las descargas?",
-    "quality": "Download Quality",
-    "original": "Original",
-    "items": "items"
+    "section_done": "Descargados",
+    "remove_all": "Quitar todo",
+    "confirm_remove_all": "¿Quitar todas las descargas?"
   },
   "setting": {
     "quit_hint": "Vas a salir de la aplicación. La configuración tendrá efecto tras el próximo arranque",
@@ -208,15 +208,16 @@
       "delete": "¿Confirmar borrado?",
       "sigin_to": "Conectar a {}",
       "signin": "Iniciar sesión",
-      "discover": "Buscar servidores en la LAN",
+      "discover": "Buscar servidores en la red local",
       "discovering": "Buscando servidores Jellyfin…",
-      "discover_empty": "No se encontraron servidores. Comprueba que Jellyfin esté ejecutándose y el descubrimiento activado.",
-      "discover_found": "{} servidor(es) encontrado(s)"
+      "discover_empty": "No se encontraron servidores. Comprueba que Jellyfin esté en ejecución y que la detección automática esté activada.",
+      "discover_found": "Se encontraron {} servidores"
     },
     "playback": {
       "header": "Reproducción",
       "bottom_bar": "Mostrar barra de progreso inferior",
       "low_quality": "Decodificación de baja calidad (menor uso de CPU)",
+      "latency_hacks": "Sincronización de vídeo de baja latencia (puede provocar pérdida de fotogramas)",
       "in_memory_cache": "Caché en memoria",
       "vo": "Salida de vídeo",
       "hwdec": "Decodificación por hardware",
@@ -329,12 +330,21 @@
     }
   },
   "hints": {
-    "hint1": "Selecciona un juego de la pantalla de inicio",
+    "hint1": "Selecciona un juego de la pantalla de inicio y mantén pulsada la tecla ",
     "hint2": "Mantén pulsada la tecla  y pulsa en  para acceder a hbmenu",
     "hint3": "En hbmenu, selecciona Switchfin",
     "hint4": "Opcional: Usar NSP forwarder de Switchfin incluido",
     "hint_nsp": "Pulsa  para instalar el NSP forwarder",
     "hint_confirm": "Instalar el NSP forwarder puede resultar en un baneo\nPor favor confirma de nuevo",
-    "hint_right": "Las capturas proceden de Internet, y el copyright pertenece a Nintendo Co., Ltd"
+    "hint_right": "Las capturas proceden de Internet, y el copyright pertenece a Nintendo Co., Ltd",
+    "install_failed": "No se pudo instalar el forwarder",
+    "install_missing_nsp": "El paquete del forwarder no está incluido en esta versión",
+    "install_parse_failed": "El paquete del forwarder está dañado",
+    "install_open_storage": "No se pudo abrir el almacenamiento, asegúrate de que la tarjeta SD esté insertada",
+    "install_write_nca": "No se pudo escribir el contenido, es posible que el almacenamiento esté lleno",
+    "install_read_cnmt": "No se pudieron leer los metadatos del forwarder",
+    "install_meta_db": "No se pudieron registrar los metadatos del forwarder",
+    "install_app_record": "No se pudo registrar la aplicación del forwarder",
+    "install_am_unavailable": "No se pudo abrir el administrador de aplicaciones"
   }
 }

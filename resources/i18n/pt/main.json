@@ -19,10 +19,10 @@
     "latest": "Mais recentes adicionadas"
   },
   "recommend": {
-    "like": "Recomendações",
-    "watched": "Baseado no que viste",
-    "directed": "Baseado no mesmo diretor",
-    "starring": "Baseado nos mesmos atores"
+    "like": "Porque gostas de {}",
+    "watched": "Porque viste {}",
+    "directed": "Realizado por {}",
+    "starring": "Com {}"
   },
   "about": {
     "header": "Sobre a aplicação",
@@ -217,6 +217,7 @@
       "header": "Definições de reprodução",
       "bottom_bar": "Exibir a barra de progresso na parte inferior",
       "low_quality": "Descodificação de baixa qualidade (sacrificando a qualidade da imagem em prol de um menor uso do CPU)",
+      "latency_hacks": "Sincronização de vídeo de baixa latência (pode causar perda de quadros)",
       "in_memory_cache": "Cache em memória",
       "vo": "Saída de Vídeo",
       "hwdec": "Decodificação por hardware",
@@ -335,6 +336,15 @@
     "hint4": "Opcional: Use o encaminhador NSP fornecido pelo Switchfin",
     "hint_nsp": "Clique em  para instalar o encaminhador NSP",
     "hint_confirm": "A instalação do encaminhador NSP pode resultar no banimento do sistema. Confirme novamente.",
-    "hint_right": "As imagens da consola portátil foram obtidas na internet e os direitos de autor pertencem à Nintendo Co., Ltd."
+    "hint_right": "As imagens da consola portátil foram obtidas na internet e os direitos de autor pertencem à Nintendo Co., Ltd.",
+    "install_failed": "Falha ao instalar o forwarder",
+    "install_missing_nsp": "O pacote do forwarder não está incluído nesta versão",
+    "install_parse_failed": "O pacote do forwarder está corrompido",
+    "install_open_storage": "Não foi possível abrir o armazenamento, verifique se o cartão SD está inserido",
+    "install_write_nca": "Não foi possível gravar o conteúdo, o armazenamento pode estar cheio",
+    "install_read_cnmt": "Não foi possível ler os metadados do forwarder",
+    "install_meta_db": "Não foi possível registrar os metadados do forwarder",
+    "install_app_record": "Não foi possível registrar o aplicativo do forwarder",
+    "install_am_unavailable": "Não foi possível abrir o gerenciador de aplicativos"
   }
 }

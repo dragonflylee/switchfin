@@ -1,0 +1,350 @@
+{
+  "tabs": {
+    "home": "Główna",
+    "favorite": "Ulubione",
+    "collection": "Kolekcje",
+    "genres": "Gatunki",
+    "program": "Programy",
+    "suggest": "Sugestie",
+    "artists": "Wykonawcy",
+    "songs": "Utwory",
+    "search": "Szukaj",
+    "downloads": "Pobrane",
+    "dashboard": "Panel",
+    "setting": "Ustawienia"
+  },
+  "home": {
+    "resume": "Kontynuuj oglądanie",
+    "nextup": "Następne",
+    "latest": "Ostatnio dodane"
+  },
+  "recommend": {
+    "like": "Ponieważ lubisz {}",
+    "watched": "Ponieważ oglądałeś {}",
+    "directed": "Reżyseria: {}",
+    "starring": "W rolach głównych: {}"
+  },
+  "about": {
+    "header": "O aplikacji",
+    "brief": "Zewnętrzny, wieloplatformowy klient Jellyfin zaprojektowany z myślą o obsłudze padem\nPrzeznaczony do codziennego użytku, działa na wszystkich platformach PC oraz Nintendo Switch",
+    "repo_header": "Repozytorium"
+  },
+  "dashboard": {
+    "session": "Sesja",
+    "device": "Urządzenie",
+    "activity": "Aktywność",
+    "restart": "Uruchom ponownie",
+    "confirm_restart": "Czy na pewno chcesz uruchomić ponownie Jellyfin?",
+    "scan_all": "Skanuj wszystkie biblioteki",
+    "within_minute": "Mniej niż 1 minuta",
+    "minute_ago": "{} minut temu"
+  },
+  "player": {
+    "subtitle": "Napisy",
+    "none": "Brak",
+    "audio": "Ścieżka audio",
+    "common": "Ogólne",
+    "speed": "Prędkość",
+    "quality": "Jakość",
+    "chapter": "Rozdziały",
+    "auto": "Automatycznie",
+    "toggle": "Odtwórz/Wstrzymaj",
+    "prev": "Poprzedni",
+    "next": "Następny",
+    "error": "Odtwarzanie nie powiodło się",
+    "episode": "Odcinek",
+    "speed_up": "Odtwarzanie {}x"
+  },
+  "ebook": {
+    "zoom": "Powiększenie",
+    "zoom_in": "Powiększ",
+    "zoom_out": "Pomniejsz",
+    "single_page": "Jedna strona",
+    "double_page": "Dwie strony",
+    "outline": "Spis treści",
+    "no_outline": "Brak spisu treści"
+  },
+  "danmaku": {
+    "header": "Ustawienia danmaku",
+    "performance": {
+      "header": "Wydajność danmaku",
+      "render": "Rozmiar renderowania"
+    },
+    "style": {
+      "header": "Styl danmaku",
+      "font": "Typ obrysu",
+      "font_stroke": "Obrys",
+      "font_incline": "Rzut",
+      "font_shadow": "Mocny cień",
+      "font_pure": "Jednolity kolor",
+      "area": "Obszar wyświetlania",
+      "area_1_4": "1/4 ekranu",
+      "area_2_4": "1/2 ekranu",
+      "area_3_4": "3/4 ekranu",
+      "area_4_4": "Cały ekran",
+      "alpha": "Krycie",
+      "fontsize": "Rozmiar czcionki danmaku",
+      "line_height": "Wysokość wiersza danmaku",
+      "speed": "Prędkość danmaku",
+      "speed_slow_plus": "Bardzo wolna",
+      "speed_slow": "Wolna",
+      "speed_fast_plus": "Bardzo szybka",
+      "speed_fast": "Szybka",
+      "speed_moderate": "Umiarkowana"
+    }
+  },
+  "media": {
+    "sort": "Sortuj",
+    "sort_by": "Sortuj według",
+    "filter": "Filtruj",
+    "order": "Kolejność",
+    "ascending": "Rosnąco",
+    "descending": "Malejąco",
+    "name": "Nazwa",
+    "seasons": "Sezony",
+    "add_favorite": "Dodaj do ulubionych",
+    "del_favorite": "Usuń z ulubionych",
+    "mark_played": "Oznacz jako odtworzone",
+    "mark_unplayed": "Oznacz jako nieodtworzone",
+    "play": "Odtwórz",
+    "people": "Obsada i ekipa",
+    "crew": "Ekipa",
+    "director": "Reżyser",
+    "writer": "Scenarzysta",
+    "studios": "Studia",
+    "episodes": "{} odcinków",
+    "tracks": "{} ścieżek",
+    "present": "Obecnie",
+    "providers": "Dostawcy",
+    "tags": "Tagi",
+    "media_info": "Wideo",
+    "special": "Materiały dodatkowe",
+    "duration_minutes": "{} min",
+    "duration_hours_minutes": "{} godz. {} min",
+    "ends_at": "Koniec o {}",
+    "similar": "Więcej podobnych",
+    "original_title": "Oryginalny tytuł",
+    "date_add": "Data dodania",
+    "date_played": "Data odtworzenia",
+    "premiere_date": "Data premiery",
+    "play_count": "Liczba odtworzeń",
+    "rating": "Ocena",
+    "random": "Losowo",
+    "played": "Odtworzone",
+    "unplayed": "Nieodtworzone",
+    "favorite": "Ulubione"
+  },
+  "search": {
+    "hint": "Obsługuje słowa kluczowe i ich pierwsze litery",
+    "clear": "Wyczyść",
+    "delete": "Usuń",
+    "history": "Historia",
+    "suggest": "Może cię zainteresować",
+    "clear_history": "Wyczyścić historię wyszukiwania?",
+    "no_history": "Brak ostatnich wyszukiwań",
+    "no_results": "Brak wyników",
+    "genres": {
+      "movie": "Film",
+      "music": "Muzyka",
+      "series": "Serial",
+      "episode": "Odcinek",
+      "album": "Album",
+      "photo_album": "Album zdjęć"
+    }
+  },
+  "remote": {
+    "local": "Lokalny",
+    "folder": "Folder",
+    "up": "W górę",
+    "add": "Nowy serwer",
+    "type": "Typ",
+    "name": "Nazwa",
+    "host": "Host",
+    "port": "Port",
+    "username": "Nazwa użytkownika",
+    "password": "Hasło",
+    "path": "Ścieżka początkowa",
+    "optional": "Opcjonalne",
+    "test_failed": "Połączenie nie powiodło się: {}",
+    "required": "Podaj co najmniej nazwę i host."
+  },
+  "download": {
+    "quality": "Jakość pobierania",
+    "original": "Oryginalna",
+    "start": "Pobierz",
+    "remove": "Usuń pobieranie",
+    "resume": "Wznów",
+    "downloading": "Pobieranie...",
+    "completed": "Pobrane",
+    "failed": "Pobieranie nie powiodło się",
+    "queued": "W kolejce",
+    "items": "elementów",
+    "no_downloads": "Brak pobrań",
+    "confirm_remove": "Usunąć to pobieranie?",
+    "confirm_cancel": "Anulować to pobieranie?",
+    "confirm_season": "Pobrać {} odcinków?",
+    "storage": "Pamięć",
+    "storage_free": "Wolne {} z {}",
+    "section_active": "W toku",
+    "section_done": "Pobrane",
+    "remove_all": "Usuń wszystko",
+    "confirm_remove_all": "Usunąć wszystkie pobrania?"
+  },
+  "setting": {
+    "quit_hint": "Aplikacja zostanie zamknięta. Ustawienia zaczną obowiązywać przy następnym uruchomieniu",
+    "name": "Nazwa",
+    "version": "Wersja",
+    "url": "URL",
+    "user": "Użytkownik",
+    "username": "Nazwa użytkownika",
+    "password": "Hasło",
+    "server": {
+      "header": "Serwer",
+      "detail": "Szczegóły serwera",
+      "connect_new": "Nowy serwer",
+      "connect_to": "Połącz z serwerem Jellyfin",
+      "invalid": "URL musi zaczynać się od http:// lub https://",
+      "connect": "Połącz",
+      "delete": "Usunąć?",
+      "sigin_to": "Zaloguj się do {}",
+      "signin": "Zaloguj się",
+      "discover": "Szukaj serwerów w sieci lokalnej",
+      "discovering": "Wyszukiwanie serwerów Jellyfin…",
+      "discover_empty": "Nie znaleziono serwerów. Sprawdź, czy Jellyfin działa i czy włączono automatyczne wykrywanie.",
+      "discover_found": "Znaleziono serwery: {}"
+    },
+    "playback": {
+      "header": "Odtwarzanie",
+      "bottom_bar": "Pokaż dolny pasek postępu",
+      "low_quality": "Dekodowanie w niskiej jakości (niższe zużycie energii kosztem jakości)",
+      "latency_hacks": "Synchronizacja wideo o niskich opóźnieniach (może powodować gubienie klatek)",
+      "in_memory_cache": "Pamięć podręczna dekodowania",
+      "vo": "Wyjście wideo",
+      "hwdec": "Dekodowanie sprzętowe",
+      "force_directplay": "Wymuś dekodowanie po stronie klienta",
+      "osd_on_toggle": "Pokazuj elementy sterujące podczas pauzy",
+      "touch_gesture": "Włącz gesty postępu odtwarzania",
+      "clip_point": "Pokazuj rozdziały na pasku postępu",
+      "transcodec": "Format transkodowania",
+      "audio_channels": "Kanały audio",
+      "subsync": "Synchronizacja napisów"
+    },
+    "transcode": {
+      "header": "Konfiguracja transkodowania"
+    },
+    "control": {
+      "header": "Sterowanie odtwarzaniem",
+      "tv_osd": "OSD w stylu telewizora"
+    },
+    "filter": {
+      "mirror": "Odbicie lustrzane",
+      "hflip": "Odbicie poziome",
+      "vflip": "Odbicie pionowe",
+      "rotation": "Obrót"
+    },
+    "aspect": {
+      "header": "Proporcje obrazu",
+      "crop": "Wypełnij",
+      "stretch": "Rozciągnij",
+      "auto": "Automatycznie"
+    },
+    "equalizer": {
+      "header": "Korektor",
+      "brightness": "Jasność",
+      "contrast": "Kontrast",
+      "saturation": "Nasycenie",
+      "gamma": "Gamma",
+      "hue": "Odcień",
+      "reset": "Resetuj"
+    },
+    "network": {
+      "header": "Ustawienia sieci",
+      "threads": "Liczba wątków ładowania obrazów",
+      "timeout": "Limit czasu żądań (ms)",
+      "tls": "Weryfikuj certyfikat TLS",
+      "proxy": "Serwer proxy",
+      "host": "Adres"
+    },
+    "ui": {
+      "header": "Ustawienia interfejsu",
+      "scale": {
+        "header": "Skala interfejsu (wymaga ponownego uruchomienia)",
+        "544p": "Dla małych ekranów",
+        "720p": "Domyślnie",
+        "900p": "Dla dużych ekranów",
+        "1080p": "Dla bardzo dużych ekranów"
+      },
+      "vsync": "Synchronizacja pionowa",
+      "show_fps": "Pokaż FPS"
+    },
+    "tutorial": {
+      "header": "Samouczek",
+      "open": "Zainstaluj ikonę na pulpicie",
+      "error": "Błędy w aplikacji lub niedziałające funkcje",
+      "font": "Ustaw niestandardową czcionkę",
+      "error_q1": "Brak dostępu do sieci",
+      "error_a1": "1. Upewnij się, że Atmosphere i oprogramowanie systemowe są aktualne\n2. Sprawdź, czy czas systemowy (wraz z datą) jest poprawny\n3. Przywróć domyślne ustawienia sieci, w tym IP, DNS itp.",
+      "error_q2": "Aplikacja zamyka się losowo z błędem",
+      "error_a2": "1. Używaj karty pamięci sformatowanej w FAT32\n2. Upewnij się, że Atmosphere i oprogramowanie systemowe są aktualne\n3. Poczekaj na poprawkę od deweloperów",
+      "font_q1": "Jak ustawić niestandardową czcionkę lub ikony przycisków",
+      "font_a1": "1. Pobierz wybrany plik czcionki lub czcionki ikon\n2. Zmień nazwę czcionki na: font.ttf, a ikon na: icon.ttf\n3. Umieść zmienione pliki w katalogu konfiguracji aplikacji\n4. Uruchom ponownie aplikację",
+      "font_q2": "Często zadawane pytania",
+      "font_a2": "1. Aplikacja preferuje niestandardowe czcionki, a wbudowane traktuje jako zapasowe\n2. «Ustawienia - Samouczek» zawiera pozycję szybko otwierającą katalog konfiguracji",
+      "font_q3": "Napisy nie wyświetlają się",
+      "font_a3": "Skopiuj odpowiedni plik ttf do {}/subfont.ttf"
+    },
+    "quick_connect": {
+      "header": "Szybkie połączenie",
+      "steps": "1. Otwórz Jellyfin w aplikacji mobilnej lub przeglądarce i zaloguj się na swoje konto\n2. Otwórz menu użytkownika i przejdź do strony Szybkiego połączenia\n3. Wpisz poniższy kod:"
+    },
+    "others": {
+      "header": "Inne",
+      "fullscreen": "Pełny ekran",
+      "always_on_top": "Zawsze na wierzchu",
+      "single": "Tryb pojedynczej instancji",
+      "overclock": "Podkręcanie CPU",
+      "debug": "Okno debugowania",
+      "sync": "Zapisz ustawienia sortowania",
+      "theme": {
+        "header": "Motyw kolorystyczny (wymaga ponownego uruchomienia)",
+        "1": "Zgodnie z systemem",
+        "2": "Jasny",
+        "3": "Ciemny"
+      },
+      "language": {
+        "header": "Język (wymaga ponownego uruchomienia)",
+        "auto": "Zgodnie z systemem"
+      },
+      "keymap": {
+        "header": "Ikony przycisków",
+        "xbox": "Xbox",
+        "ps": "PlayStation",
+        "keyboard": "Klawiatura"
+      },
+      "config_dir": "Katalog konfiguracji",
+      "logout": "Wyloguj bieżące konto (aplikacja zostanie zamknięta)",
+      "up2date": "Aplikacja jest aktualna",
+      "upgrade": "Dostępna jest nowa wersja {}, zaktualizować?",
+      "updating": "Aktualizacja w toku, anulować?",
+      "release": "Sprawdź aktualizacje"
+    }
+  },
+  "hints": {
+    "hint1": "Wybierz dowolną grę na pulpicie i przytrzymaj ",
+    "hint2": "Naciśnij , aby otworzyć, i przytrzymaj  podczas uruchamiania aplikacji, aż pojawi się hbmenu",
+    "hint3": "W menu hbmenu wybierz Switchfin",
+    "hint4": "Opcjonalnie: zainstaluj Switchfin NSP, aby otwierać Switchfin bezpośrednio z ikony na pulpicie",
+    "hint_nsp": "Naciśnij , aby zainstalować ikonę na pulpicie",
+    "hint_confirm": "Instalacja ikony na pulpicie może skutkować banem konsoli\nPotwierdź ponownie",
+    "hint_right": "Zdjęcia konsoli pochodzą z Internetu, prawa autorskie należą do Nintendo Co., Ltd",
+    "install_failed": "Nie udało się zainstalować forwardera",
+    "install_missing_nsp": "W tej kompilacji brakuje pakietu forwardera",
+    "install_parse_failed": "Pakiet forwardera jest uszkodzony",
+    "install_open_storage": "Nie udało się otworzyć pamięci, upewnij się, że karta SD jest włożona",
+    "install_write_nca": "Nie udało się zapisać zawartości, pamięć może być pełna",
+    "install_read_cnmt": "Nie udało się odczytać metadanych forwardera",
+    "install_meta_db": "Nie udało się zarejestrować metadanych forwardera",
+    "install_app_record": "Nie udało się zarejestrować aplikacji forwardera",
+    "install_am_unavailable": "Nie udało się otworzyć menedżera aplikacji"
+  }
+}

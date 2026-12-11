@@ -217,6 +217,7 @@
       "header": "Phát lại",
       "bottom_bar": "Hiển thị thanh tiến trình bên dưới",
       "low_quality": "Giải mã chất lượng thấp (sử dụng ít CPU hơn)",
+      "latency_hacks": "Đồng bộ video độ trễ thấp (có thể gây mất khung hình)",
       "in_memory_cache": "Trong bộ nhớ đệm",
       "hwdec": "Giải mã phần cứng",
       "force_directplay": "Buộc phát trực tiếp",
@@ -335,6 +336,15 @@
     "hint4": "Tuỳ chọn: Cài đặt Switchfin ra màn hình chính bằng NSP forwarder",
     "hint_nsp": "Bấm  để cài đặt ra màn hình chính",
     "hint_confirm": "Cài đặt NSP forwarder có thể bị ban\nVui lòng xác nhận",
-    "hint_right": "Những hình ảnh này được lấy từ Internet, và bản quyền thuộc về Nintendo Co., Ltd."
+    "hint_right": "Những hình ảnh này được lấy từ Internet, và bản quyền thuộc về Nintendo Co., Ltd.",
+    "install_failed": "Cài đặt forwarder thất bại",
+    "install_missing_nsp": "Bản dựng này không bao gồm gói forwarder",
+    "install_parse_failed": "Gói forwarder bị hỏng",
+    "install_open_storage": "Không thể mở bộ nhớ, hãy đảm bảo đã gắn thẻ SD",
+    "install_write_nca": "Không thể ghi nội dung, bộ nhớ có thể đã đầy",
+    "install_read_cnmt": "Không thể đọc siêu dữ liệu của forwarder",
+    "install_meta_db": "Không thể đăng ký siêu dữ liệu của forwarder",
+    "install_app_record": "Không thể đăng ký ứng dụng forwarder",
+    "install_am_unavailable": "Không thể mở trình quản lý ứng dụng"
   }
 }

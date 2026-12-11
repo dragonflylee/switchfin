@@ -50,9 +50,29 @@ constexpr uint32_t MINIMUM_WINDOW_HEIGHT = 360;
 
 std::unordered_map<AppConfig::Item, AppConfig::Option> AppConfig::settingMap = {
     {APP_THEME, {"app_theme", {"auto", "light", "dark"}}},
-    {APP_LANG, {"app_lang", {brls::LOCALE_AUTO, brls::LOCALE_EN_US, brls::LOCALE_ZH_HANS, brls::LOCALE_ZH_HANT,
-                                brls::LOCALE_JA, brls::LOCALE_Ko, brls::LOCALE_RU, brls::LOCALE_DE, brls::LOCALE_FR,
-                                brls::LOCALE_ES, brls::LOCALE_PT, "cs", "uk", "tr", "vi"}}},
+    {APP_LANG,
+        {
+            "app_lang",
+            {
+                brls::LOCALE_AUTO,
+                brls::LOCALE_EN_US,
+                brls::LOCALE_ZH_HANS,
+                brls::LOCALE_ZH_HANT,
+                brls::LOCALE_JA,
+                brls::LOCALE_Ko,
+                brls::LOCALE_RU,
+                brls::LOCALE_DE,
+                brls::LOCALE_FR,
+                brls::LOCALE_ES,
+                brls::LOCALE_PT,
+                brls::LOCALE_IT,
+                brls::LOCALE_PL,
+                "cs",
+                "uk",
+                "tr",
+                "vi",
+            },
+        }},
     {APP_UI_SCALE, {"app_ui_scale", {"544p", "720p", "900p", "1080p"}}},
     {AUDIO_CHANNELS, {"audio-channels", {"auto-safe", "stereo", "mono"}}},
     {KEYMAP, {"keymap", {"xbox", "ps", "keyboard"}}},
@@ -297,8 +317,9 @@ bool AppConfig::init() {
         uint32_t height = brls::VideoContext::sizeH;
         if (width == 0) width = brls::Application::ORIGINAL_WINDOW_WIDTH;
         if (height == 0) height = brls::Application::ORIGINAL_WINDOW_HEIGHT;
-        this->setItem(AppConfig::WINDOW_STATE, fmt::format("{},{}x{},{}x{}", videoContext->getCurrentMonitorIndex(),
-                                                   width, height, (int)brls::VideoContext::posX, (int)brls::VideoContext::posY));
+        this->setItem(
+            AppConfig::WINDOW_STATE, fmt::format("{},{}x{},{}x{}", videoContext->getCurrentMonitorIndex(), width,
+                                         height, (int)brls::VideoContext::posX, (int)brls::VideoContext::posY));
         this->save();
     });
 #elif defined(__PSV__)

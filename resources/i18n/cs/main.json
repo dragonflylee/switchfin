@@ -217,6 +217,7 @@
       "header": "Přehrávání",
       "bottom_bar": "Zobrazit spodní indikátor průběhu",
       "low_quality": "Nízká kvalita dekódování (s menším využitím CPU)",
+      "latency_hacks": "Nízká latence video časování (může způsobit vynechání snímků)",
       "in_memory_cache": "Ve vyrovnávací paměti",
       "vo": "Video výstup",
       "hwdec": "Hardwarové dekódování",
@@ -335,6 +336,15 @@
     "hint4": "Volitelné: Odeslat Switchfin NSP na domovskou obrazovku",
     "hint_nsp": "Kliknutím na  odešlete Switchfin NSP na domovskou obrazovku",
     "hint_confirm": "Pokud odešlete NSP na domovskou obrazovku může to vést k banu\nProsím potvrďte znovu",
-    "hint_right": "Obrázky jsou z internetu a autorská práva patří společnosti Nintendo Co., Ltd"
+    "hint_right": "Obrázky jsou z internetu a autorská práva patří společnosti Nintendo Co., Ltd",
+    "install_failed": "Instalace forwarderu se nezdařila",
+    "install_missing_nsp": "Balíček forwarderu v této sestavě chybí",
+    "install_parse_failed": "Balíček forwarderu je poškozený",
+    "install_open_storage": "Nepodařilo se otevřít úložiště, ujistěte se, že je vložena SD karta",
+    "install_write_nca": "Nepodařilo se zapsat obsah, úložiště může být plné",
+    "install_read_cnmt": "Nepodařilo se načíst metadata forwarderu",
+    "install_meta_db": "Nepodařilo se zaregistrovat metadata forwarderu",
+    "install_app_record": "Nepodařilo se zaregistrovat aplikaci forwarderu",
+    "install_am_unavailable": "Nepodařilo se otevřít správce aplikací"
   }
 }

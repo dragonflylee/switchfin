@@ -378,6 +378,8 @@ void SettingTab::onCreate() {
             "Français",
             "Español",
             "Português",
+            "Italiano",
+            "Polski",
             "Czech",
             "Українська",
             "Türkçe",

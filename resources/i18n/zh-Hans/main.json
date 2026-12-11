@@ -217,6 +217,7 @@
       "header": "播放设置",
       "bottom_bar": "显示底部进度条",
       "low_quality": "低画质解码（以画质为代价换取更低的功耗）",
+      "latency_hacks": "低延迟视频时序（可能导致掉帧）",
       "in_memory_cache": "解码缓存",
       "vo": "视频输出",
       "hwdec": "硬件解码",

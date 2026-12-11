@@ -1,0 +1,23 @@
+{
+  "ok": "OK",
+  "back": "Wstecz",
+  "cancel": "Anuluj",
+  "exit": "Wyjdź",
+  "on": "Włączone",
+  "off": "Wyłączone",
+  "edit": "Edytuj",
+  "delete": "Usuń",
+  "save": "Zapisz",
+  "submit": "Wyślij",
+  "input": "Wprowadź...",
+  "preset": "Ustawienie wstępne",
+  "default": "Domyślne",
+  "current": "Bieżące",
+  "success": "Sukces",
+  "password": "Pokaż/Ukryj",
+  "retry": "Ponów",
+  "exit_hint": "Czy chcesz wyjść z aplikacji?",
+  "loading": "Ładowanie",
+  "refresh": "Odśwież",
+  "quit": "Zamykanie aplikacji..."
+}

@@ -217,6 +217,7 @@
       "header": "Paramètres de lecture",
       "bottom_bar": "Afficher la barre de progression en bas",
       "low_quality": "Décodage basse qualité (utilise moins de CPU)",
+      "latency_hacks": "Synchronisation vidéo à faible latence (peut entraîner des images perdues)",
       "in_memory_cache": "Cache en mémoire",
       "vo": "Sortie vidéo",
       "hwdec": "Décodage matériel",
@@ -335,6 +336,15 @@
     "hint4": "Facultatif : utilisez le forwarder NSP fourni par Switchfin.",
     "hint_nsp": "Appuyez sur  pour installer le forwarder NSP.",
     "hint_confirm": "L'installation du forwarder NSP peut entraîner le bannissement de la console. Veuillez confirmer à nouveau.",
-    "hint_right": "Les images proviennent d'Internet ; les droits d'auteur appartiennent à Nintendo Co., Ltd."
+    "hint_right": "Les images proviennent d'Internet ; les droits d'auteur appartiennent à Nintendo Co., Ltd.",
+    "install_failed": "Échec de l'installation du forwarder",
+    "install_missing_nsp": "Le paquet du forwarder est absent de cette version",
+    "install_parse_failed": "Le paquet du forwarder est corrompu",
+    "install_open_storage": "Impossible d'ouvrir le stockage, vérifiez que la carte SD est insérée",
+    "install_write_nca": "Impossible d'écrire le contenu, le stockage est peut-être plein",
+    "install_read_cnmt": "Impossible de lire les métadonnées du forwarder",
+    "install_meta_db": "Impossible d'enregistrer les métadonnées du forwarder",
+    "install_app_record": "Impossible d'enregistrer l'application du forwarder",
+    "install_am_unavailable": "Impossible d'ouvrir le gestionnaire d'applications"
   }
 }

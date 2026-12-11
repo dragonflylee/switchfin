@@ -1,0 +1,23 @@
+{
+  "ok": "OK",
+  "back": "Indietro",
+  "cancel": "Annulla",
+  "exit": "Esci",
+  "on": "Attivo",
+  "off": "Disattivato",
+  "edit": "Modifica",
+  "delete": "Elimina",
+  "save": "Salva",
+  "submit": "Invia",
+  "input": "Inserisci...",
+  "preset": "Preimpostazione",
+  "default": "Predefinito",
+  "current": "Corrente",
+  "success": "Riuscito",
+  "password": "Mostra/Nascondi",
+  "retry": "Riprova",
+  "exit_hint": "Vuoi uscire dall'app?",
+  "loading": "Caricamento",
+  "refresh": "Aggiorna",
+  "quit": "Uscita dall'app..."
+}

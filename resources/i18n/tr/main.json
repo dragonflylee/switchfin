@@ -217,6 +217,7 @@
       "header": "Oynatma",
       "bottom_bar": "Oynatma arayüzünde ilerleme çubuğunu göster",
       "low_quality": "Düşük kalite video çözümü (daha az işlemci kullanır)",
+      "latency_hacks": "Düşük gecikmeli video zamanlaması (kare düşmesine neden olabilir)",
       "in_memory_cache": "Bellek içi önbellek",
       "vo": "Video çıktısı",
       "hwdec": "Donanımsal kod çözme",
@@ -335,6 +336,15 @@
     "hint4": "İsteğe bağlı: Gömülü gelen Switchfin NSP yönlendiricisini kullanın",
     "hint_nsp": "NSP yönlendiricisini yüklemek için  tuşuna basın",
     "hint_confirm": "NSP yönlendiricisini kurmak konsolunuzun çevrim içi özelliklerden yasaklanmasına neden olabilir\n\nLütfen tekrar onaylayın",
-    "hint_right": "Görseller internetten alınmıştır ve tüm telif hakları Nintendo Co., Ltd şirketine aittir"
+    "hint_right": "Görseller internetten alınmıştır ve tüm telif hakları Nintendo Co., Ltd şirketine aittir",
+    "install_failed": "Yönlendirici yüklenemedi",
+    "install_missing_nsp": "Bu sürümde yönlendirici paketi bulunmuyor",
+    "install_parse_failed": "Yönlendirici paketi bozuk",
+    "install_open_storage": "Depolama açılamadı, SD kartın takılı olduğundan emin olun",
+    "install_write_nca": "İçerik yazılamadı, depolama alanı dolu olabilir",
+    "install_read_cnmt": "Yönlendirici üst verileri okunamadı",
+    "install_meta_db": "Yönlendirici üst verileri kaydedilemedi",
+    "install_app_record": "Yönlendirici uygulaması kaydedilemedi",
+    "install_am_unavailable": "Uygulama yöneticisi açılamadı"
   }
 }

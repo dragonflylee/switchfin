@@ -5,7 +5,7 @@
     "collection": "컬렉션",
     "genres": "장르",
     "program": "프로그램",
-    "suggest": "제안",
+    "suggest": "추천",
     "artists": "아티스트",
     "songs": "노래",
     "search": "검색",
@@ -19,8 +19,8 @@
     "latest": "최근 추가"
   },
   "recommend": {
-    "like": "{} 을(를) 좋아하기 때문에",
-    "watched": "{} 을(를) 시청했기 때문에",
+    "like": "{}을(를) 좋아하기 때문에",
+    "watched": "{}을(를) 시청했기 때문에",
     "directed": "{} 감독",
     "starring": "{} 출연"
   },
@@ -30,13 +30,13 @@
     "repo_header": "리포지토리"
   },
   "dashboard": {
-    "session": "Session",
+    "session": "세션",
     "device": "장치",
     "activity": "활동",
     "restart": "재시작",
-    "confirm_restart": "Jellyfin을 다시 시작 하시겠습니까?",
-    "scan_all": "라이브러리 스캔",
-    "within_minute": "1분도 안 걸려",
+    "confirm_restart": "Jellyfin을 다시 시작하시겠습니까?",
+    "scan_all": "모든 라이브러리 스캔",
+    "within_minute": "1분 미만",
     "minute_ago": "{}분 전"
   },
   "player": {
@@ -61,8 +61,8 @@
     "zoom_out": "축소",
     "single_page": "단일 페이지",
     "double_page": "두 페이지",
-    "outline": "Outline",
-    "no_outline": "No outline"
+    "outline": "목차",
+    "no_outline": "목차 없음"
   },
   "danmaku": {
     "header": "탄막 자막 설정",
@@ -104,10 +104,10 @@
     "seasons": "시즌",
     "add_favorite": "즐겨찾기에 추가",
     "del_favorite": "즐겨찾기에서 제거",
-    "mark_played": "재생한 것으로 표시",
-    "mark_unplayed": "재생하지 않은 것으로 표시",
+    "mark_played": "시청한 것으로 표시",
+    "mark_unplayed": "시청하지 않은 것으로 표시",
     "play": "재생",
-    "people": "인물",
+    "people": "출연진 및 제작진",
     "crew": "제작진",
     "director": "감독",
     "writer": "각본",
@@ -118,7 +118,7 @@
     "providers": "제공자",
     "tags": "태그",
     "media_info": "비디오",
-    "special": "부가 영상",
+    "special": "특별 영상",
     "duration_minutes": "{}분",
     "duration_hours_minutes": "{}시간 {}분",
     "ends_at": "{}에 종료",
@@ -141,8 +141,8 @@
     "history": "검색 기록",
     "suggest": "추천 검색",
     "clear_history": "검색 기록을 비우시겠습니까?",
-    "no_history": "최근 검색 기록 없음",
-    "no_results": "검색 결과 없음",
+    "no_history": "최근 검색 기록이 없습니다",
+    "no_results": "검색 결과가 없습니다",
     "genres": {
       "movie": "영화",
       "music": "음악",
@@ -166,29 +166,29 @@
     "path": "시작 경로",
     "optional": "선택 사항",
     "test_failed": "연결 실패: {}",
-    "required": "이름과 호스트를 입력하세요."
+    "required": "이름과 호스트는 반드시 입력하세요."
   },
   "download": {
-    "quality": "다운로드 화질",
-    "original": "원본",
-    "start": "다운로드",
+    "quality": "화질",
+    "original": "원본 비트레이트",
+    "start": "다운로드 시작",
     "remove": "다운로드 삭제",
     "resume": "이어받기",
     "downloading": "다운로드 중...",
-    "completed": "다운로드 완료",
+    "completed": "완료",
     "failed": "다운로드 실패",
-    "queued": "대기 중",
-    "items": "항목",
-    "no_downloads": "다운로드 없음",
-    "confirm_remove": "이 다운로드를 삭제할까요?",
-    "confirm_cancel": "이 다운로드를 취소할까요?",
-    "confirm_season": "에피소드 {}개를 다운로드할까요?",
+    "queued": "다운로드 작업을 추가했습니다",
+    "items": "개",
+    "no_downloads": "다운로드 기록이 없습니다",
+    "confirm_remove": "다운로드한 파일을 삭제하시겠습니까?",
+    "confirm_cancel": "이 다운로드 작업을 취소하시겠습니까?",
+    "confirm_season": "에피소드 {}개를 다운로드하시겠습니까?",
     "storage": "저장 공간",
-    "storage_free": "{} 사용 가능 / 전체 {}",
+    "storage_free": "사용 가능 {} / 전체 {}",
     "section_active": "다운로드 중",
     "section_done": "다운로드 완료",
     "remove_all": "모두 삭제",
-    "confirm_remove_all": "모든 다운로드를 삭제하시겠습니까?"
+    "confirm_remove_all": "다운로드한 모든 콘텐츠를 삭제하시겠습니까?"
   },
   "setting": {
     "quit_hint": "앱을 종료합니다. 설정 내용은 다음 실행 시 적용됩니다.",
@@ -203,7 +203,7 @@
       "detail": "서버 상세",
       "connect_new": "새 서버",
       "connect_to": "Jellyfin 서버에 연결",
-      "invalid": "서버 주소가 유효하지 않습니다!",
+      "invalid": "URL은 http:// 또는 https://로 시작해야 합니다",
       "connect": "연결",
       "delete": "삭제하시겠습니까?",
       "sigin_to": "{}에 로그인",
@@ -217,6 +217,7 @@
       "header": "재생 설정",
       "bottom_bar": "하단 진행 표시줄 표시",
       "low_quality": "저화질 디코딩 (화질을 희생하여 전력 소모를 줄입니다)",
+      "latency_hacks": "저지연 영상 타이밍 (프레임 드롭이 발생할 수 있음)",
       "in_memory_cache": "디코딩 캐시",
       "vo": "비디오 출력",
       "hwdec": "하드웨어 디코딩",
@@ -265,13 +266,13 @@
       "host": "주소"
     },
     "ui": {
-      "header": "사용자 인터페이스",
+      "header": "인터페이스 설정",
       "scale": {
-        "header": "UI 스케일 (재시작 필요)",
-        "544p": "544p",
-        "720p": "720p",
-        "900p": "900p",
-        "1080p": "1080p"
+        "header": "UI 크기 조절 (재시작 필요)",
+        "544p": "544p (작은 화면)",
+        "720p": "720p (기본값)",
+        "900p": "900p (큰 화면)",
+        "1080p": "1080p (매우 큰 화면)"
       },
       "vsync": "수직 동기화",
       "show_fps": "FPS 표시"
@@ -335,6 +336,15 @@
     "hint4": "선택 사항: Switchfin NSP를 설치하여 홈 화면 아이콘으로 Switchfin을 바로 여세요",
     "hint_nsp": "NSP 포워더를 설치하기 위해 를 선택하세요",
     "hint_confirm": "홈 화면 아이콘 설치는 기기가 밴 될 수 있습니다. 다시 확인하세요",
-    "hint_right": "사진은 인터넷에서 가져온 것이며 저작권은 Nintendo Co., Ltd에 있습니다"
+    "hint_right": "사진은 인터넷에서 가져온 것이며 저작권은 Nintendo Co., Ltd에 있습니다",
+    "install_failed": "포워더 설치에 실패했습니다",
+    "install_missing_nsp": "이 빌드에는 포워더 패키지가 포함되어 있지 않습니다",
+    "install_parse_failed": "포워더 패키지가 손상되었습니다",
+    "install_open_storage": "저장 공간을 열 수 없습니다. SD 카드가 삽입되어 있는지 확인하세요",
+    "install_write_nca": "내용을 쓸 수 없습니다. 저장 공간이 부족할 수 있습니다",
+    "install_read_cnmt": "포워더 메타데이터를 읽지 못했습니다",
+    "install_meta_db": "포워더 메타데이터를 등록하지 못했습니다",
+    "install_app_record": "포워더 응용 프로그램을 등록하지 못했습니다",
+    "install_am_unavailable": "응용 프로그램 관리자를 열 수 없습니다"
   }
 }
