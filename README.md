@@ -121,7 +121,8 @@ Keyboard bindings can be customized in Settings.
 ## FAQ
 
 **Q: Subtitles don't display on Nintendo Switch?**
-A: Place a `.ttf` font file at `/switch/Switchfin/subfont.ttf`.
+A: Add a font that covers the subtitle script to the config directory (`/switch/Switchfin/`):
+   either a `.ttf` named `subfont.ttf`, or any `.ttf` files in the `font/` sub-directory.
 
 **Q: How do I play media from a WebDAV / SFTP / HTTP server?**
 A: Edit `config.json` and add entries under `remotes`:

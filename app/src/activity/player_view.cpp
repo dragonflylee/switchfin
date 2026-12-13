@@ -15,6 +15,8 @@ using namespace brls::literals;
 
 PlayerView::PlayerView(const jellyfin::Item& item, const uint64_t seekTicks, const std::string& sourceId)
     : itemId(item.Id) {
+    PlayerSetting::resetTrackSelection();
+
     float width = brls::Application::contentWidth;
     float height = brls::Application::contentHeight;
     view = new VideoView();
@@ -60,19 +62,16 @@ PlayerView::PlayerView(const jellyfin::Item& item, const uint64_t seekTicks, con
             this->reportStop();
             break;
         case MpvEventEnum::MPV_LOADED: {
-            auto& svr = AppConfig::instance().getUrl();
-            // Apply internal tracks first so the queued sub-add "select" wins.
             PlayerSetting::applyTrackSelection(
-                mpv.getTrackList(), &this->stream, this->playMethod != jellyfin::methodTranscode);
-            // Only tracks the server delivers as a URL need sub-add
-            for (auto& s : this->stream.MediaStreams) {
-                if (s.Type != jellyfin::streamTypeSubtitle || s.DeliveryUrl.empty()) continue;
-                const char* flag = s.Index == this->stream.DefaultSubtitleStreamIndex ? "select" : "auto";
-                mpv.command("sub-add", (svr + s.DeliveryUrl).c_str(), flag, s.DisplayTitle.c_str());
-            }
+                this->stream, this->playMethod != jellyfin::methodTranscode);
             if (DanmakuCore::PLUGIN_ACTIVE && !this->stream.IsInfiniteStream) {
                 this->requestDanmaku();
             }
+            break;
+        }
+        case MpvEventEnum::TRACKS_CHANGED: {
+            if (this->playMethod != jellyfin::methodTranscode)
+                PlayerSetting::applyTrackSelection(this->stream, true);
             break;
         }
         case MpvEventEnum::UPDATE_PROGRESS:
@@ -122,8 +121,6 @@ PlayerView::~PlayerView() {
     if (DanmakuCore::PLUGIN_ACTIVE) {
         DanmakuCore::instance().reset();
     }
-
-    PlayerSetting::resetTrackSelection();
 
     if (!mpv.isStopped() || !this->liveStreamId.empty()) this->reportStop();
     brls::Application::getExitEvent()->unsubscribe(this->exitSubscribeID);
@@ -420,6 +417,9 @@ void PlayerView::playMedia(const uint64_t seekTicks) {
 
                 this->playMethod = std::move(method);
                 this->stream = std::move(item);
+                const bool direct = this->playMethod != jellyfin::methodTranscode;
+                const std::string external = PlayerSetting::externalOptions(this->stream, direct);
+                if (!external.empty()) ssextra << "," << external;
                 mpv.setUrl(url, ssextra.str());
                 return;
             }

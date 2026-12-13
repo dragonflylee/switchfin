@@ -19,6 +19,8 @@ using namespace brls::literals;
 class RemotePlayer : public brls::Box {
 public:
     RemotePlayer(const remote::DirEntry& item, const std::string& itemId = "") : itemId(itemId) {
+        PlayerSetting::resetTrackSelection();
+
         float width = brls::Application::contentWidth;
         float height = brls::Application::contentHeight;
         view->setDimensions(width, height);
@@ -370,7 +372,6 @@ RemoteView::RemoteView(Client c) : client(c) { brls::Logger::debug("RemoteView: 
 RemoteView::~RemoteView() {
     brls::Logger::debug("RemoteView: deleted");
     this->setDimensions(View::AUTO, View::AUTO);
-    PlayerSetting::resetTrackSelection();
 
     /// 通知 MusicView 已关闭
     MusicView::instance().setParent(nullptr);
