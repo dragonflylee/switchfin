@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.0.1]
+
+### Added
+
+* i18n: add Italian and Polish translations, complete es/pt/ko wording and new install hints
+
+### Fixed
+
+* player: attach external audio/subtitle tracks via `loadfile` sub/audio-files options, auto-select them and honour the server's default tracks (#319)
+* view: cancel pending next-page requests to avoid repeated loads
+* view: fix exit crash by dropping pending sync tasks and guarding texture creation
+* ui: fix theme SVG icon rendering
+
 ## [1.0.0]
 
 ### Added

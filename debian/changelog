@@ -1,3 +1,13 @@
+switchfin (1.0.1-1) unstable; urgency=medium
+
+  * i18n: add Italian and Polish translations, complete es/pt/ko wording and new install hints
+  * player: attach external audio/subtitle tracks via loadfile options and honour the server's default tracks
+  * view: cancel pending next-page requests to avoid repeated loads
+  * view: fix exit crash by dropping pending sync tasks and guarding texture creation
+  * ui: fix theme SVG icon rendering
+
+ -- dragonflylee <dragonflylee@outlook.com>  Tue, 15 Dec 2026 10:00:00 +0800
+
 switchfin (1.0.0-1) unstable; urgency=medium
 
   * episodes: show duration beside episode titles
