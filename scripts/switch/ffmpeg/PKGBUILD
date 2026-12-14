@@ -5,7 +5,7 @@
 # Contributor: jakibaki <jakibaki live com>
 
 pkgname=switch-ffmpeg
-pkgver=7.1.5
+pkgver=7.1.6
 pkgrel=5
 pkgdesc='ffmpeg port (for Nintendo Switch homebrew development)'
 arch=('any')
@@ -17,15 +17,15 @@ depends=('switch-zlib' 'switch-bzip2' 'switch-dav1d'
          'switch-mbedtls' 'switch-libssh2')
 source=(
   "https://ffmpeg.org/releases/ffmpeg-${pkgver}.tar.xz"
-  "ffmpeg-${pkgver}.patch" "getnameinfo.patch" "avio.patch"
+  "nvtegra.patch" "getnameinfo.patch" "avio.patch"
 )
-sha256sums=('de668509caf9e35e3cd162473441fdb29538c6d96ed080292b3cf9e6fc5d558f' 'SKIP' 'SKIP' 'SKIP')
+sha256sums=('d1406dea139dba8b99409d78222272fe25fe30cc5dad7e11c70874f45e4ed17f' 'SKIP' 'SKIP' 'SKIP')
 
 groups=('switch-portlibs')
 
 prepare() {
   cd ffmpeg-$pkgver
-  patch -Np1 -i "$srcdir/ffmpeg-${pkgver}.patch"
+  patch -Np1 -i "$srcdir/nvtegra.patch"
   patch -Np1 -i "$srcdir/getnameinfo.patch"
   patch -Np1 -i "$srcdir/avio.patch"
 }

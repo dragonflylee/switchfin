@@ -27,15 +27,11 @@ makedepends=(
   "${MINGW_PACKAGE_PREFIX}-ffnvcodec-headers"
 )
 options=('staticlibs' '!strip')
-source=(
-  "https://ffmpeg.org/releases/${_realname}-${pkgver}.tar.xz"
-  "tls.patch" "avio.patch"
-)
-sha256sums=('1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433' 'SKIP' 'SKIP')
+source=("https://ffmpeg.org/releases/${_realname}-${pkgver}.tar.xz" "avio.patch")
+sha256sums=('1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433' 'SKIP')
 
 prepare() {
   cd ${_realname}-${pkgver}
-  patch -Np1 -i "$srcdir/tls.patch"
   patch -Np1 -i "$srcdir/avio.patch"
 }
 

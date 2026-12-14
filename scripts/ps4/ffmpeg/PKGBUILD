@@ -1,7 +1,7 @@
 # Maintainer: cpasjuste <cpasjuste@gmail.com>
 
 pkgname=ps4-openorbis-ffmpeg
-pkgver=7.1.5
+pkgver=7.1.6
 pkgrel=4
 pkgdesc='ffmpeg port'
 arch=('any')
@@ -11,7 +11,7 @@ options=(!strip !debug staticlibs)
 makedepends=('ps4-openorbis-pkg-config' 'ps4-openorbis-vars' 'ps4-openorbis-mbedtls')
 depends=('ps4-openorbis-zlib' 'ps4-openorbis-bzip2' 'ps4-openorbis-libfribidi' 'ps4-openorbis-freetype')
 source=("https://ffmpeg.org/releases/ffmpeg-$pkgver.tar.xz" "videodec2.patch")
-sha256sums=('de668509caf9e35e3cd162473441fdb29538c6d96ed080292b3cf9e6fc5d558f' 'SKIP')
+sha256sums=('d1406dea139dba8b99409d78222272fe25fe30cc5dad7e11c70874f45e4ed17f' 'SKIP')
 groups=('ps4-openorbis-portlibs')
 
 prepare() {
