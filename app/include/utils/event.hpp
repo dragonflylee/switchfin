@@ -22,6 +22,7 @@ typedef enum MpvEventEnum {
     VIDEO_MUTE,
     VIDEO_UNMUTE,
     MPV_FILE_ERROR,
+    TRACKS_CHANGED,
     RESET,
 } MpvEventEnum;
 

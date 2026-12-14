@@ -165,7 +165,7 @@ void MPVCore::init() {
     // misc
     mpv_set_option_string(mpv, "config", "yes");
     mpv_set_option_string(mpv, "config-dir", confDir.c_str());
-    mpv_set_option_string(mpv, "sub-fonts-dir", confDir.c_str());
+    mpv_set_option_string(mpv, "sub-fonts-dir", fmt::format("{}/font", confDir).c_str());
     mpv_set_option_string(mpv, "watch-later-dir", fmt::format("{}/watch-later", confDir).c_str());
     mpv_set_option_string(mpv, "gpu-shader-cache-dir", fmt::format("{}/cache", confDir).c_str());
     mpv_set_option_string(mpv, "ytdl", "no");
@@ -266,6 +266,7 @@ void MPVCore::init() {
     check_error(mpv_observe_property(mpv, 5, "cache-speed", MPV_FORMAT_INT64));
     check_error(mpv_observe_property(mpv, 9, "speed", MPV_FORMAT_DOUBLE));
     check_error(mpv_observe_property(mpv, 10, "volume", MPV_FORMAT_INT64));
+    check_error(mpv_observe_property(mpv, 11, "track-list", MPV_FORMAT_NONE));
 
 #if MPV_CLIENT_API_VERSION >= MPV_MAKE_VERSION(2, 7)
     // 仅在指定渲染器时覆盖 libmpv 默认值（默认按 gpu-next -> gpu 依次尝试）
@@ -716,6 +717,10 @@ void MPVCore::eventMainLoop() {
         case MPV_EVENT_PROPERTY_CHANGE: {
             /// https://mpv.io/manual/stable/#property-list
             mpv_event_property *prop = (mpv_event_property *)event->data;
+            if (event->reply_userdata == 11) {
+                mpvCoreEvent.fire(MpvEventEnum::TRACKS_CHANGED);
+                break;
+            }
             if (prop->format == MPV_FORMAT_NONE) break;
 
             switch (event->reply_userdata) {
@@ -915,6 +920,9 @@ std::vector<MPVTrackInfo> MPVCore::getTrackList() {
         }
         if (auto *v = find("id"); v && v->format == MPV_FORMAT_INT64) info.id = v->u.int64;
         if (auto *v = find("ff-index"); v && v->format == MPV_FORMAT_INT64) info.ffIndex = v->u.int64;
+        if (auto *v = find("external"); v && v->format == MPV_FORMAT_FLAG) info.external = v->u.flag != 0;
+        if (auto *v = find("external-filename"); v && v->format == MPV_FORMAT_STRING)
+            info.externalFilename = v->u.string;
         if (auto *v = find("lang"); v && v->format == MPV_FORMAT_STRING) info.lang = v->u.string;
         if (auto *v = find("title"); v && v->format == MPV_FORMAT_STRING) info.title = v->u.string;
 

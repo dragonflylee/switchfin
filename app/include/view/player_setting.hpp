@@ -57,8 +57,10 @@ public:
     /// Excludes "no subtitle".
     static bool hasSubtitleStream() { return subTracks.selected >= 0; }
 
+    static std::string externalOptions(const jellyfin::Source& src, bool direct);
+
     /// Rebuild the maps and switch mpv to the selection: user choice, then server default, then mpv.
-    static void applyTrackSelection(const std::vector<MPVTrackInfo>& list, const jellyfin::Source* src, bool direct);
+    static void applyTrackSelection(const jellyfin::Source& src, bool direct);
 
     static void resetTrackSelection() {
         audioTracks.clear();
@@ -89,15 +91,17 @@ private:
         int64_t defaultMpvId = 0;
     };
 
-    /// Direct play: mpv's track-list (ff-index is Stream.Index). Transcode: MediaStreams.
-    static void makeOptions(TrackOptions& subs, TrackOptions& audios, const jellyfin::Source* src,
-        const std::vector<MPVTrackInfo>& list, bool direct);
+    /// Resolve a mpv track to its Stream.Index by scanning the server's stream list.
+    static int streamIndexOf(const MPVTrackInfo& t, const jellyfin::Source& src);
+
+    /// Direct play: labels and indices from the server list. Transcode: MediaStreams only.
+    static void makeOptions(TrackOptions& subs, TrackOptions& audios, const jellyfin::Source* src, bool direct);
 
     /// Fill one dropdown; `selected` is updated when the user picks an entry.
     static void applyTrackOptions(brls::SelectorCell* cell, const TrackOptions& options, int& selected, bool direct);
 
     /// Rebuild the maps from `list`, dropping stale selections.
-    static void updateTracks(const std::vector<MPVTrackInfo>& list, bool direct);
+    static void updateTracks(const std::vector<MPVTrackInfo>& list, const jellyfin::Source& src, bool direct);
 
     BRLS_BIND(brls::ScrollingFrame, settings, "player/settings");
     BRLS_BIND(brls::Box, cancel, "player/cancel");
