@@ -32,11 +32,9 @@
 
 typedef std::unordered_map<std::string, std::string> MPVMap;
 
-enum class MPVTrackType { Unknown, Video, Audio, Subtitle };
-
 struct MPVTrackInfo {
     int64_t id = 0;  // aid / sid
-    MPVTrackType type = MPVTrackType::Unknown;
+    std::string trackType;
     int64_t ffIndex = -1;  // ffprobe stream index (= Jellyfin Stream.Index), -1 for external files
     bool external = false;
     std::string externalFilename;

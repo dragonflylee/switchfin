@@ -4,8 +4,8 @@
 
 #include "view/mpv_core.hpp"
 #include "api/http.hpp"
+#include "api/jellyfin/media.hpp"
 #include "utils/config.hpp"
-#include <borealis/core/assets.hpp>
 #include <cstring>
 #include <fmt/ranges.h>
 
@@ -914,9 +914,9 @@ std::vector<MPVTrackInfo> MPVCore::getTrackList() {
         MPVTrackInfo info;
         if (auto *v = find("type"); v && v->format == MPV_FORMAT_STRING) {
             const char *type = v->u.string;
-            if (strcmp(type, "video") == 0) info.type = MPVTrackType::Video;
-            else if (strcmp(type, "audio") == 0) info.type = MPVTrackType::Audio;
-            else if (strcmp(type, "sub") == 0) info.type = MPVTrackType::Subtitle;
+            if (strcmp(type, "video") == 0) info.trackType = jellyfin::streamTypeVideo;
+            else if (strcmp(type, "audio") == 0) info.trackType = jellyfin::streamTypeAudio;
+            else if (strcmp(type, "sub") == 0) info.trackType = jellyfin::streamTypeSubtitle;
         }
         if (auto *v = find("id"); v && v->format == MPV_FORMAT_INT64) info.id = v->u.int64;
         if (auto *v = find("ff-index"); v && v->format == MPV_FORMAT_INT64) info.ffIndex = v->u.int64;

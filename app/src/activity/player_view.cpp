@@ -62,6 +62,20 @@ PlayerView::PlayerView(const jellyfin::Item& item, const uint64_t seekTicks, con
             this->reportStop();
             break;
         case MpvEventEnum::MPV_LOADED: {
+            // External subtitles/audio are added via sub-add/audio-add, not loadfile options:
+            // sub-files is a PATHLIST option that splits URLs on ':'.
+            auto& svr = AppConfig::instance().getUrl();
+            for (auto& s : this->stream.MediaStreams) {
+                if (!s.IsExternal || s.DeliveryUrl.empty()) continue;
+                std::string url = svr + s.DeliveryUrl;
+                if (s.Type == jellyfin::streamTypeSubtitle) {
+                    const char* flag = s.Index == this->stream.DefaultSubtitleStreamIndex ? "select" : "auto";
+                    mpv.command("sub-add", url.c_str(), flag, s.DisplayTitle.c_str());
+                } else if (s.Type == jellyfin::streamTypeAudio) {
+                    const char* flag = s.Index == this->stream.DefaultAudioStreamIndex ? "select" : "auto";
+                    mpv.command("audio-add", url.c_str(), flag, s.DisplayTitle.c_str());
+                }
+            }
             PlayerSetting::applyTrackSelection(
                 this->stream, this->playMethod != jellyfin::methodTranscode);
             if (DanmakuCore::PLUGIN_ACTIVE && !this->stream.IsInfiniteStream) {
@@ -70,8 +84,7 @@ PlayerView::PlayerView(const jellyfin::Item& item, const uint64_t seekTicks, con
             break;
         }
         case MpvEventEnum::TRACKS_CHANGED: {
-            if (this->playMethod != jellyfin::methodTranscode)
-                PlayerSetting::applyTrackSelection(this->stream, true);
+            PlayerSetting::applyTrackSelection(this->stream, this->playMethod != jellyfin::methodTranscode);
             break;
         }
         case MpvEventEnum::UPDATE_PROGRESS:
@@ -417,9 +430,6 @@ void PlayerView::playMedia(const uint64_t seekTicks) {
 
                 this->playMethod = std::move(method);
                 this->stream = std::move(item);
-                const bool direct = this->playMethod != jellyfin::methodTranscode;
-                const std::string external = PlayerSetting::externalOptions(this->stream, direct);
-                if (!external.empty()) ssextra << "," << external;
                 mpv.setUrl(url, ssextra.str());
                 return;
             }

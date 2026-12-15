@@ -56,9 +56,6 @@ public:
 
     /// Excludes "no subtitle".
     static bool hasSubtitleStream() { return subTracks.selected >= 0; }
-
-    static std::string externalOptions(const jellyfin::Source& src, bool direct);
-
     /// Rebuild the maps and switch mpv to the selection: user choice, then server default, then mpv.
     static void applyTrackSelection(const jellyfin::Source& src, bool direct);
 

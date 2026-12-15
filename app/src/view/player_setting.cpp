@@ -277,8 +277,8 @@ void PlayerSetting::makeOptions(TrackOptions& subs, TrackOptions& audios, const 
             const int index = streamIndexOf(t, *src);
             const std::string* title = titleOf(index);
             const std::string label = title ? *title : trackLabel(t);
-            if (t.type == MPVTrackType::Subtitle) subs.entries.push_back({label, t.id, index});
-            else if (t.type == MPVTrackType::Audio) audios.entries.push_back({label, t.id, index});
+            if (t.trackType == jellyfin::streamTypeSubtitle) subs.entries.push_back({label, t.id, index});
+            else if (t.trackType == jellyfin::streamTypeAudio) audios.entries.push_back({label, t.id, index});
         }
         return;
     }
@@ -301,60 +301,33 @@ int PlayerSetting::streamIndexOf(const MPVTrackInfo& t, const jellyfin::Source& 
             if (s.IsExternal && svr + s.DeliveryUrl == t.externalFilename) return static_cast<int>(s.Index);
         return kUnset;
     }
-    // ff-index counts embedded streams in container order; walk the list the same way.
+    // Embedded tracks: mpv's ff-index counts container streams in order, so
+    // walk the non-external streams the same way and compare with ff-index.
     int embedded = 0;
     for (const auto& s : src.MediaStreams) {
         if (s.IsExternal) continue;
-        if (embedded++ == t.ffIndex) return static_cast<int>(s.Index);
+        if (embedded++ == t.ffIndex) return s.Type == t.trackType ? static_cast<int>(s.Index) : kUnset;
     }
     return kUnset;
 }
 
 void PlayerSetting::updateTracks(const std::vector<MPVTrackInfo>& list, const jellyfin::Source& src, bool direct) {
     // Only rebuild index2Id; `selected` is the user's choice and must survive re-applies.
-    auto fill = [&list, &src](TrackState& state, MPVTrackType type) {
+    auto fill = [&list, &src](TrackState& state, const std::string& type) {
         state.index2Id.clear();
         for (const auto& t : list) {
-            if (t.type != type) continue;
+            if (t.trackType != type) continue;
             const int index = streamIndexOf(t, src);
             if (index != kUnset && !state.index2Id.count(index)) state.index2Id[index] = t.id;
         }
     };
-    fill(audioTracks, MPVTrackType::Audio);
-    fill(subTracks, MPVTrackType::Subtitle);
+    fill(audioTracks, jellyfin::streamTypeAudio);
+    fill(subTracks, jellyfin::streamTypeSubtitle);
 
     // Transcode has no Stream.Index mapping: validating would drop a fresh selection
     if (!direct) return;
     if (audioTracks.selected >= 0 && audioTracks.idOf(audioTracks.selected) < 0) audioTracks.selected = kUnset;
     if (subTracks.selected >= 0 && subTracks.idOf(subTracks.selected) < 0) subTracks.selected = kUnset;
-}
-
-std::string PlayerSetting::externalOptions(const jellyfin::Source& src, bool direct) {
-    if (!direct) return {};
-
-    // loadfile's options argument is parsed as a key/value list: ',' separates keys and each
-    // value is taken literally, so a ':'-separated path list would be read as a single path.
-    // Append one key per file instead: "sub-files=a,sub-files-append=b".
-    const auto& svr = AppConfig::instance().getUrl();
-    std::string options;
-    auto appendUrl = [&options](const char* key, const std::string& url) {
-        if (!options.empty()) options.push_back(',');
-        options.append(key).push_back('=');
-        options.append(url);
-    };
-    bool subsStarted = false, audiosStarted = false;
-    for (const auto& s : src.MediaStreams) {
-        if (s.DeliveryUrl.empty()) continue;
-        const std::string url = svr + s.DeliveryUrl;
-        if (s.Type == jellyfin::streamTypeSubtitle) {
-            appendUrl(subsStarted ? "sub-files-append" : "sub-files", url);
-            subsStarted = true;
-        } else if (s.Type == jellyfin::streamTypeAudio) {
-            appendUrl(audiosStarted ? "audio-files-append" : "audio-files", url);
-            audiosStarted = true;
-        }
-    }
-    return options;
 }
 
 void PlayerSetting::applyTrackSelection(const jellyfin::Source& src, bool direct) {
@@ -364,26 +337,31 @@ void PlayerSetting::applyTrackSelection(const jellyfin::Source& src, bool direct
     // Transcode tracks come from the server; only direct play can switch them here
     if (!direct) return;
 
+    auto setTrack = [&mpv](const char* property, int64_t id) {
+        if (mpv.getInt(property, -1) != id) mpv.setInt(property, id);
+    };
+
     // Untouched selections fall through to the server default, then to mpv's own
     // slang / subs-fallback logic
     if (const auto sub = subtitleIndex()) {
         const int64_t id = *sub == kNoSubtitle ? 0 : subTracks.idOf(*sub);  // kNoSubtitle = sid 0
-        if (id >= 0) mpv.setInt("sid", id);
+        if (id >= 0) setTrack("sid", id);
     } else if (src.DefaultSubtitleStreamIndex >= 0) {
+        // sub-add already selected the default subtitle, so only sync the state
         const int64_t id = subTracks.idOf(src.DefaultSubtitleStreamIndex);
         if (id >= 0) {
-            mpv.setInt("sid", id);
+            setTrack("sid", id);
             subTracks.selected = src.DefaultSubtitleStreamIndex;
         }
     }
 
     if (const auto audio = audioIndex()) {
         const int64_t id = audioTracks.idOf(*audio);
-        if (id >= 0) mpv.setInt("aid", id);
+        if (id >= 0) setTrack("aid", id);
     } else if (src.DefaultAudioStreamIndex > 0) {
         const int64_t id = audioTracks.idOf(src.DefaultAudioStreamIndex);
         if (id >= 0) {
-            mpv.setInt("aid", id);
+            setTrack("aid", id);
             audioTracks.selected = src.DefaultAudioStreamIndex;
         }
     }
