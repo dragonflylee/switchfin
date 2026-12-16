@@ -6,6 +6,8 @@
 #include "utils/keybind.hpp"
 #include <mupdf/fitz.h>
 
+#include <cmath>
+
 namespace mupdf {
 
 // MuPDF 仅在 context 具有真实 lock 回调时才允许 fz_clone_context()。
@@ -36,7 +38,7 @@ private:
 using namespace brls::literals;
 
 namespace {
-constexpr float ZOOM_LEVELS[] = {0.5f, 0.75f, 1.0f, 1.5f, 2.0f, 3.0f, 4.0f, 6.0f, 8.0f};
+constexpr long HUD_TIMEOUT_MS = 1800;
 }  // namespace
 
 EBookView::EBookView() {
@@ -53,30 +55,73 @@ EBookView::EBookView() {
     this->loading = new brls::ProgressSpinner(brls::ProgressSpinnerSize::LARGE);
     this->loading->setWidth(100);
     this->loading->setHeight(100);
-    this->loading->setVisibility(brls::Visibility::GONE);
-    this->addView(this->loading);
-    this->setJustifyContent(brls::JustifyContent::CENTER);
+    // 绝对定位铺满容器并居中，避免参与主内容（左/右页）的横向布局
+    auto* loadingBox = new brls::Box();
+    loadingBox->setPositionType(brls::PositionType::ABSOLUTE);
+    loadingBox->setPositionLeft(0.f);
+    loadingBox->setPositionTop(0.f);
+    loadingBox->setPositionRight(0.f);
+    loadingBox->setPositionBottom(0.f);
+    loadingBox->setJustifyContent(brls::JustifyContent::CENTER);
+    loadingBox->setAlignItems(brls::AlignItems::CENTER);
+    loadingBox->setFocusable(false);
+    loadingBox->addView(this->loading);
+    this->loadingBox = loadingBox;
+    this->loadingBox->setVisibility(brls::Visibility::GONE);
+    this->addView(this->loadingBox);
+    this->setJustifyContent(brls::JustifyContent::FLEX_START);
     this->setAlignItems(brls::AlignItems::CENTER);
-    this->setPaddingLeft(brls::getStyle().getMetric("main/content_padding_sides"));
-    this->setPaddingRight(brls::getStyle().getMetric("main/content_padding_sides"));
-    this->setPaddingTop(10.f);
-    this->setPaddingBottom(10.f);
+    this->setPaddingTop(20.f);
+    this->setPaddingBottom(20.f);
     this->setClipsToBounds(true);
+    this->updateSidePadding();
+
+    // 页码 / 缩放 HUD：底部居中的胶囊，宽度自适应文字
+    auto* hudBox = new brls::Box();
+    hudBox->setPositionType(brls::PositionType::ABSOLUTE);
+    hudBox->setPositionBottom(18.f);
+    hudBox->setPositionLeft(0.f);
+    hudBox->setPositionRight(0.f);
+    hudBox->setJustifyContent(brls::JustifyContent::CENTER);
+    hudBox->setAlignItems(brls::AlignItems::CENTER);
+    hudBox->setFocusable(false);
+    hudBox->setVisibility(brls::Visibility::GONE);
+
+    auto* pill = new brls::Box();
+    pill->setAxis(brls::Axis::ROW);
+    pill->setJustifyContent(brls::JustifyContent::CENTER);
+    pill->setAlignItems(brls::AlignItems::CENTER);
+    pill->setBackgroundColor(nvgRGBA(0, 0, 0, 140));
+    pill->setCornerRadius(12.f);
+    pill->setPadding(6.f, 16.f, 6.f, 16.f);
+    pill->setFocusable(false);
+
+    this->hudLabel = new brls::Label();
+    this->hudLabel->setFontSize(20.f);
+    this->hudLabel->setTextColor(nvgRGB(255, 255, 255));
+    this->hudLabel->setHorizontalAlign(brls::HorizontalAlign::CENTER);
+    this->hudLabel->setFocusable(false);
+    pill->addView(this->hudLabel);
+    hudBox->addView(pill);
+    this->hudBox = hudBox;
+    this->addView(this->hudBox);
 
     this->registerAction("hints/back"_i18n, brls::BUTTON_B,
-        [this](brls::View* view) { return brls::Application::popActivity(brls::TransitionAnimation::NONE); });
+        [](brls::View* view) { return brls::Application::popActivity(brls::TransitionAnimation::NONE); });
 
-    this->registerAction("main/ebook/zoom_in"_i18n, brls::BUTTON_UP, [this](brls::View* view) {
-        this->zoomIn();
+    this->registerAction("main/player/prev"_i18n, brls::BUTTON_UP, [this](brls::View* view) {
+        float availH = this->getHeight() - this->getPaddingTop() - this->getPaddingBottom();
+        this->scrollBy(-availH * 0.9f);
         return true;
     });
 
-    this->registerAction("main/ebook/zoom_out"_i18n, brls::BUTTON_DOWN, [this](brls::View* view) {
-        this->zoomOut();
+    this->registerAction("main/player/next"_i18n, brls::BUTTON_DOWN, [this](brls::View* view) {
+        float availH = this->getHeight() - this->getPaddingTop() - this->getPaddingBottom();
+        this->scrollBy(availH * 0.9f);
         return true;
     });
 
-    this->registerAction("main/ebook/single_page"_i18n, brls::BUTTON_LSB, [this](brls::View* view) {
+    this->registerAction("main/ebook/double_page"_i18n, brls::BUTTON_LSB, [this](brls::View* view) {
         this->togglePageMode();
         return true;
     });
@@ -96,40 +141,40 @@ EBookView::EBookView() {
     });
 
     this->registerAction("main/player/prev"_i18n, brls::BUTTON_LEFT, [this](brls::View* view) {
-        if (this->page <= 0) return false;
-        this->goToPage(this->page - this->pageStep());
-        return true;
+        float availH = this->getHeight() - this->getPaddingTop() - this->getPaddingBottom();
+        return this->scrollBy(-availH);
     });
 
     this->registerAction("main/player/next"_i18n, brls::BUTTON_RIGHT, [this](brls::View* view) {
-        if (this->page + this->pageStep() >= this->count) return false;
-        this->goToPage(this->page + this->pageStep());
-        return true;
+        float availH = this->getHeight() - this->getPaddingTop() - this->getPaddingBottom();
+        return this->scrollBy(availH);
     });
 
     this->addGestureRecognizer(
         new brls::TapGestureRecognizer([this](brls::TapGestureStatus status, brls::Sound* soundToPlay) {
             if (status.state != brls::GestureState::END) return;
+            if (this->count <= 0) return;
             auto frame = this->getFrame();
-            const int step = this->pageStep();
-            if (status.position.x < frame.getMidX()) {
-                if (this->page <= 0) return;
-                this->goToPage(this->page - step);
+            if (frame.getWidth() <= 0) return;
+
+            float relX = (status.position.x - frame.getMinX()) / frame.getWidth();
+            float availH = this->getHeight() - this->getPaddingTop() - this->getPaddingBottom();
+            if (relX < 0.4f) {
+                this->scrollBy(-availH);
+            } else if (relX > 0.6f) {
+                this->scrollBy(availH);
             } else {
-                if (this->page + step >= this->count) return;
-                this->goToPage(this->page + step);
+                this->updateHud();
             }
         }));
 
     this->addGestureRecognizer(new brls::PanGestureRecognizer(
         [this](brls::PanGestureStatus status, brls::Sound* soundToPlay) {
             if (status.state != brls::GestureState::START && status.state != brls::GestureState::STAY) return;
-            this->panX += status.delta.x;
-            this->panY += status.delta.y;
-            this->clampPan();
-            this->updateLayout();
+            // 触摸拖动同样走连续滚动，拖到页末可无缝翻页；内容跟随手指移动
+            this->scrollBy(status.delta.y);
         },
-        brls::PanAxis::ANY));
+        brls::PanAxis::VERTICAL));
 
     this->ctx = fz_new_context(nullptr, &mupdf::gFzLocksCtx, FZ_STORE_DEFAULT);
     if (this->ctx) {
@@ -139,11 +184,27 @@ EBookView::EBookView() {
 }
 
 EBookView::~EBookView() {
+    if (this->hudTimer != 0) brls::cancelDelay(this->hudTimer);
+    this->notifyProgress();
     this->close();
     if (this->ctx) {
         fz_drop_context(this->ctx);
         this->ctx = nullptr;
     }
+}
+
+float EBookView::currentProgress() const {
+    if (this->count <= 0) return 0.f;
+    int reached = this->page + 1;
+    if (!this->singlePage && reached < this->count) reached++;
+    return std::clamp((float)reached / (float)this->count, 0.f, 1.f);
+}
+
+void EBookView::notifyProgress() {
+    if (!this->onProgress) return;
+    float progress = this->currentProgress();
+    if (progress <= 0.f) return;
+    this->onProgress(progress);
 }
 
 EBookView::LoadResult EBookView::loadInBackground(const std::string& url, const HTTP::Header& headers) {
@@ -180,21 +241,20 @@ void EBookView::open(const std::string& url, float percent, const HTTP::Header& 
         return;
     }
 
-    this->loading->setVisibility(brls::Visibility::VISIBLE);
+    this->loadingBox->setVisibility(brls::Visibility::VISIBLE);
 
     ASYNC_RETAIN
     brls::async([ASYNC_TOKEN, url, headers, percent]() {
         LoadResult result = EBookView::loadInBackground(url, headers);
         brls::sync([ASYNC_TOKEN, url, result = std::move(result), percent]() mutable {
             ASYNC_RELEASE
-            this->loading->setVisibility(brls::Visibility::GONE);
+            this->loadingBox->setVisibility(brls::Visibility::GONE);
             this->applyLoadResult(url, std::move(result), percent);
         });
     });
 }
 
-void EBookView::applyLoadResult(
-    const std::string& url, LoadResult&& result, float percent) {
+void EBookView::applyLoadResult(const std::string& url, LoadResult&& result, float percent) {
     // 关闭上一次打开的文档（若 open 被重复调用）
     if (this->doc) {
         fz_drop_document(this->ctx, this->doc);
@@ -219,8 +279,7 @@ void EBookView::applyLoadResult(
         if (result.local) {
             stream = fz_open_file(this->ctx, url.c_str());
         } else {
-            buf = fz_new_buffer_from_copied_data(
-                this->ctx, (const uint8_t*)result.data.data(), result.data.size());
+            buf = fz_new_buffer_from_copied_data(this->ctx, (const uint8_t*)result.data.data(), result.data.size());
             stream = fz_open_buffer(this->ctx, buf);
         }
         fz_try(this->ctx) this->doc = fz_open_document_with_stream(this->ctx, url.c_str(), stream);
@@ -257,8 +316,10 @@ void EBookView::applyLoadResult(
 
     // percent 为页码，夹取到有效范围
     this->page = (int)std::floor(percent);
-    if (this->count > 0) this->page = std::clamp(this->page, 0, this->count - 1);
-    else this->page = 0;
+    if (this->count > 0)
+        this->page = std::clamp(this->page, 0, this->count - 1);
+    else
+        this->page = 0;
     this->panX = 0;
     this->panY = 0;
 
@@ -272,9 +333,15 @@ void EBookView::render(brls::Image* view, int n) {
         return;
     }
     fz_pixmap* pix = nullptr;
-    float scale = 1.5f * this->zoom;
-    // Clamp the render scale so the texture never exceeds the GPU limits
+    // 按实际显示宽度计算渲染倍率，让纹理像素接近屏幕像素，避免放大后的颗粒感
+    float scale = 1.5f;
     if (this->pageWidth > 0 && this->pageHeight > 0) {
+        float dispW = 0, dispH = 0, groupW = 0, groupH = 0;
+        if (this->getWidth() > 0 && this->getHeight() > 0) {
+            this->computeLayout(dispW, dispH, groupW, groupH);
+        }
+        if (dispW > 0) scale = std::max(scale, dispW / this->pageWidth);
+        // 纹理尺寸上限，防止超出 GPU 限制
         float maxDim = std::max(this->pageWidth, this->pageHeight);
         if (maxDim > 0) scale = std::min(scale, 4000.0f / maxDim);
     }
@@ -290,15 +357,23 @@ void EBookView::render(brls::Image* view, int n) {
     view->setBackgroundColor(nvgRGB(245, 246, 247));
 }
 
-void EBookView::renderCurrent() {
+void EBookView::renderPages() {
     if (this->count <= 0) return;
     if (!this->singlePage) this->page &= ~1;  // 双页模式对齐到左页
     this->page = std::clamp(this->page, 0, this->count - 1);
     this->render(this->left, this->page);
-    if (this->singlePage)
-        this->right->clear();
+
+    // 单页：right 显示下一页作为滚动衔接的下段；双页：right 显示右页
+    int next = this->page + 1;
+    if (next < this->count)
+        this->render(this->right, next);
     else
-        this->render(this->right, this->page + 1);
+        this->right->clear();
+}
+
+void EBookView::renderCurrent() {
+    this->renderPages();
+    this->updateHud();
     this->updateLayout();
 }
 
@@ -312,6 +387,101 @@ void EBookView::goToPage(int target) {
     this->panX = 0;
     this->panY = 0;
     this->renderCurrent();
+}
+
+// 连续滚动：单页时当前页与下一页垂直串接、滚过页末即提升下段，双页按整页跨度翻页。
+bool EBookView::scrollBy(float dy) {
+    if (this->count <= 0 || this->pageWidth <= 0 || this->pageHeight <= 0) return false;
+    float availW = this->getWidth() - this->getPaddingLeft() - this->getPaddingRight();
+    float availH = this->getHeight() - this->getPaddingTop() - this->getPaddingBottom();
+    if (availW <= 0 || availH <= 0) return false;
+
+    float dispW, dispH, groupW, groupH;
+    this->computeLayout(dispW, dispH, groupW, groupH);
+    const float gap = this->left ? this->left->getMarginRight() : 0.f;
+    const float minPan = -std::max(0.0f, groupH - availH);
+    const float target = this->panY - dy;  // 向下滚动时 panY 减小
+
+    if (this->singlePage) {
+        const float stride = dispH + gap;  // 一段页面（含间距）的高度
+        if (target < -stride && this->page + 1 < this->count) {
+            // 向下滚过当前页末尾：提升下段
+            this->page++;
+            this->panY = target + stride;
+            this->renderPages();
+            this->updateHud();
+        } else if (target > 0.f && this->page > 0) {
+            // 向上滚过当前页顶部：回退到上一页
+            this->page--;
+            this->panY = target - stride;
+            this->renderPages();
+            this->updateHud();
+        } else {
+            this->panY = target;
+        }
+        this->panY = std::clamp(this->panY, minPan, 0.f);
+        this->updateLayout();
+        return true;  // 按键已由阅读器消费（到达边界也只改变 panY）
+    }
+
+    // 双页：按整页跨度翻页（翻页后延续滚动连续性，落在相邻页的对应边界）
+    if (target >= minPan && target <= 0.f) {
+        this->panY = target;
+        this->updateLayout();
+        return true;
+    }
+    if (target < minPan) {
+        int next = this->page + this->pageStep();
+        if (next >= this->count) {
+            this->panY = minPan;
+            this->updateLayout();
+            return true;
+        }
+        this->page = next;
+        this->panX = 0;
+        this->panY = -std::min(-minPan, target - minPan);  // 从新页顶部继续
+        this->renderPages();
+        this->updateLayout();
+        this->updateHud();
+        return true;
+    }
+    // target > 0：向上超出页顶
+    int prev = this->page - this->pageStep();
+    if (prev < 0) {
+        this->panY = 0.f;
+        this->updateLayout();
+        return true;
+    }
+    this->page = prev;
+    this->panX = 0;
+    this->panY = -std::min(-minPan, target);  // 落在上一页底部附近
+    this->renderPages();
+    this->updateLayout();
+    this->updateHud();
+    return true;
+}
+
+void EBookView::updateHud() {
+    if (this->count <= 0) {
+        this->hudBox->setVisibility(brls::Visibility::GONE);
+        return;
+    }
+
+    int first = this->page + 1;
+    int last = this->singlePage ? first : std::min(this->page + 2, this->count);
+    std::string page = first == last ? fmt::format("{} / {}", first, this->count)
+                                     : fmt::format("{}-{} / {}", first, last, this->count);
+    this->hudLabel->setText(page);
+    this->hudBox->setVisibility(brls::Visibility::VISIBLE);
+    this->hideHudLater();
+}
+
+void EBookView::hideHudLater() {
+    if (this->hudTimer != 0) brls::cancelDelay(this->hudTimer);
+    this->hudTimer = brls::delay(HUD_TIMEOUT_MS, [this]() {
+        this->hudTimer = 0;
+        this->hudBox->setVisibility(brls::Visibility::GONE);
+    });
 }
 
 void EBookView::loadOutline() {
@@ -339,8 +509,7 @@ void EBookView::loadOutline() {
             if (p < 0 && cur->uri) {
                 float xp, yp;
                 fz_location loc = fz_resolve_link(this->ctx, this->doc, cur->uri, &xp, &yp);
-                if (loc.chapter >= 0 && loc.page >= 0)
-                    p = fz_page_number_from_location(this->ctx, this->doc, loc);
+                if (loc.chapter >= 0 && loc.page >= 0) p = fz_page_number_from_location(this->ctx, this->doc, loc);
             }
             if (p < 0 || p >= this->count) p = 0;
             bm.page = p;
@@ -385,30 +554,6 @@ void EBookView::showOutline() {
     brls::Application::pushActivity(new brls::Activity(dropdown));
 }
 
-void EBookView::zoomIn() {
-    auto it = std::upper_bound(
-        std::begin(ZOOM_LEVELS), std::end(ZOOM_LEVELS), this->zoom + 1e-4f);
-    if (it == std::end(ZOOM_LEVELS)) return;
-    this->zoom = *it;
-    this->applyZoom();
-}
-
-void EBookView::zoomOut() {
-    auto it = std::lower_bound(
-        std::begin(ZOOM_LEVELS), std::end(ZOOM_LEVELS), this->zoom - 1e-4f);
-    if (it == std::begin(ZOOM_LEVELS)) return;
-    this->zoom = *(it - 1);
-    this->applyZoom();
-}
-
-void EBookView::applyZoom() {
-    this->panX = 0;
-    this->panY = 0;
-    this->renderCurrent();
-    brls::Logger::info("EBookView zoom: {}%", (int)(this->zoom * 100));
-    brls::Application::notify(fmt::format("{} {}%", "main/ebook/zoom"_i18n, (int)(this->zoom * 100)));
-}
-
 void EBookView::togglePageMode() {
     this->singlePage = !this->singlePage;
     this->panX = 0;
@@ -420,6 +565,13 @@ void EBookView::togglePageMode() {
     this->renderCurrent();
 }
 
+void EBookView::updateSidePadding() {
+    // 左右保留统一留白，避免内容贴边
+    float sides = brls::getStyle().getMetric("main/content_padding_sides");
+    this->setPaddingLeft(sides);
+    this->setPaddingRight(sides);
+}
+
 void EBookView::onLayout() {
     Box::onLayout();
     this->updateLayout();
@@ -429,30 +581,20 @@ void EBookView::computeLayout(float& dispW, float& dispH, float& groupW, float& 
     float availW = this->getWidth() - this->getPaddingLeft() - this->getPaddingRight();
     float availH = this->getHeight() - this->getPaddingTop() - this->getPaddingBottom();
     const float gap = this->left ? this->left->getMarginRight() : 0.f;
-    // 防止 pageHeight 为 0 时除零
     float aspect = (this->pageWidth > 0 && this->pageHeight > 0) ? this->pageWidth / this->pageHeight : 1.0f;
 
     if (this->singlePage) {
+        // 单页：按宽度铺满，高度超出可滚动
         dispW = availW;
-        dispH = availW / aspect;
-        if (dispH > availH) {
-            dispH = availH;
-            dispW = availH * aspect;
-        }
     } else {
-        float slotW = (availW - gap) / 2.0f;
-        dispW = slotW;
-        dispH = slotW / aspect;
-        if (dispH > availH) {
-            dispH = availH;
-            dispW = availH * aspect;
-        }
+        // 双页：按宽度取半宽，超出可视高度则按高度收缩
+        dispW = (availW - gap) / 2.0f;
+        if (dispW / aspect > availH) dispW = availH * aspect;
     }
+    dispH = dispW / aspect;
 
-    dispW *= this->zoom;
-    dispH *= this->zoom;
     groupW = this->singlePage ? dispW : dispW * 2.0f + gap;
-    groupH = dispH;
+    groupH = this->singlePage ? dispH * 2.0f + gap : dispH;  // 单页含下段
 }
 
 void EBookView::clampPan() {
@@ -471,10 +613,15 @@ void EBookView::clampPan() {
     float dispW, dispH, groupW, groupH;
     this->computeLayout(dispW, dispH, groupW, groupH);
 
+    // 垂直方向：容器顶部对齐，panY=0 显示页顶，向下滚动时 panY 减小
     float maxPanX = std::max(0.0f, (groupW - availW) / 2.0f);
-    float maxPanY = std::max(0.0f, (groupH - availH) / 2.0f);
-    this->panX = std::clamp(this->panX, -maxPanX, maxPanX);
-    this->panY = std::clamp(this->panY, -maxPanY, maxPanY);
+    float maxPanY = std::max(0.0f, groupH - availH);
+    if (groupW <= availW) {
+        this->panX = (availW - groupW) / 2.0f;  // 不足一屏宽时水平居中
+    } else {
+        this->panX = std::clamp(this->panX, -maxPanX, maxPanX);
+    }
+    this->panY = std::clamp(this->panY, -maxPanY, 0.f);
 }
 
 void EBookView::updateLayout() {
@@ -495,27 +642,33 @@ void EBookView::updateLayout() {
     this->computeLayout(dispW, dispH, groupW, groupH);
     this->clampPan();
 
-    if (this->singlePage)
-        this->right->setVisibility(brls::Visibility::GONE);
-    else
-        this->right->setVisibility(brls::Visibility::VISIBLE);
+    // 单页：right 作为下段串在 left 下方；双页：left/right 水平并排
+    this->right->setVisibility(brls::Visibility::VISIBLE);
 
-    // Only apply when the values actually changed, to avoid re-layout loops
+    const float gap = this->left ? this->left->getMarginRight() : 0.f;
+    const float leftY = this->panY;
+    const float rightY = this->singlePage ? (this->panY + dispH + gap) : this->panY;
+    const float rightX = this->singlePage ? (this->panX - (dispW + gap)) : this->panX;
+
+    // 仅当值变化时才更新，避免重排死循环
     if (std::abs(this->lastW - dispW) > 1e-3f || std::abs(this->lastH - dispH) > 1e-3f) {
+        bool first = this->lastW < 0;
         this->lastW = dispW;
         this->lastH = dispH;
         this->left->setWidth(dispW);
         this->left->setHeight(dispH);
         this->right->setWidth(dispW);
         this->right->setHeight(dispH);
+        // 显示尺寸变化后纹理分辨率需同步，否则会被拉伸变糊
+        if (!first) this->renderPages();
     }
     if (std::abs(this->lastPanX - this->panX) > 1e-3f || std::abs(this->lastPanY - this->panY) > 1e-3f) {
         this->lastPanX = this->panX;
         this->lastPanY = this->panY;
         this->left->setTranslationX(this->panX);
-        this->left->setTranslationY(this->panY);
-        this->right->setTranslationX(this->panX);
-        this->right->setTranslationY(this->panY);
+        this->left->setTranslationY(leftY);
+        this->right->setTranslationX(rightX);
+        this->right->setTranslationY(rightY);
     }
 
     this->layouting = false;

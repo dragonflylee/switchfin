@@ -22,6 +22,7 @@ const std::string_view apiArtists = "/Artists?{}";
 const std::string_view apiMovieRecommend = "/Movies/Recommendations?{}";
 const std::string_view apiPlayedItems = "/Users/{}/PlayedItems/{}";
 const std::string_view apiFavoriteItems = "/Users/{}/FavoriteItems/{}";
+const std::string_view apiUserData = "/Users/{}/Items/{}/UserData";
 #ifdef USE_WEBP
 const std::string_view apiUserImage = "/Users/{}/Images/Primary?format=Webp&{}";
 const std::string_view apiPrimaryImage = "/Items/{}/Images/Primary?format=Webp&{}";
