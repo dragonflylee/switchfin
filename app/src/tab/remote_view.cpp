@@ -55,18 +55,19 @@ public:
                     jellyfin::getJSON<jellyfin::Detail>(
                         [ASYNC_TOKEN](const jellyfin::Detail& detail) {
                             ASYNC_RELEASE
+                            if (detail.MediaSources.empty()) return;
+                            auto& src = detail.MediaSources.front();
                             auto& svr = AppConfig::instance().getUrl();
-                            for (const auto& src : detail.MediaSources) {
-                                for (const auto& s : src.MediaStreams) {
-                                    if (s.Type != jellyfin::streamTypeSubtitle) continue;
-                                    std::string subUrl = misc::buildSubtitleUrl(
-                                        svr, this->itemId, src.Id, s.Index, s.Codec, s.IsExternal, s.DeliveryUrl);
-                                    if (!subUrl.empty()) {
-                                        auto& mpv = MPVCore::instance();
-                                        mpv.command("sub-add", subUrl.c_str(), "select", s.DisplayTitle.c_str());
-                                    }
-                                }
+                            auto& mpv = MPVCore::instance();
+                            for (const auto& s : src.MediaStreams) {
+                                if (s.Type != jellyfin::streamTypeSubtitle) continue;
+                                std::string subUrl = misc::buildSubtitleUrl(
+                                    svr, this->itemId, src.Id, s.Index, s.Codec, s.IsExternal, s.DeliveryUrl);
+                                if (subUrl.empty()) continue;
+                                const char* flag = s.Index == src.DefaultSubtitleStreamIndex ? "select" : "auto";
+                                mpv.command("sub-add", subUrl.c_str(), flag, s.DisplayTitle.c_str());
                             }
+                            PlayerSetting::applyTrackSelection(src, true);
                         },
                         nullptr, jellyfin::apiUserItem, AppConfig::instance().getUserId(), this->itemId);
                 }

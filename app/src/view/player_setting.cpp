@@ -271,29 +271,31 @@ void PlayerSetting::makeOptions(TrackOptions& subs, TrackOptions& audios, const 
         return it != titles.end() && !it->second.empty() ? &it->second : nullptr;
     };
 
-    if (direct) {
+    // Transcode: the tracks only exist on the server.
+    if (!direct) {
         if (src == nullptr) return;
-        for (const auto& t : MPVCore::instance().getTrackList()) {
-            const int index = streamIndexOf(t, *src);
-            const std::string* title = titleOf(index);
-            const std::string label = title ? *title : trackLabel(t);
-            if (t.trackType == jellyfin::streamTypeSubtitle) subs.entries.push_back({label, t.id, index});
-            else if (t.trackType == jellyfin::streamTypeAudio) audios.entries.push_back({label, t.id, index});
+        for (const auto& s : src->MediaStreams) {
+            if (s.Type == jellyfin::streamTypeSubtitle)
+                subs.entries.push_back({s.DisplayTitle, 0, static_cast<int>(s.Index)});
+            else if (s.Type == jellyfin::streamTypeAudio)
+                audios.entries.push_back({s.DisplayTitle, 0, static_cast<int>(s.Index)});
         }
         return;
     }
 
-    // Transcode: the tracks only exist on the server.
-    if (src == nullptr) return;
-    for (const auto& s : src->MediaStreams) {
-        if (s.Type == jellyfin::streamTypeSubtitle)
-            subs.entries.push_back({s.DisplayTitle, 0, static_cast<int>(s.Index)});
-        else if (s.Type == jellyfin::streamTypeAudio)
-            audios.entries.push_back({s.DisplayTitle, 0, static_cast<int>(s.Index)});
+    // Direct play: list whatever mpv loaded. Stream.Index mapping is only
+    // available when a server stream list was supplied (nullptr = local file).
+    for (const auto& t : MPVCore::instance().getTrackList()) {
+        const int index = src != nullptr ? streamIndexOf(t, *src) : kUnset;
+        const std::string* title = titleOf(index);
+        const std::string label = title ? *title : trackLabel(t);
+        if (t.trackType == jellyfin::streamTypeSubtitle) subs.entries.push_back({label, t.id, index});
+        else if (t.trackType == jellyfin::streamTypeAudio) audios.entries.push_back({label, t.id, index});
     }
 }
 
 int PlayerSetting::streamIndexOf(const MPVTrackInfo& t, const jellyfin::Source& src) {
+    if (src.MediaStreams.empty()) return kUnset;
     if (t.external) {
         // External tracks are identified by the URL mpv echoes back, not by ff-index.
         const auto& svr = AppConfig::instance().getUrl();
