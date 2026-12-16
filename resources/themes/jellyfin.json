@@ -14,7 +14,7 @@
         "brls/highlight/background": "#22182e",
         "brls/button/primary_enabled_background": "#aa5cc3",
         "brls/slider/line_filled": "#00a4dc",
-        "brls/spinner/bar_color": "#aa5cc3",
+        "brls/spinner/bar_color": "#aa5cc350",
         "color/app": "#aa5cc3",
         "color/surface": "#1c1426",
         "color/grey_1": "#1a1226",
