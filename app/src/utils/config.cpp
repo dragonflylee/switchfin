@@ -15,11 +15,6 @@ unsigned int _pthread_stack_default_user = 2 * 1024 * 1024;
 #elif defined(__PS4__)
 #include <orbis/SystemService.h>
 #include <orbis/Sysmodule.h>
-
-extern "C" {
-extern int ps4_mpv_use_precompiled_shaders;
-extern int ps4_mpv_dump_shaders;
-}
 #elif defined(ANDROID)
 #include <SDL2/SDL_system.h>
 #include <jni.h>
@@ -334,8 +329,6 @@ bool AppConfig::init() {
     }
 #elif defined(__PS4__)
     if (sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_NET) < 0) brls::Logger::error("cannot load net module");
-    ps4_mpv_use_precompiled_shaders = 1;
-    ps4_mpv_dump_shaders = 0;
     // 在加载第一帧之后隐藏启动画面
     brls::sync([]() { sceSystemServiceHideSplashScreen(); });
 #endif
