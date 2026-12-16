@@ -246,6 +246,9 @@ void MPVCore::init() {
     } else if (brls::Application::isDebuggingViewEnabled()) {
         mpv_request_log_messages(mpv, "info");
         mpv_set_option_string(mpv, "log-file", fmt::format("{}/mpv_{}.log", confDir, std::time(nullptr)).c_str());
+#if defined(__PS4__)
+        mpv_set_option_string(mpv, "ps4-dump-shaders", confDir.c_str());
+#endif
     }
 
 #if (defined(__APPLE__) || defined(__linux__) || defined(_WIN32)) && !defined(ANDROID)

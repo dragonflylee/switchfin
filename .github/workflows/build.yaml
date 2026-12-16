@@ -184,7 +184,7 @@ jobs:
           "$BASE_URL/ps4-openorbis-libcurl-8.4.0-1-any.pkg.tar.gz"
           "$BASE_URL/ps4-openorbis-dav1d-1.5.5-1-any.pkg.tar.gz"
           "$BASE_URL/ps4-openorbis-ffmpeg-7.1.6-4-any.pkg.tar.gz"
-          "$BASE_URL/ps4-openorbis-libmpv-0.36.0-3-any.pkg.tar.gz"
+          "$BASE_URL/ps4-openorbis-libmpv-0.36.0-4-any.pkg.tar.gz"
         )
         pacman --noconfirm -U "${files[@]}"
         git config --system --add safe.directory "$GITHUB_WORKSPACE"
