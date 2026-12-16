@@ -222,6 +222,7 @@ void MPVCore::init() {
     else if (locale == brls::LOCALE_Ko)
         mpv_set_option_string(mpv, "sub-font", "nintendo_udsg-r_ko_003");
 #elif defined(__PS4__)
+    mpv_set_option_string(mpv, "ps4-precompiled-shaders", "yes");
     mpv_set_option_string(mpv, "vd-lavc-threads", "6");
 #elif defined(__PSV__)
     mpv_set_option_string(mpv, "vd-lavc-threads", "4");
@@ -245,7 +246,10 @@ void MPVCore::init() {
         mpv_set_option_string(mpv, "msg-level", "all=v");
     } else if (brls::Application::isDebuggingViewEnabled()) {
         mpv_request_log_messages(mpv, "info");
-        mpv_set_option_string(mpv, "log-file", fmt::format("mpv_{}.log", std::time(nullptr)).c_str());
+        mpv_set_option_string(mpv, "log-file", fmt::format("{}/mpv_{}.log", confDir, std::time(nullptr)).c_str());
+#if defined(__PS4__)
+        mpv_set_option_string(mpv, "ps4-dump-shaders", confDir.c_str());
+#endif
     }
 
 #if (defined(__APPLE__) || defined(__linux__) || defined(_WIN32)) && !defined(ANDROID)

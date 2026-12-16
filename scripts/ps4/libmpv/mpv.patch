@@ -1,3 +1,24 @@
+diff --git a/meson.build b/meson.build
+index f9fe4e7263..4d53bd5a7d 100644
+--- a/meson.build
++++ b/meson.build
+@@ -404,7 +404,7 @@ if posix
+     sources += path_source + subprocess_source + \
+                files('input/ipc-unix.c',
+                      'osdep/polldev.c',
+-                     'osdep/terminal-unix.c',
++                     'osdep/terminal-dummy.c',
+                      'sub/filter_regex.c')
+ endif
+ 
+@@ -1246,6 +1246,7 @@ if features['gl']
+                      'video/out/opengl/formats.c',
+                      'video/out/opengl/libmpv_gl.c',
+                      'video/out/opengl/ra_gl.c',
++                     'video/out/opengl/ra_ps4.c',
+                      'video/out/opengl/utils.c')
+ elif not features['gl'] and get_option('gl').enabled()
+     error('gl enabled but no OpenGL video output could be found!')
 diff --git a/osdep/timer-linux.c b/osdep/timer-linux.c
 index 281a6013f3..66a3bdb16a 100644
 --- a/osdep/timer-linux.c
@@ -25,20 +46,18 @@ index 8a52823b0f..689c8f2ff1 100644
  static pthread_once_t timer_init_once = PTHREAD_ONCE_INIT;
  
 diff --git a/video/decode/vd_lavc.c b/video/decode/vd_lavc.c
-index 2106dcb56e..d1e354e035 100644
+index 2106dcb56e..3cc012ee27 100644
 --- a/video/decode/vd_lavc.c
 +++ b/video/decode/vd_lavc.c
-@@ -1009,9 +1009,7 @@ static int get_buffer2_direct(AVCodecContext *avctx, AVFrame *pic, int flags)
-     int linesize_align[AV_NUM_DATA_POINTERS] = {0};
-     avcodec_align_dimensions2(avctx, &w, &h, linesize_align);
- 
--    // We assume that different alignments are just different power-of-2s.
--    // Thus, a higher alignment always satisfies a lower alignment.
--    int stride_align = MP_IMAGE_BYTE_ALIGN;
-+    int stride_align = 0;
-     for (int n = 0; n < AV_NUM_DATA_POINTERS; n++)
-         stride_align = MPMAX(stride_align, linesize_align[n]);
- 
+@@ -246,6 +246,8 @@ const struct autoprobe_info hwdec_autoprobe_info[] = {
+     {"vdpau-copy",      HWDEC_FLAG_AUTO | HWDEC_FLAG_WHITELIST},
+     {"drm",             HWDEC_FLAG_AUTO | HWDEC_FLAG_WHITELIST},
+     {"drm-copy",        HWDEC_FLAG_AUTO | HWDEC_FLAG_WHITELIST},
++    {"videodec2",       HWDEC_FLAG_AUTO | HWDEC_FLAG_WHITELIST},
++    {"videodec2-copy",  HWDEC_FLAG_AUTO | HWDEC_FLAG_WHITELIST},
+     {"mmal",            HWDEC_FLAG_AUTO},
+     {"mmal-copy",       HWDEC_FLAG_AUTO | HWDEC_FLAG_WHITELIST},
+     {"mediacodec",      HWDEC_FLAG_AUTO},
 diff --git a/video/out/gpu/osd.c b/video/out/gpu/osd.c
 index 91505a987d..10aa8d1187 100644
 --- a/video/out/gpu/osd.c
@@ -241,7 +260,7 @@ index 00fbc4914f..2066abafa6 100644
  void mpgl_osd_draw_finish(struct mpgl_osd *ctx, int index,
                            struct gl_shader_cache *sc, struct ra_fbo fbo);
 diff --git a/video/out/gpu/video.c b/video/out/gpu/video.c
-index 4233f14336..2dc620d1b1 100644
+index 4233f14336..70f3ae14bc 100644
 --- a/video/out/gpu/video.c
 +++ b/video/out/gpu/video.c
 @@ -2917,21 +2917,23 @@ static void pass_draw_osd(struct gl_video *p, int osd_flags, int frame_flags,
@@ -281,38 +300,45 @@ index 4233f14336..2dc620d1b1 100644
      }
  
      timer_pool_stop(p->osd_timer);
-@@ -3769,6 +3771,26 @@ static void check_gl_features(struct gl_video *p)
-     bool have_ssbo = ra->caps & RA_CAP_BUF_RW;
-     bool have_fragcoord = ra->caps & RA_CAP_FRAGCOORD;
+diff --git a/video/out/opengl/context.c b/video/out/opengl/context.c
+index c2b7312c6b..5a9e5745d6 100644
+--- a/video/out/opengl/context.c
++++ b/video/out/opengl/context.c
+@@ -50,6 +50,8 @@ struct opengl_opts {
+     int swapinterval;
+     int early_flush;
+     int gles_mode;
++    bool ps4_precompiled_shaders;
++    char *ps4_dump_shaders;
+ };
  
+ #define OPT_BASE_STRUCT struct opengl_opts
+@@ -69,6 +71,8 @@ const struct m_sub_options opengl_conf = {
+         {"opengl-sw", OPT_REPLACED("gpu-sw")},
+         {"opengl-vsync-fences", OPT_REPLACED("swapchain-depth")},
+         {"opengl-backend", OPT_REPLACED("gpu-context")},
++        {"ps4-precompiled-shaders", OPT_BOOL(ps4_precompiled_shaders)},
++        {"ps4-dump-shaders", OPT_STRING(ps4_dump_shaders)},
+         {0},
+     },
+     .defaults = &(const struct opengl_opts) {
+@@ -176,6 +180,11 @@ bool ra_gl_ctx_init(struct ra_ctx *ctx, GL *gl, struct ra_gl_ctx_params params)
+     }
+ 
+     ctx->ra = ra_create_gl(p->gl, ctx->log);
 +#ifdef __PS4__
-+    // Piglet cannot compile GLSL at runtime, so every shader must be in the
-+    // precompiled table. Options that change the generated shader (scaler,
-+    // linear light, deband, dither, CMS) would produce uncached hashes; pin
-+    // them to defaults. 4K -> display downscaling is the common case.
-+    p->opts.scaler[SCALER_SCALE].kernel.name = "bilinear";
-+    p->opts.scaler[SCALER_DSCALE] = gl_video_opts_def.scaler[SCALER_DSCALE];
-+    p->opts.scaler[SCALER_CSCALE].kernel.name = "bilinear";
-+    p->opts.linear_downscaling = false;
-+    p->opts.linear_upscaling = false;
-+    p->opts.sigmoid_upscaling = false;
-+    p->opts.deband = false;
-+    p->opts.dither_algo = DITHER_NONE;
-+    p->opts.target_prim = MP_CSP_PRIM_AUTO;
-+    p->opts.target_trc = MP_CSP_TRC_AUTO;
-+    p->opts.tone_map.compute_peak = -1;
-+    p->use_lut_3d = false;
-+    MP_VERBOSE(p, "PS4: shader options restricted to the precompiled set.\n");
++    if (ctx->ra)
++        ra_gl_set_ps4_shaders(ctx->ra, p->opts->ps4_precompiled_shaders,
++                              p->opts->ps4_dump_shaders);
 +#endif
-+
-     const char *auto_fbo_fmts[] = {"rgba16f", "rgba16hf", "rgba16",
-                                    "rgb10_a2", "rgba8", 0};
-     const char *user_fbo_fmts[] = {p->opts.fbo_format, 0};
+     return !!ctx->ra;
+ }
+ 
 diff --git a/video/out/opengl/ra_gl.c b/video/out/opengl/ra_gl.c
-index f535f1f13d..dd0746fc66 100644
+index f535f1f13d..6963b2516e 100644
 --- a/video/out/opengl/ra_gl.c
 +++ b/video/out/opengl/ra_gl.c
-@@ -6,6 +6,10 @@
+@@ -6,11 +6,19 @@
  
  static struct ra_fns ra_fns_gl;
  
@@ -323,20 +349,51 @@ index f535f1f13d..dd0746fc66 100644
  // For ra.priv
  struct ra_gl {
      GL *gl;
-@@ -749,13 +753,52 @@ static void compile_attach_shader(struct ra *ra, GLuint program,
+     bool debug_enable;
+     bool timer_active; // hack for GL_TIME_ELAPSED limitations
++#ifdef __PS4__
++    bool ps4_use_precompiled_shaders;
++    char *ps4_dump_shaders;
++#endif
+ };
+ 
+ // For ra_tex.priv
+@@ -263,6 +271,17 @@ void ra_gl_set_debug(struct ra *ra, bool enable)
+         gl_set_debug_logger(gl, enable ? ra->log : NULL);
+ }
+ 
++#ifdef __PS4__
++void ra_gl_set_ps4_shaders(struct ra *ra, bool use_precompiled,
++                           const char *dump_dir)
++{
++    struct ra_gl *p = ra->priv;
++    p->ps4_use_precompiled_shaders = use_precompiled;
++    talloc_free(p->ps4_dump_shaders);
++    p->ps4_dump_shaders = dump_dir && dump_dir[0] ? talloc_strdup(p, dump_dir) : NULL;
++}
++#endif
++
+ static void gl_tex_destroy(struct ra *ra, struct ra_tex *tex)
+ {
+     GL *gl = ra_gl_get(ra);
+@@ -749,13 +768,55 @@ static void compile_attach_shader(struct ra *ra, GLuint program,
      GL *gl = ra_gl_get(ra);
  
      GLuint shader = gl->CreateShader(type);
 +#ifdef __PS4__
++    struct ra_gl *ra_gl = ra->priv;
++    bool dump_shaders = ra_gl->ps4_dump_shaders != NULL;
 +    char hashstr[65];
-+    MP_VERBOSE(ra, "ps4_mpv_use_precompiled_shaders: %i, ps4_mpv_dump_shaders: %i\n", 
-+        ps4_mpv_use_precompiled_shaders, ps4_mpv_dump_shaders);
-+    if(ps4_mpv_use_precompiled_shaders || ps4_mpv_dump_shaders) {
-+        ps4_mpv_get_shader_hash(source, strlen(source), (char *) &hashstr);
++    ps4_shader *shader_bin = NULL;
++    MP_VERBOSE(ra, "ps4 precompiled shaders: %i, ps4 dump shaders: %s\n",
++        ra_gl->ps4_use_precompiled_shaders,
++        dump_shaders ? ra_gl->ps4_dump_shaders : "off");
++    if(ra_gl->ps4_use_precompiled_shaders || dump_shaders) {
++        ps4_mpv_get_shader_hash(source, strlen(source), hashstr);
 +        MP_VERBOSE(ra, "compile_attach_shader: type: %s, sha: %s\n", shader_typestr(type), hashstr);
++        shader_bin = ps4_mpv_get_shader(hashstr);
 +    }
-+    if(ps4_mpv_use_precompiled_shaders) {
-+        ps4_shader *shader_bin = ps4_mpv_get_shader(hashstr);
++    if(ra_gl->ps4_use_precompiled_shaders) {
 +        if(shader_bin != NULL) {
 +            MP_VERBOSE(ra, "compile_attach_shader: precompiled shader found, using it\n");
 +            glShaderBinary(1, &shader, 0, (const void *) shader_bin->src, shader_bin->size);
@@ -363,11 +420,10 @@ index f535f1f13d..dd0746fc66 100644
      gl->GetShaderiv(shader, GL_INFO_LOG_LENGTH, &log_length);
 -
 +#ifdef __PS4__
-+    if(ps4_mpv_dump_shaders) {
-+        ps4_shader *shader_bin = ps4_mpv_get_shader(hashstr);
++    if(dump_shaders) {
 +        if(shader_bin == NULL) {
 +            MP_VERBOSE(ra, "compile_attach_shader: precompiled shader not found, dumping\n");
-+            ps4_mpv_dump_shader(shader, "/data/", hashstr);
++            ps4_mpv_dump_shader(shader, ra_gl->ps4_dump_shaders, hashstr);
 +        } else {
 +            MP_VERBOSE(ra, "compile_attach_shader: precompiled shader found, skipping dump\n");
 +        }
@@ -377,21 +433,32 @@ index f535f1f13d..dd0746fc66 100644
      int pri = status ? (log_length > 1 ? MSGL_V : MSGL_DEBUG) : MSGL_ERR;
      const char *typestr = shader_typestr(type);
      if (mp_msg_test(ra->log, pri)) {
+diff --git a/video/out/opengl/ra_gl.h b/video/out/opengl/ra_gl.h
+index 9844977801..19b1f5701c 100644
+--- a/video/out/opengl/ra_gl.h
++++ b/video/out/opengl/ra_gl.h
+@@ -10,6 +10,10 @@ struct ra_tex *ra_create_wrapped_tex(struct ra *ra,
+ struct ra_tex *ra_create_wrapped_fb(struct ra *ra, GLuint gl_fbo, int w, int h);
+ GL *ra_gl_get(struct ra *ra);
+ void ra_gl_set_debug(struct ra *ra, bool enable);
++#ifdef __PS4__
++void ra_gl_set_ps4_shaders(struct ra *ra, bool use_precompiled,
++                           const char *dump_dir);
++#endif
+ void ra_gl_get_format(const struct ra_format *fmt, GLint *out_internal_format,
+                       GLenum *out_format, GLenum *out_type);
+ void ra_gl_get_raw_tex(struct ra *ra, struct ra_tex *tex,
 diff --git a/video/out/opengl/ra_ps4.c b/video/out/opengl/ra_ps4.c
 new file mode 100644
-index 0000000000..91e0479866
+index 0000000000..789d4999f7
 --- /dev/null
 +++ b/video/out/opengl/ra_ps4.c
-@@ -0,0 +1,1535 @@
+@@ -0,0 +1,1531 @@
 +#include <libavutil/sha.h>
 +#include <libavutil/mem.h>
 +#include <stdio.h>
 +#include <string.h>
 +#include "ra_ps4.h"
-+
-+// enable / disable precompiled shaders
-+int ps4_mpv_use_precompiled_shaders = 0;
-+int ps4_mpv_dump_shaders = 0;
 +
 +int ps4_shaders_list_size = 6;
 +ps4_shader ps4_shaders_list[6] = {
@@ -441,7 +508,7 @@ index 0000000000..91e0479866
 +
 +    // write binary to file
 +    if (size > 0) {
-+        sprintf(dump_path, "%s/%s.c", path, name);
++        snprintf(dump_path, sizeof(dump_path), "%s/%s.c", path, name);
 +        sceKernelDebugOutText(0, "ps4_mpv_dump_shader: dumping shader to: ");
 +        sceKernelDebugOutText(0, dump_path);
 +
@@ -1920,10 +1987,10 @@ index 0000000000..91e0479866
 +
 diff --git a/video/out/opengl/ra_ps4.h b/video/out/opengl/ra_ps4.h
 new file mode 100644
-index 0000000000..aa2e4ea5c6
+index 0000000000..e7d55dba3f
 --- /dev/null
 +++ b/video/out/opengl/ra_ps4.h
-@@ -0,0 +1,47 @@
+@@ -0,0 +1,44 @@
 +#pragma once
 +
 +#include <stdbool.h>
@@ -1938,9 +2005,6 @@ index 0000000000..aa2e4ea5c6
 +
 +extern ps4_shader ps4_shaders_list[];
 +extern int ps4_shaders_list_size;
-+
-+extern int ps4_mpv_use_precompiled_shaders;
-+extern int ps4_mpv_dump_shaders;
 +
 +void glPigletGetShaderBinarySCE(
 +    GLuint program, GLsizei bufSize, GLsizei *length, GLenum *binaryFormat, void *binary);
@@ -2005,25 +2069,3 @@ index a470808ae5..56d41f9b9c 100644
          ( "video/out/opengl/utils.c",            "gl" ),
          ( "video/out/present_sync.c",            "wayland || x11" ),
          ( "video/out/wldmabuf/context_wldmabuf.c", "dmabuf-wayland" ),
-
-diff --git a/meson.build b/meson.build
-index 65d23586a5..5f1c1e3a24 100644
---- a/meson.build
-+++ b/meson.build
-@@ -404,7 +404,7 @@
-     sources += path_source + subprocess_source + \
-                files('input/ipc-unix.c',
-                      'osdep/polldev.c',
--                     'osdep/terminal-unix.c',
-+                     'osdep/terminal-dummy.c',
-                      'sub/filter_regex.c')
- endif
- 
-@@ -1246,6 +1246,7 @@
-                      'video/out/opengl/formats.c',
-                      'video/out/opengl/libmpv_gl.c',
-                      'video/out/opengl/ra_gl.c',
-+                     'video/out/opengl/ra_ps4.c',
-                      'video/out/opengl/utils.c')
- elif not features['gl'] and get_option('gl').enabled()
-     error('gl enabled but no OpenGL video output could be found!')

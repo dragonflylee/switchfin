@@ -1,5 +1,5 @@
 diff --git a/configure b/configure
-index 1652b0d4a9fde..759d2c93f15c5 100755
+index f930f92013074..426eb94d9109b 100755
 --- a/configure
 +++ b/configure
 @@ -358,6 +358,7 @@ External library support:
@@ -27,7 +27,7 @@ index 1652b0d4a9fde..759d2c93f15c5 100755
  h264_vaapi_encoder_select="atsc_a53 cbs_h264 vaapi_encode"
  h264_vulkan_encoder_select="cbs_h264 vulkan_encode"
  h264_v4l2m2m_decoder_deps="v4l2_m2m h264_v4l2_m2m"
-@@ -7138,6 +7142,8 @@ enabled rkmpp             && { require_pkg_config rkmpp rockchip_mpp  rockchip/r
+@@ -7142,6 +7146,8 @@ enabled rkmpp             && { require_pkg_config rkmpp rockchip_mpp  rockchip/r
                                 { enabled libdrm ||
                                   die "ERROR: rkmpp requires --enable-libdrm"; }
                               }
@@ -70,10 +70,10 @@ index aa0fc4764782a..57413c324ccc6 100644
  extern const FFCodec ff_hevc_decoder;
 diff --git a/libavcodec/videodec2dec.c b/libavcodec/videodec2dec.c
 new file mode 100644
-index 0000000000000..b2bf26c44e4a9
+index 0000000000000..7961979126299
 --- /dev/null
 +++ b/libavcodec/videodec2dec.c
-@@ -0,0 +1,906 @@
+@@ -0,0 +1,912 @@
 +/*
 + * PS4 Videodec2 H.264 hardware decoder.
 + *
@@ -962,6 +962,11 @@ index 0000000000000..b2bf26c44e4a9
 +    .version    = LIBAVUTIL_VERSION_INT,
 +};
 +
++static const AVCodecHWConfigInternal *const videodec2_hw_configs[] = {
++    HW_CONFIG_INTERNAL(NV12),
++    NULL
++};
++
 +const FFCodec ff_h264_videodec2_decoder = {
 +    .p.name         = "h264_videodec2",
 +    CODEC_LONG_NAME("H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10 (PS4 Videodec2)"),
@@ -978,6 +983,7 @@ index 0000000000000..b2bf26c44e4a9
 +    .caps_internal  = FF_CODEC_CAP_INIT_CLEANUP |
 +                      FF_CODEC_CAP_NOT_INIT_THREADSAFE,
 +    .bsfs           = "h264_mp4toannexb",
++    .hw_configs     = videodec2_hw_configs,
 +    .p.wrapper_name = "videodec2",
 +};
 diff --git a/libavcodec/videodec2dec.h b/libavcodec/videodec2dec.h
