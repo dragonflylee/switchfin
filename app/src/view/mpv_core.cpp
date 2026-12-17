@@ -25,23 +25,26 @@ static inline void check_error(int status) {
 #endif
 #ifdef __SDL2__
 #include <SDL2/SDL.h>
-#else
+#elif defined(__GLFW__)
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
-#if defined(__PS4__) || defined(__PSV__) || defined(__SWITCH__) || defined(ANDROID)
-#elif defined(__linux__)
+#if defined(__linux__) && !defined(ANDROID)
 #define GLFW_EXPOSE_NATIVE_X11
 #define GLFW_EXPOSE_NATIVE_WAYLAND
 #include <GLFW/glfw3native.h>
 #endif
+#else
+#include <EGL/egl.h>
 #endif
 static void *get_proc_address(void *unused, const char *name) {
 #ifdef __SDL2__
     SDL_GL_GetCurrentContext();
     return (void *)SDL_GL_GetProcAddress(name);
-#else
+#elif defined(__GLFW__)
     glfwGetCurrentContext();
     return (void *)glfwGetProcAddress(name);
+#else
+    return (void *)eglGetProcAddress(name);
 #endif
 }
 #endif
@@ -333,7 +336,7 @@ void MPVCore::init() {
     }
 #else
     auto *videoRender = brls::Application::getPlatform()->getVideoContext()->getRender();
-    const brls::RenderAPI api = videoRender ? videoRender->getAPI() : brls::RenderAPI::AUTO;
+    const brls::RenderAPI api = videoRender ? videoRender->getAPI() : brls::RenderAPI::OPENGL;
     mpv_render_param *params = nullptr;
 #ifdef BOREALIS_USE_OPENGL
     mpv_opengl_init_params gl_init_params{get_proc_address, nullptr};
@@ -606,17 +609,17 @@ void MPVCore::draw(brls::Rect area, float alpha) {
         mpv_render_context_render(this->mpv_context, mpv_params);
 #ifdef BOREALIS_USE_D3D11
         if (d3d11Render) d3d11Render->beginFrame();
+#endif
 #ifdef BOREALIS_USE_OPENGL
-        else {
+#ifdef BOREALIS_USE_D3D11
+        else
+#endif
+        {
             glBindFramebuffer(GL_FRAMEBUFFER, default_framebuffer);
             glViewport(0, 0, brls::Application::windowWidth, brls::Application::windowHeight);
         }
-#endif
 #elif defined(BOREALIS_USE_DEKO3D)
         videoContext->queueWaitFence(&doneFence);
-#elif defined(BOREALIS_USE_OPENGL)
-        glBindFramebuffer(GL_FRAMEBUFFER, default_framebuffer);
-        glViewport(0, 0, brls::Application::windowWidth, brls::Application::windowHeight);
 #endif
         mpv_render_context_report_swap(this->mpv_context);
     }

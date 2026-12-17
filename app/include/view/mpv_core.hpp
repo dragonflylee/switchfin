@@ -24,6 +24,8 @@
 #include <mpv/render_gl.h>
 #if defined(__PSV__) || defined(__PS4__)
 #include <GLES2/gl2.h>
+#elif defined(__SWITCH__) || defined(__SWITCH2__)
+#include <GLES3/gl3.h>
 #else
 #include <glad/glad.h>
 #endif
