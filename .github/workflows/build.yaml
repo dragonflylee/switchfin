@@ -483,7 +483,7 @@ jobs:
         git -C library/borealis apply --verbose ../../scripts/patches/borealis-fixes.patch
     - name: Install dependency
       run: |
-        for pkg in glfw-3.5.0-1 curl-8.21.0-1 mpv-0.41.0-1 libwebp-1.6.0-1; do
+        for pkg in glfw-3.5.0-1 curl-8.21.0-1 mpv-0.42.0-2 libwebp-1.6.0-1; do
           curl -fsSLO $DEPS_URL/${MINGW_PACKAGE_PREFIX}-${pkg}-any.pkg.tar.zst
         done
         pacman -U --noconfirm *.pkg.tar.zst

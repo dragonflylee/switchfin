@@ -26,7 +26,6 @@ apply_patch_if_needed() {
 
 echo "==> Applying Borealis patches..."
 apply_patch_if_needed "$ROOT_DIR/scripts/patches/borealis-fixes.patch"
-apply_patch_if_needed "$ROOT_DIR/scripts/patches/borealis-switch2.patch"
 
 BUILD_DIR="$ROOT_DIR/build/switch2"
 FFMPEG_VER="7.1"
@@ -134,8 +133,7 @@ fi
 cmake -B "$BUILD_DIR" -G Ninja \
   -DCMAKE_TOOLCHAIN_FILE="$DEVKITPRO/libounce/cmake/Switch2.cmake" \
   -DCMAKE_BUILD_TYPE=Release \
-  -DPLATFORM_SWITCH=ON \
-  -DNINTENDO_SWITCH2=ON \
+  -DPLATFORM_SWITCH2=ON \
   -DBUILTIN_NSP=OFF \
   -DUSE_LIBUSBHSFS=OFF \
   -DSWITCH2_FFMPEG_DIR="$FFMPEG_PREFIX" \

@@ -313,24 +313,24 @@ bool AppConfig::init() {
         uint32_t hWidth, hHeight;
         sscanf(wstate.c_str(), "%d,%ux%u,%dx%d", &monitor, &hWidth, &hHeight, &hXPos, &hYPos);
         if (hWidth > 0 && hHeight > 0) {
-            VideoContext::sizeH = hHeight;
-            VideoContext::sizeW = hWidth;
-            VideoContext::posX = (float)hXPos;
-            VideoContext::posY = (float)hYPos;
-            VideoContext::monitorIndex = monitor;
+            brls::VideoContext::sizeH = hHeight;
+            brls::VideoContext::sizeW = hWidth;
+            brls::VideoContext::posX = (float)hXPos;
+            brls::VideoContext::posY = (float)hYPos;
+            brls::VideoContext::monitorIndex = monitor;
         }
     }
     // 窗口将要关闭时, 保存窗口状态配置
     brls::Application::getExitEvent()->subscribe([this]() {
-        if (std::isnan(VideoContext::posX) || std::isnan(VideoContext::posY)) return;
-        if (VideoContext::FULLSCREEN) return;
+        if (std::isnan(brls::VideoContext::posX) || std::isnan(brls::VideoContext::posY)) return;
+        if (brls::VideoContext::FULLSCREEN) return;
         auto videoContext = brls::Application::getPlatform()->getVideoContext();
-        uint32_t width = VideoContext::sizeW;
-        uint32_t height = VideoContext::sizeH;
+        uint32_t width = brls::VideoContext::sizeW;
+        uint32_t height = brls::VideoContext::sizeH;
         if (width == 0) width = brls::Application::ORIGINAL_WINDOW_WIDTH;
         if (height == 0) height = brls::Application::ORIGINAL_WINDOW_HEIGHT;
         this->setItem(AppConfig::WINDOW_STATE, fmt::format("{},{}x{},{}x{}", videoContext->getCurrentMonitorIndex(),
-                                                   width, height, (int)VideoContext::posX, (int)VideoContext::posY));
+                                                   width, height, (int)brls::VideoContext::posX, (int)brls::VideoContext::posY));
         this->save();
     });
 #elif defined(__PSV__)
@@ -372,7 +372,7 @@ bool AppConfig::init() {
     HTTP::PROXY = this->getItem(HTTP_PROXY, std::string("http://192.168.1.1:1080"));
 
     // 初始化是否全屏，必须在创建窗口前设置此值
-    VideoContext::FULLSCREEN = this->getItem(FULLSCREEN, false);
+    brls::VideoContext::FULLSCREEN = this->getItem(FULLSCREEN, false);
 
     MPVCore::OSD_ON_TOGGLE = this->getItem(OSD_ON_TOGGLE, true);
     MPVCore::TOUCH_GESTURE = this->getItem(TOUCH_GESTURE, true);
@@ -436,7 +436,7 @@ bool AppConfig::init() {
     brls::Platform::APP_LOCALE_DEFAULT = this->getItem(APP_LANG, brls::LOCALE_AUTO);
 
     brls::Application::setFPSStatus(this->getItem(SHOW_FPS, false));
-    VideoContext::swapInterval = this->getItem(SWAP_INTERVAL, 1);
+    brls::VideoContext::swapInterval = this->getItem(SWAP_INTERVAL, 1);
 
     // 初始化 KeyBind
     KeyBind::setLast(this->getItem(KEY_LAST, std::string{"pgup"}));
@@ -506,9 +506,9 @@ bool AppConfig::init() {
                 if (!state.pressed) return;
                 switch (state.key) {
                 case brls::BRLS_KBD_KEY_F11:
-                    VideoContext::FULLSCREEN = !this->getItem(AppConfig::FULLSCREEN, VideoContext::FULLSCREEN);
-                    this->setItem(AppConfig::FULLSCREEN, VideoContext::FULLSCREEN);
-                    brls::Application::getPlatform()->getVideoContext()->fullScreen(VideoContext::FULLSCREEN);
+                    brls::VideoContext::FULLSCREEN = !this->getItem(AppConfig::FULLSCREEN, brls::VideoContext::FULLSCREEN);
+                    this->setItem(AppConfig::FULLSCREEN, brls::VideoContext::FULLSCREEN);
+                    brls::Application::getPlatform()->getVideoContext()->fullScreen(brls::VideoContext::FULLSCREEN);
                     break;
                 default:;
                 }

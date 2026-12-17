@@ -10,26 +10,55 @@
 #include <utils/event.hpp>
 #ifdef MPV_SW_RENDER
 #include <mpv/render.h>
-#elif defined(BOREALIS_USE_D3D11)
-#include <mpv/render_dxgi.h>
-#elif defined(BOREALIS_USE_DEKO3D)
+#else
+#if defined(BOREALIS_USE_DEKO3D)
 #include <mpv/render_dk3d.h>
 #elif defined(BOREALIS_USE_GXM)
 #include <mpv/render.h>
 #include <mpv/render_gxm.h>
 #include <nanovg_gxm_utils.h>
 #else
+#if defined(BOREALIS_USE_D3D11)
+#include <mpv/render_d3d11.h>
+#endif
 #include <mpv/render_gl.h>
 #if defined(__PSV__) || defined(__PS4__)
 #include <GLES2/gl2.h>
-#elif defined(__SWITCH2__)
+#elif defined(__SWITCH__) || defined(__SWITCH2__)
 #include <GLES3/gl3.h>
 #else
 #include <glad/glad.h>
 #endif
 #endif
+#endif
 
 typedef std::unordered_map<std::string, std::string> MPVMap;
+
+// Render mpv frames from a brls::Ticking (before Application::frame()) instead
+// of a brls::sync task (after it). Other backends that draw mpv into a borealis
+// FBO (deko3d, D3D11) can opt in by defining this.
+#if defined(BOREALIS_USE_GXM)
+#define MPV_RENDER_TICKING
+#endif
+
+#if defined(MPV_RENDER_TICKING)
+#include <atomic>
+
+class MPVCore;
+
+/// Renders the pending mpv frame once per main loop iteration.
+class MPVRenderTicking : public brls::Ticking {
+public:
+    explicit MPVRenderTicking(MPVCore *core) : core(core) {}
+
+protected:
+    bool onUpdate(brls::Time delta) override;
+
+private:
+    MPVCore *core;
+    brls::Time pausedElapsed = 0;  // ms since the last render while paused
+};
+#endif
 
 class MPVCore : public brls::Singleton<MPVCore> {
 public:
@@ -40,6 +69,11 @@ public:
     void restart();
 
     void init();
+
+#if defined(MPV_RENDER_TICKING)
+    /// Render the frame mpv asked for in on_update(), if any (main thread only)
+    void renderPendingFrame();
+#endif
 
     void clean();
 
@@ -188,6 +222,8 @@ private:
     mpv_render_context *mpv_context = nullptr;
     brls::Rect rect = {0, 0, 1920, 1080};
     bool video_stopped = true;
+    // 不在 UI 线程阻塞等待帧的目标时间
+    int block_for_target_time{0};
 #ifdef __PS4__
     int usb_escapes = 0;  // loads from /mnt/usb still holding a ps4::beginEscape
     bool usb_file_loaded = false;  // FILE_LOADED seen for the current load: its escape is already released
@@ -217,20 +253,17 @@ private:
     };
     size_t pitch = PIXCEL_SIZE * sw_size[0];
     void *pixels = nullptr;
-    mpv_render_param mpv_params[5] = {
+    mpv_render_param mpv_params[6] = {
         {MPV_RENDER_PARAM_SW_SIZE, &sw_size[0]},
         {MPV_RENDER_PARAM_SW_FORMAT, (void *)sw_format},
         {MPV_RENDER_PARAM_SW_STRIDE, &pitch},
         {MPV_RENDER_PARAM_SW_POINTER, pixels},
-        {MPV_RENDER_PARAM_INVALID, nullptr},
-    };
-#elif defined(BOREALIS_USE_D3D11)
-    mpv_render_param mpv_params[1] = {
+        {MPV_RENDER_PARAM_BLOCK_FOR_TARGET_TIME, &block_for_target_time},
         {MPV_RENDER_PARAM_INVALID, nullptr},
     };
 #elif defined(BOREALIS_USE_DEKO3D)
-    DkFence doneFence;
-    DkFence readyFence;
+    DkFence doneFence{};
+    DkFence readyFence{};
     mpv_deko3d_fbo mpv_fbo{
         .tex = nullptr,
         .ready_fence = &readyFence,
@@ -239,8 +272,9 @@ private:
         .h = 720,
         .format = DkImageFormat_RGBA8_Unorm,
     };
-    mpv_render_param mpv_params[3] = {
+    mpv_render_param mpv_params[4] = {
         {MPV_RENDER_PARAM_DEKO3D_FBO, &mpv_fbo},
+        {MPV_RENDER_PARAM_BLOCK_FOR_TARGET_TIME, &block_for_target_time},
         {MPV_RENDER_PARAM_INVALID, nullptr},
     };
 #elif defined(BOREALIS_USE_GXM)
@@ -254,20 +288,37 @@ private:
         .format = SCE_GXM_TEXTURE_FORMAT_U8U8U8U8_RGBA,
     };
     int flip_y{1};
-    mpv_render_param mpv_params[3] = {
+    mpv_render_param mpv_params[4] = {
         {MPV_RENDER_PARAM_FLIP_Y, &flip_y},
         {MPV_RENDER_PARAM_GXM_FBO, &mpv_fbo},
+        {MPV_RENDER_PARAM_BLOCK_FOR_TARGET_TIME, &block_for_target_time},
         {MPV_RENDER_PARAM_INVALID, nullptr},
     };
 #else
-    GLint default_framebuffer = 0;
-    mpv_opengl_fbo mpv_fbo;
-    int flip_y{1};
-    mpv_render_param mpv_params[3] = {
-        {MPV_RENDER_PARAM_OPENGL_FBO, &mpv_fbo},
-        {MPV_RENDER_PARAM_FLIP_Y, &flip_y},
+    mpv_render_param *mpv_params = nullptr;
+#if defined(BOREALIS_USE_D3D11)
+    mpv_d3d11_fbo d3d11_fbo;
+    mpv_render_param d3d11_params[3] = {
+        {MPV_RENDER_PARAM_D3D11_FBO, &d3d11_fbo},
+        {MPV_RENDER_PARAM_BLOCK_FOR_TARGET_TIME, &block_for_target_time},
         {MPV_RENDER_PARAM_INVALID, nullptr},
     };
+#endif
+#if defined(BOREALIS_USE_OPENGL)
+    GLint default_framebuffer = 0;
+    mpv_opengl_fbo opengl_fbo{};
+    int flip_y{1};
+    mpv_render_param opengl_params[4] = {
+        {MPV_RENDER_PARAM_OPENGL_FBO, &opengl_fbo},
+        {MPV_RENDER_PARAM_FLIP_Y, &flip_y},
+        {MPV_RENDER_PARAM_BLOCK_FOR_TARGET_TIME, &block_for_target_time},
+        {MPV_RENDER_PARAM_INVALID, nullptr},
+    };
+#endif
+#endif
+#if defined(MPV_RENDER_TICKING)
+    std::atomic<bool> render_pending{false};
+    MPVRenderTicking renderTicking{this};
 #endif
 
     // MPV 内部事件，传递内容为: 事件类型

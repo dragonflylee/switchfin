@@ -22,38 +22,37 @@ static inline void check_error(int status) {
 }
 
 #ifndef MPV_SW_RENDER
-#ifdef BOREALIS_USE_D3D11
-#include <borealis/platforms/driver/d3d11.hpp>
-extern std::unique_ptr<brls::D3D11Context> D3D11_CONTEXT;
-#elif defined(BOREALIS_USE_DEKO3D)
+#if defined(BOREALIS_USE_DEKO3D)
 #include <borealis/platforms/switch/switch_video.hpp>
 #elif defined(BOREALIS_USE_GXM)
 #include <borealis/platforms/psv/psv_video.hpp>
 #include <borealis/extern/nanovg/nanovg_gxm.h>
 #else
+#ifdef BOREALIS_USE_D3D11
+#include <borealis/platforms/driver/d3d11.hpp>
+#endif
 #ifdef __SDL2__
 #include <SDL2/SDL.h>
-#elif defined(__SWITCH2__)
-#include <EGL/egl.h>
-#else
+#elif defined(__GLFW__)
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
-#if defined(__PS4__) || defined(__PSV__) || defined(__SWITCH__) || defined(ANDROID)
-#elif defined(__linux__)
+#if defined(__linux__) && !defined(ANDROID)
 #define GLFW_EXPOSE_NATIVE_X11
 #define GLFW_EXPOSE_NATIVE_WAYLAND
 #include <GLFW/glfw3native.h>
 #endif
+#else
+#include <EGL/egl.h>
 #endif
 static void *get_proc_address(void *unused, const char *name) {
 #ifdef __SDL2__
     SDL_GL_GetCurrentContext();
     return (void *)SDL_GL_GetProcAddress(name);
-#elif defined(__SWITCH2__)
-    return (void *)eglGetProcAddress(name);
-#else
+#elif defined(__GLFW__)
     glfwGetCurrentContext();
     return (void *)glfwGetProcAddress(name);
+#else
+    return (void *)eglGetProcAddress(name);
 #endif
 }
 #endif
@@ -90,25 +89,65 @@ static void deleteSurfaceObj() {
 }
 #endif
 
+#if defined(MPV_RENDER_TICKING)
+bool MPVRenderTicking::onUpdate(brls::Time delta) {
+    // While paused the FBO already holds the frame, so don't spend a full
+    // render on every redraw request. Still render at most every 100 ms: a seek
+    // while paused needs its new frame, and mpv's VO gives up waiting after
+    // 200 ms.
+    if (core->isPaused()) {
+        pausedElapsed += delta;
+        if (pausedElapsed < 100) return true;
+    }
+    pausedElapsed = 0;
+    core->renderPendingFrame();
+    return true;
+}
+
+void MPVCore::renderPendingFrame() {
+    if (!mpv_context || !render_pending.exchange(false)) return;
+    uint64_t flags = mpv_render_context_update(mpv_context);
+    if (flags & MPV_RENDER_UPDATE_FRAME) {
+        if (!pixels) return;
+        mpv_render_context_render(mpv_context, mpv_params);
+        mpv_render_context_report_swap(mpv_context);
+    }
+}
+#endif
+
 void MPVCore::on_update(void *self) {
+#if defined(MPV_RENDER_TICKING)
+    // Called from an mpv thread: only flag it, MPVRenderTicking renders on the
+    // main thread before the next UI frame.
+    reinterpret_cast<MPVCore *>(self)->render_pending = true;
+#elif defined(MPV_SW_RENDER)
+    // SW 在回调中直接渲染，必须调用 update()。
     MPVCore *mpv = reinterpret_cast<MPVCore *>(self);
     brls::sync([mpv]() {
         if (!mpv->mpv_context) return;
         uint64_t flags = mpv_render_context_update(mpv->mpv_context);
-#if defined(MPV_SW_RENDER) || defined(BOREALIS_USE_GXM)
         if (flags & MPV_RENDER_UPDATE_FRAME) {
-#ifdef BOREALIS_USE_GXM
-            // FBO alloc can fail under GPU-memory pressure (init() leaves
-            // render_target null): skip the render, mpv keeps decoding audio.
-            if (!mpv->mpv_fbo.render_target) return;
-#endif
+            if (!mpv->pixels) return;
             mpv_render_context_render(mpv->mpv_context, mpv->mpv_params);
             mpv_render_context_report_swap(mpv->mpv_context);
         }
-#else
-        (void)flags;
-#endif
     });
+#elif defined(BOREALIS_USE_GXM)
+    MPVCore *mpv = reinterpret_cast<MPVCore *>(self);
+    brls::sync([mpv]() {
+        if (!mpv->mpv_context) return;
+        uint64_t flags = mpv_render_context_update(mpv->mpv_context);
+        if (flags & MPV_RENDER_UPDATE_FRAME) {
+            // FBO alloc can fail under GPU-memory pressure (init() leaves
+            // render_target null): skip the render, mpv keeps decoding audio.
+            if (!mpv->mpv_fbo.render_target) return;
+            mpv_render_context_render(mpv->mpv_context, mpv->mpv_params);
+            mpv_render_context_report_swap(mpv->mpv_context);
+        }
+    });
+#else
+    (void)self;
+#endif
 }
 
 void MPVCore::on_wakeup(void *self) {
@@ -311,13 +350,6 @@ void MPVCore::init() {
         {MPV_RENDER_PARAM_API_TYPE, const_cast<char *>(MPV_RENDER_API_TYPE_SW)},
         {MPV_RENDER_PARAM_INVALID, nullptr},
     };
-#elif defined(BOREALIS_USE_D3D11)
-    mpv_dxgi_init_params init_params{D3D11_CONTEXT->getDevice(), D3D11_CONTEXT->getSwapChain()};
-    mpv_render_param params[] = {
-        {MPV_RENDER_PARAM_API_TYPE, const_cast<char *>(MPV_RENDER_API_TYPE_DXGI)},
-        {MPV_RENDER_PARAM_DXGI_INIT_PARAMS, &init_params},
-        {MPV_RENDER_PARAM_INVALID, nullptr},
-    };
 #elif defined(BOREALIS_USE_DEKO3D)
     auto videoContext = dynamic_cast<brls::SwitchVideoContext *>(brls::Application::getPlatform()->getVideoContext());
     mpv_deko3d_init_params deko_init_params{videoContext->getDeko3dDevice()};
@@ -395,8 +427,12 @@ void MPVCore::init() {
         }
     }
 #else
+    auto *videoRender = brls::Application::getPlatform()->getVideoContext()->getRender();
+    const brls::RenderAPI api = videoRender ? videoRender->getAPI() : brls::RenderAPI::OPENGL;
+    mpv_render_param *params = nullptr;
+#ifdef BOREALIS_USE_OPENGL
     mpv_opengl_init_params gl_init_params{get_proc_address, nullptr};
-    mpv_render_param params[] = {
+    mpv_render_param opengl_init[] = {
         {MPV_RENDER_PARAM_API_TYPE, const_cast<char *>(MPV_RENDER_API_TYPE_OPENGL)},
         {MPV_RENDER_PARAM_OPENGL_INIT_PARAMS, &gl_init_params},
 #if defined(GLFW_EXPOSE_NATIVE_X11)
@@ -407,6 +443,34 @@ void MPVCore::init() {
 #endif
         {MPV_RENDER_PARAM_INVALID, nullptr},
     };
+    if (api == brls::RenderAPI::OPENGL) {
+        glGetIntegerv(GL_FRAMEBUFFER_BINDING, &default_framebuffer);
+        glBindFramebuffer(GL_FRAMEBUFFER, default_framebuffer);
+        opengl_fbo.fbo = default_framebuffer;
+        mpv_params     = opengl_params;
+        params         = opengl_init;
+    }
+#endif
+#ifdef BOREALIS_USE_D3D11
+    mpv_d3d11_init_params d3d11_init{nullptr};
+    mpv_render_param d3d11_init_params[] = {
+        {MPV_RENDER_PARAM_API_TYPE, const_cast<char *>(MPV_RENDER_API_TYPE_D3D11)},
+        {MPV_RENDER_PARAM_D3D11_INIT_PARAMS, &d3d11_init},
+#if MPV_CLIENT_API_VERSION >= MPV_MAKE_VERSION(2, 7)
+        {MPV_RENDER_PARAM_RENDERER, const_cast<char *>(renderer)},
+#endif
+        {MPV_RENDER_PARAM_INVALID, nullptr},
+    };
+    if (api == brls::RenderAPI::D3D11) {
+        d3d11_init.device = dynamic_cast<brls::D3D11Render *>(videoRender)->getDevice();
+        params         = d3d11_init_params;
+        mpv_params     = d3d11_params;
+    }
+#endif
+    if (!params || !mpv_params) {
+        mpv_terminate_destroy(mpv);
+        brls::fatal("no compatible mpv render backend in this build");
+    }
 #endif
 
 #ifndef ANDROID
@@ -439,6 +503,11 @@ void MPVCore::init() {
     // set render callback
     mpv_render_context_set_update_callback(mpv_context, on_update, this);
 #endif
+#if defined(MPV_RENDER_TICKING)
+    // clean() may have left a stale request from the previous context.
+    render_pending = false;
+    renderTicking.start();
+#endif
 
     focusSubscription = brls::Application::getWindowFocusChangedEvent()->subscribe([this](bool focus) {
         // Music (audio-only, VO disabled) keeps playing in the background: don't
@@ -465,13 +534,6 @@ void MPVCore::init() {
         // from the new Application::windowWidth/Height here.
         setFrameSize(this->rect);
     });
-
-#if defined(BOREALIS_USE_OPENGL) && !defined(MPV_SW_RENDER)
-    // Get default framebuffer
-    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &default_framebuffer);
-    glBindFramebuffer(GL_FRAMEBUFFER, default_framebuffer);
-    mpv_fbo.fbo = default_framebuffer;
-#endif
 }
 
 #ifdef __PS4__
@@ -495,6 +557,10 @@ void MPVCore::clean() {
     while (usb_escapes > 0) releaseUsbEscape();
 #endif
     brls::Logger::info("trying free mpv context");
+#if defined(MPV_RENDER_TICKING)
+    renderTicking.stop();
+    render_pending = false;
+#endif
     if (this->mpv_context) {
         mpv_render_context_free(this->mpv_context);
         this->mpv_context = nullptr;
@@ -506,6 +572,23 @@ void MPVCore::clean() {
         // mpv_destroy(this->mpv);
         this->mpv = nullptr;
     }
+#ifdef BOREALIS_USE_D3D11
+    auto *videoRender = brls::Application::getPlatform()->getVideoContext()->getRender();
+    if (videoRender && videoRender->getAPI() == brls::RenderAPI::D3D11) {
+        auto *d3dRender = dynamic_cast<brls::D3D11Render *>(videoRender);
+        // mpv 销毁时会对共享的 device context 调用 ClearState()，清空 render target 与 viewport。
+        // 重新绑定 render target，并恢复 viewport（否则要等窗口 resize 才恢复 ）。
+        d3dRender->beginFrame();
+        ID3D11DeviceContext *ctx = nullptr;
+        d3dRender->getDevice()->GetImmediateContext(&ctx);
+        if (ctx) {
+            D3D11_VIEWPORT vp = {0, 0, (float)brls::Application::windowWidth,
+                (float)brls::Application::windowHeight, 0, 1};
+            ctx->RSSetViewports(1, &vp);
+            ctx->Release();
+        }
+    }
+#endif
 #ifdef ANDROID
     deleteSurfaceObj();
 #endif
@@ -583,15 +666,19 @@ void MPVCore::setFrameSize(brls::Rect area) {
     // but mpvRenderContextRender(...) will call functions similar to beginFrame() and endFrame() to draw content to FBO,
     // and that will cause error in GXM, so call in brls::sync to make the mpv drawing calls outside the brls::Application::frame().
     brls::sync([this]() {
+        if (!this->mpv_context) return;
         // no FBO (GPU OOM at init): nothing to render into
         if (!this->mpv_fbo.render_target) return;
         mpv_render_context_render(this->mpv_context, mpv_params);
         mpv_render_context_report_swap(this->mpv_context);
     });
-#elif !defined(BOREALIS_USE_D3D11)
-    // Using default framebuffer
+#elif defined(BOREALIS_USE_DEKO3D)
     this->mpv_fbo.w = brls::Application::windowWidth;
     this->mpv_fbo.h = brls::Application::windowHeight;
+#elif defined(BOREALIS_USE_OPENGL)
+    // Using default framebuffer
+    this->opengl_fbo.w = brls::Application::windowWidth;
+    this->opengl_fbo.h = brls::Application::windowHeight;
 #endif
 }
 
@@ -640,7 +727,11 @@ void MPVCore::draw(brls::Rect area, float alpha) {
 #else
     // 只在非透明时绘制视频，可以避免退出页面时视频画面残留
     if (alpha >= 1 && !this->video_stopped) {
-#ifdef BOREALIS_USE_DEKO3D
+#ifdef BOREALIS_USE_D3D11
+        brls::D3D11Render *d3d11Render =
+            dynamic_cast<brls::D3D11Render *>(brls::Application::getPlatform()->getVideoContext()->getRender());
+        if (d3d11Render) d3d11_fbo.tex = d3d11Render->getBackBuffer();
+#elif defined(BOREALIS_USE_DEKO3D)
         static auto videoContext =
             dynamic_cast<brls::SwitchVideoContext *>(brls::Application::getPlatform()->getVideoContext());
         this->mpv_fbo.tex = videoContext->getFramebuffer();
@@ -650,12 +741,18 @@ void MPVCore::draw(brls::Rect area, float alpha) {
         // 绘制视频
         mpv_render_context_render(this->mpv_context, mpv_params);
 #ifdef BOREALIS_USE_D3D11
-        D3D11_CONTEXT->beginFrame();
+        if (d3d11Render) d3d11Render->beginFrame();
+#endif
+#ifdef BOREALIS_USE_OPENGL
+#ifdef BOREALIS_USE_D3D11
+        else
+#endif
+        {
+            glBindFramebuffer(GL_FRAMEBUFFER, default_framebuffer);
+            glViewport(0, 0, brls::Application::windowWidth, brls::Application::windowHeight);
+        }
 #elif defined(BOREALIS_USE_DEKO3D)
         videoContext->queueWaitFence(&doneFence);
-#elif defined(BOREALIS_USE_OPENGL)
-        glBindFramebuffer(GL_FRAMEBUFFER, default_framebuffer);
-        glViewport(0, 0, brls::Application::windowWidth, brls::Application::windowHeight);
 #endif
         mpv_render_context_report_swap(this->mpv_context);
     }

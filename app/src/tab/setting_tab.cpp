@@ -261,8 +261,8 @@ void SettingTab::onCreate() {
         });
 
     selectorVSync->init("main/setting/ui/vsync"_i18n, {"hints/off"_i18n, "hints/on"_i18n, "1/2", "1/3", "1/4"},
-        VideoContext::swapInterval, [&conf](int selected) {
-            if (selected == VideoContext::swapInterval) return;
+        brls::VideoContext::swapInterval, [&conf](int selected) {
+            if (selected == brls::VideoContext::swapInterval) return;
             brls::Application::setSwapInterval(selected);
             conf.setItem(AppConfig::SWAP_INTERVAL, selected);
         });
@@ -329,7 +329,7 @@ void SettingTab::onCreate() {
 #if (defined(__APPLE__) || defined(__linux__) || defined(_WIN32)) && !defined(ANDROID) && !defined(TRIMUI)
     btnFullscreen->init(
         "main/setting/others/fullscreen"_i18n, conf.getItem(AppConfig::FULLSCREEN, false), [](bool value) {
-            VideoContext::FULLSCREEN = value;
+            brls::VideoContext::FULLSCREEN = value;
             AppConfig::instance().setItem(AppConfig::FULLSCREEN, value);
             brls::Application::getPlatform()->getVideoContext()->fullScreen(value);
         });
