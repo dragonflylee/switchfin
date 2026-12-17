@@ -53,7 +53,14 @@ bool Ums::unmount(const Device &dev) {
 
 #else
 
-#if defined(__PSV__)
+#if defined(__SWITCH__)
+
+int Ums::init() {
+    this->devices.push_back({.id = -1, .name = "SD Card", .mount = "sdmc:"});
+    return 0;
+}
+
+#elif defined(__PSV__)
 
 int Ums::init() {
     this->devices.push_back(Device{.id = -1, .name = "Memory Stock", .mount = "ux0:/data"});
