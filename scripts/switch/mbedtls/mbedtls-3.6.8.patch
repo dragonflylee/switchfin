@@ -1,8 +1,8 @@
 diff --git a/include/mbedtls/mbedtls_config.h b/include/mbedtls/mbedtls_config.h
-index f684347519..d4364efdcd 100644
+index 6df0ba3..384f519 100644
 --- a/include/mbedtls/mbedtls_config.h
 +++ b/include/mbedtls/mbedtls_config.h
-@@ -540,8 +540,10 @@
+@@ -540,7 +540,9 @@
   *
   * Uncomment to use your own hardware entropy collector.
   */
@@ -13,8 +13,7 @@ index f684347519..d4364efdcd 100644
  
  /**
   * \def MBEDTLS_AES_ROM_TABLES
-
-@@ -1222,8 +1224,10 @@
+@@ -1231,7 +1233,9 @@
   *
   * Uncomment this macro to disable the built-in platform entropy functions.
   */
@@ -25,25 +24,43 @@ index f684347519..d4364efdcd 100644
  
  /**
   * \def MBEDTLS_ENTROPY_FORCE_SHA256
-
-@@ -1547,8 +1551,10 @@
+@@ -1546,7 +1550,9 @@
   *
   * Enable the checkup functions (*_self_test).
   */
--#define MBEDTLS_SELF_TEST
 +#if !defined(__SWITCH__)
-+#define MBEDTLS_SELF_TEST
+ #define MBEDTLS_SELF_TEST
 +#endif
  
  /**
   * \def MBEDTLS_SHA256_SMALLER
-
+@@ -2204,7 +2210,9 @@
+  *
+  * Uncomment this to enable pthread mutexes.
+  */
+-//#define MBEDTLS_THREADING_PTHREAD
++#if defined(__SWITCH__)
++#define MBEDTLS_THREADING_PTHREAD
++#endif
+ 
+ /**
+  * \def MBEDTLS_USE_PSA_CRYPTO
+@@ -3795,7 +3803,9 @@
+  *
+  * Enable this layer to allow use of mutexes within Mbed TLS
+  */
+-//#define MBEDTLS_THREADING_C
++#if defined(__SWITCH__)
++#define MBEDTLS_THREADING_C
++#endif
+ 
+ /**
+  * \def MBEDTLS_TIMING_C
 diff --git a/library/common.h b/library/common.h
-index 1f59b32426..95db1ed4d9 100644
+index 1f59b32..95db1ed 100644
 --- a/library/common.h
 +++ b/library/common.h
-@@ -38,6 +38,7 @@
- #elif defined(unix) || defined(__unix) || defined(__unix__) ||    \
+@@ -40,6 +40,7 @@
      (defined(__APPLE__) && defined(__MACH__)) ||                  \
      defined(__HAIKU__) ||                                         \
      defined(__midipix__) ||                                       \
@@ -51,8 +68,8 @@ index 1f59b32426..95db1ed4d9 100644
      /* Add other Unix-like platform indicators here ^^^^ */ 0
  /* defined(MBEDTLS_PLATFORM_IS_UNIXLIKE) ==> we can include <unistd.h> */
  #define MBEDTLS_PLATFORM_IS_UNIXLIKE
-
 diff --git a/library/entropy_poll.c b/library/entropy_poll.c
+index 9ece5bb..91c5064 100644
 --- a/library/entropy_poll.c
 +++ b/library/entropy_poll.c
 @@ -31,7 +31,8 @@
@@ -65,43 +82,32 @@ diff --git a/library/entropy_poll.c b/library/entropy_poll.c
  #error \
      "Platform entropy sources only work on Unix and Windows, see MBEDTLS_NO_PLATFORM_ENTROPY in mbedtls_config.h"
  #endif
-@@ -213,6 +214,45 @@
+@@ -213,6 +214,34 @@ int mbedtls_platform_entropy_poll(void *data,
  #endif /* _WIN32 && !EFIX64 && !EFI32 */
  #endif /* !MBEDTLS_NO_PLATFORM_ENTROPY */
  
 +#if defined(__SWITCH__)
 +#include <switch.h>
 +
-+/*
-+ * Nintendo Switch has no /dev/urandom; the RNG comes from the csrng service.
-+ * Nothing else initialises it for us, so do it on first use. If the service is
-+ * unavailable (e.g. applet mode) fall back to svcGetSystemTick() so the
-+ * accumulator still gets its "2 bytes data + 64 bytes output" instead of
-+ * feeding uninitialised memory into the hash.
-+ */
++/* No /dev/urandom on Switch: use the csrng service. */
 +int mbedtls_hardware_poll( void *data,
 +                           unsigned char *output, size_t len, size_t *olen )
 +{
-+    static bool csrng_ready = false;
++    Result rc;
 +    (void)(data);
 +
-+    if( !csrng_ready )
-+        csrng_ready = R_SUCCEEDED( csrngInitialize() );
++    if( olen )
++        *olen = 0;
 +
-+    if( csrng_ready && R_SUCCEEDED( csrngGetRandomBytes( output, len ) ) )
-+    {
-+        if( olen )
-+            *olen = len;
-+        return( 0 );
-+    }
++    rc = csrngInitialize();
++    if( R_FAILED( rc ) )
++        return( -1 );
 +
-+    for( size_t i = 0; i < len; i++ )
-+    {
-+        static unsigned long long state = 0x9E3779B97F4A7C15ULL;
-+        state = state * 6364136223846793005ULL + 1442695040888963407ULL;
-+        output[i] = (unsigned char)( ( state >> 32 ) ^ svcGetSystemTick() ^
-+                                     ( ( unsigned long long )i * 2654435761U ) );
-+    }
++    rc = csrngGetRandomBytes( output, len );
++    csrngExit();
++    if( R_FAILED( rc ) )
++        return( -1 );
++
 +    if( olen )
 +        *olen = len;
 +    return( 0 );
@@ -111,19 +117,19 @@ diff --git a/library/entropy_poll.c b/library/entropy_poll.c
  #if defined(MBEDTLS_ENTROPY_NV_SEED)
  int mbedtls_nv_seed_poll(void *data,
                           unsigned char *output, size_t len, size_t *olen)
-
 diff --git a/library/net_sockets.c b/library/net_sockets.c
+index c919f6f..8a1986d 100644
 --- a/library/net_sockets.c
 +++ b/library/net_sockets.c
-@@ -406,12 +406,14 @@
+@@ -404,6 +404,7 @@ int mbedtls_net_accept(mbedtls_net_context *bind_ctx,
+             }
+ 
              memcpy(client_ip, &addr4->sin_addr.s_addr, *cip_len);
 +#ifndef __SWITCH__
          } else {
              struct sockaddr_in6 *addr6 = (struct sockaddr_in6 *) &client_addr;
              *cip_len = sizeof(addr6->sin6_addr.s6_addr);
- 
-             if (buf_size < *cip_len) {
-                 return MBEDTLS_ERR_NET_BUFFER_TOO_SMALL;
+@@ -413,6 +414,7 @@ int mbedtls_net_accept(mbedtls_net_context *bind_ctx,
              }
  
              memcpy(client_ip, &addr6->sin6_addr.s6_addr, *cip_len);
@@ -131,13 +137,11 @@ diff --git a/library/net_sockets.c b/library/net_sockets.c
          }
      }
  
-     return 0;
- }
-
 diff --git a/library/platform_util.c b/library/platform_util.c
+index 1cab42f..245e019 100644
 --- a/library/platform_util.c
 +++ b/library/platform_util.c
-@@ -219,7 +219,8 @@
+@@ -219,7 +219,8 @@ void (*mbedtls_test_hook_test_fail)(const char *, int, const char *);
  #include <unistd.h>
  #endif
  

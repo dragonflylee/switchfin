@@ -7,7 +7,6 @@ pkgname=(
   switch-${pkgbasename}
   switch-${pkgbasename}-deko3d
 )
-provides=(switch-${pkgbasename})
 pkgver=0.36.0
 pkgrel=5
 pkgdesc='Command line video player (library only)'
@@ -43,12 +42,12 @@ build() {
 }
 
 package_switch-libmpv() {
-  conflicts=(switch-${pkgbasename}-deko3d)
   DESTDIR="$pkgdir" meson install -C build
 }
 
 package_switch-libmpv-deko3d() {
   depends=('switch-libjpeg-turbo' 'switch-libass' 'switch-ffmpeg' 'deko3d' 'libuam')
+  provides=(switch-${pkgbasename})
   conflicts=(switch-${pkgbasename})
   DESTDIR="$pkgdir" meson install -C build-deko3d
 }

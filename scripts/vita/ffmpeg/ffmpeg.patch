@@ -189,7 +189,7 @@ index 0000000000..95f2393496
 +```
 \ No newline at end of file
 diff --git a/configure b/configure
-index b6616f00b6..9dfa7c97d7 100755
+index b6616f00b6..1f76eb42c4 100755
 --- a/configure
 +++ b/configure
 @@ -349,6 +349,7 @@ External library support:
@@ -252,8 +252,8 @@ index b6616f00b6..9dfa7c97d7 100755
      none)
          ;;
 +    vita)
-+        add_cflags -ftree-vectorize -fomit-frame-pointer -ffast-math -D_BSD_SOURCE
-+        add_cppflags -ftree-vectorize -fomit-frame-pointer -ffast-math -fno-exceptions -D_BSD_SOURCE
++        add_cflags -ftree-vectorize -fomit-frame-pointer -ffast-math
++        add_cppflags -D_BSD_SOURCE
 +        add_ldflags -Wl,-q
 +        disable runtime_cpudetect
 +        ;;
@@ -782,10 +782,10 @@ index 0000000000..9c845aac85
 +FFVITA_DEC(mp3, AV_CODEC_ID_MP3)
 diff --git a/libavcodec/vitadec_video.c b/libavcodec/vitadec_video.c
 new file mode 100644
-index 0000000000..988f884f8c
+index 0000000000..87197a06ec
 --- /dev/null
 +++ b/libavcodec/vitadec_video.c
-@@ -0,0 +1,1082 @@
+@@ -0,0 +1,1080 @@
 +#include <stdbool.h>
 +#include <stdint.h>
 +#include <stdlib.h>
@@ -814,7 +814,7 @@ index 0000000000..988f884f8c
 +
 +// non-exported internal API
 +
-+typedef struct SceVideodecCtrl{
++typedef struct SceVideodecCtrl {
 +    SceAvcdecBuf memBuf;
 +    SceUID memBufUid;
 +    SceUIntVAddr vaContext;
@@ -861,8 +861,6 @@ index 0000000000..988f884f8c
 +#define VITA_DECODE_MEM_BLOCK_NAME              "ffmpeg_vdec"
 +#define VITA_DECODE_MEM_BLOCK_TYPE              SCE_KERNEL_MEMBLOCK_TYPE_USER_CDRAM_RW
 +#define VITA_DECODE_MEM_BLOCK_SIZE_ALIGN        (256 * 1024)
-+// #define VITA_DECODE_MEM_BLOCK_TYPE              SCE_KERNEL_MEMBLOCK_TYPE_USER_MAIN_PHYCONT_NC_RW
-+// #define VITA_DECODE_MEM_BLOCK_SIZE_ALIGN        (1024 * 1024)
 +#define VITA_DECODE_TIMESTAMP_UNIT_BASE         (90 * 1000)
 +#define VITA_DECODE_TIMESTAMP_VOID              (0xffffffff)
 +

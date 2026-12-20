@@ -1,18 +1,18 @@
 pkgname=ffmpeg
-pkgver=n6.0
+pkgver=6.0
 pkgrel=3
 url="https://ffmpeg.org/"
-source=("${pkgname}-${pkgver}.tar.gz::https://github.com/FFmpeg/FFmpeg/archive/${pkgver}.tar.gz" "ffmpeg.patch")
-sha256sums=('SKIP' 'SKIP')
-depends=('mbedtls' 'libass')
+source=("https://ffmpeg.org/releases/ffmpeg-${pkgver}.tar.xz" "ffmpeg.patch")
+sha256sums=('57be87c22d9b49c112b6d24bc67d42508660e6b718b3db89c44e47e289137082' 'SKIP')
+depends=('mbedtls' 'zlib' 'bzip2')
 
 prepare() {
-  cd FFmpeg-${pkgver}
+  cd ffmpeg-${pkgver}
   patch --strip=1 --input=${srcdir}/ffmpeg.patch
 }
 
 build() {
-  cd FFmpeg-${pkgver}
+  cd ffmpeg-${pkgver}
   ./configure --prefix=$prefix \
         --enable-vita \
         --target-os=vita \
@@ -21,7 +21,7 @@ build() {
         --disable-armv5te \
         --cross-prefix=$VITASDK/bin/arm-vita-eabi- \
         --extra-cflags="-Wno-error=incompatible-pointer-types" \
-        --extra-ldflags="-L$VITASDK/lib" \
+        --extra-ldflags="-L$VITASDK/lib -pthread" \
         --disable-shared \
         --enable-static \
         --disable-programs \
@@ -45,16 +45,19 @@ build() {
         --disable-sdl2 \
         --disable-xlib \
         --disable-avdevice \
-        --enable-libass \
+        --enable-zlib --enable-bzlib \
         --enable-mbedtls --enable-version3 \
         --enable-pthreads
 
   sed 's/#define HAVE_GETADDRINFO 1/#define HAVE_GETADDRINFO 0/g' -i config.h
 
-  make -j12
+  make -j$(nproc)
 }
 
 package () {
-  cd FFmpeg-${pkgver}
+  cd ffmpeg-${pkgver}
   make DESTDIR=$pkgdir install
+
+  # remove examples
+  rm -r "${pkgdir}"$prefix/share
 }
