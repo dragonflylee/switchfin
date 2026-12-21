@@ -1,198 +1,8 @@
-diff --git a/.github/README.md b/.github/README.md
-new file mode 120000
-index 0000000000..219101821f
---- /dev/null
-+++ b/.github/README.md
-@@ -0,0 +1 @@
-+../README-vita.md
-\ No newline at end of file
-diff --git a/README-vita.md b/README-vita.md
-new file mode 100644
-index 0000000000..95f2393496
---- /dev/null
-+++ b/README-vita.md
-@@ -0,0 +1,175 @@
-+FFmpeg-vita
-+=============
-+
-+A simple FFmpeg port for PS Vita, creating compatible decoders implemented by SCE hardware-accelerated codec APIs.
-+
-+
-+## New configure options
-+
-+* `--enable-vita` enables vita hardware decoders, which should be selected explicitly in the decoder list.
-+
-+* `--target-os=vita` setups everything needed for vita builds, like cross-compiling and flags.
-+
-+
-+## New hardware decoders
-+
-+* `aac_vita` supports common sample rates and channels.
-+
-+* `mp3_vita` supports common sample rates and channels.
-+
-+* `h264_vita` supports resolutions up to 1080P and various output formats listed below.
-+
-+
-+
-+## H264 direct rendering
-+
-+To create VRAM-backed frame, a custom buffer allocator is necessary.
-+```c
-+struct dr_format_spec {
-+    enum AVPixelFormat ff_format;
-+    SceGxmTextureFormat sce_format;
-+    uint32_t alignment_pitch;
-+};
-+
-+static const struct dr_format_spec dr_format_spec_list[] = {
-+    { AV_PIX_FMT_RGBA, SCE_GXM_TEXTURE_FORMAT_U8U8U8U8_ABGR, 16 },
-+    { AV_PIX_FMT_BGR565LE, SCE_GXM_TEXTURE_FORMAT_U5U6U5_BGR, 16 },
-+    { AV_PIX_FMT_BGR555LE, SCE_GXM_TEXTURE_FORMAT_U1U5U5U5_ABGR, 16 },
-+    { AV_PIX_FMT_YUV420P, SCE_GXM_TEXTURE_FORMAT_YUV420P3_CSC0, 32 },
-+    { AV_PIX_FMT_NV12, SCE_GXM_TEXTURE_FORMAT_YVU420P2_CSC0, 16 },
-+};
-+
-+static const struct dr_format_spec *get_dr_format_spec(enum AVPixelFormat fmt)
-+{
-+    for (int i = 0; i < FF_ARRAY_ELEMS(dr_format_spec_list); i++) {
-+        if (dr_format_spec_list[i].ff_format == fmt)
-+            return &dr_format_spec_list[i];
-+    }
-+    return NULL;
-+}
-+
-+static void vram_free(void *opaque, uint8_t *data)
-+{
-+    SceUID mb = (intptr_t) opaque;
-+    sceKernelFreeMemBlock(mb);
-+}
-+
-+static bool vram_alloc(int *size, SceUID *mb, void **ptr)
-+{
-+    *size = FFALIGN(*size, 256 * 1024);
-+    SceUID m = sceKernelAllocMemBlock("gpu_mem",
-+                                      SCE_KERNEL_MEMBLOCK_TYPE_USER_CDRAM_RW,
-+                                      *size, NULL);
-+    if (m < 0)
-+        return false;
-+
-+    void *p = NULL;
-+    if (sceKernelGetMemBlockBase(m, &p) != 0)
-+        return false;
-+
-+    *mb = m;
-+    *ptr = p;
-+    return true;
-+}
-+
-+static int get_buffer2_direct(AVCodecContext *avctx, AVFrame *pic, int flags)
-+{
-+    const struct dr_format_spec *spec = get_dr_format_spec(pic->format);
-+    if (!spec)
-+        return AVERROR_UNKNOWN;
-+    
-+    // conform to the memory layout of the decoder output
-+    int width = FFMAX(FFALIGN(pic->width, 16), 64);
-+    int height = FFMAX(FFALIGN(pic->height, 16), 64);
-+    int pitch = FFALIGN(width, spec->alignment_pitch);
-+    
-+    // for simplicity's sake I do not use memory pool, which is more efficient
-+    SceUID mb = 0;
-+    void *vram = NULL;
-+    int size = av_image_get_buffer_size(pic->format, pitch, height, 1);
-+    if (!vram_alloc(&size, &mb, &vram))
-+        return AVERROR_UNKNOWN;
-+
-+    pic->buf[0] = av_buffer_create(vram, size, vram_free, (void*) mb, 0);
-+    av_image_fill_arrays(pic->data, pic->linesize, vram, pic->format, pitch, height, 1);
-+    return 0;
-+}
-+```
-+
-+Set the option and the allocator if using the corresponding decoder.
-+```c
-+if (codec->id == AV_CODEC_ID_H264 && strncmp(codec->name, "h264_vita", 9) == 0) {
-+    av_dict_set(opts, "vita_h264_dr", "1", 0);
-+    ctx->get_buffer2 = get_buffer2_direct;
-+}
-+```
-+
-+Bundle the hollow texture and the decoded frame together.
-+```c
-+struct dr_texture {
-+    vita2d_texture impl;
-+    AVFrame frame;
-+};
-+
-+static struct dr_texture *dr_texture_alloc()
-+{
-+    struct dr_texture *tex = malloc(sizeof(struct dr_texture));
-+    memset(tex, 0, sizeof(struct dr_texture));
-+    av_frame_unref(&tex->frame);
-+    return tex;
-+}
-+
-+static void dr_texture_free(struct dr_texture **p_tex)
-+{
-+    if (!p_tex || !(*p_tex))
-+        return;
-+
-+    dr_texture_detach(*p_tex);
-+    free(*p_tex);
-+    *p_tex = NULL;
-+}
-+```
-+
-+VRAM should be locked when being attached.
-+```c
-+static void dr_texture_attach(struct dr_texture *tex, AVFrame *frame)
-+{
-+    const struct dr_format_spec *spec = get_dr_format_spec(frame->format);
-+    if (!spec)
-+        return;
-+
-+    AVBufferRef *buf = frame->buf[0];
-+    if (!buf)
-+        return;
-+
-+    // the aligned size is larger than the actual one
-+    int width = FFMAX(FFALIGN(frame->width, 16), 64);
-+    int height = FFMAX(FFALIGN(frame->height, 16), 64);
-+
-+    sceGxmMapMemory(buf->data, buf->size, SCE_GXM_MEMORY_ATTRIB_READ);
-+    sceGxmTextureInitLinear(&tex->impl.gxm_tex, buf->data, spec->sce_format, width, height, 0);
-+    av_frame_unref(&tex->frame);
-+    av_frame_move_ref(&tex->frame, frame);
-+}
-+```
-+
-+Similarly, VRAM should be unlocked before being freed.
-+```c
-+
-+static void dr_texture_detach(struct dr_texture *tex)
-+{
-+    AVBufferRef *buf = tex->frame.buf[0];
-+    if (!buf)
-+        return;
-+
-+    sceGxmUnmapMemory(buf->data);
-+    av_frame_unref(&tex->frame);
-+}
-+```
-+
-+Probably, the texture should be clipped when being shown.
-+```c
-+if (tex->frame.buf[0])
-+    vita2d_draw_texture_part(&tex->impl, xxx, yyy, 0, 0, tex->frame.width, tex->frame.height);
-+
-+```
-\ No newline at end of file
 diff --git a/configure b/configure
-index b6616f00b6..1f76eb42c4 100755
+index 36ad71a999..d3bc1119ca 100755
 --- a/configure
 +++ b/configure
-@@ -349,6 +349,7 @@ External library support:
+@@ -346,6 +346,7 @@ External library support:
    --enable-omx             enable OpenMAX IL code [no]
    --enable-omx-rpi         enable OpenMAX IL code for Raspberry Pi [no]
    --enable-rkmpp           enable Rockchip Media Process Platform code [no]
@@ -200,7 +10,7 @@ index b6616f00b6..1f76eb42c4 100755
    --disable-v4l2-m2m       disable V4L2 mem2mem code [autodetect]
    --disable-vaapi          disable Video Acceleration API (mainly Unix/Intel) code [autodetect]
    --disable-vdpau          disable Nvidia Video Decode and Presentation API for Unix code [autodetect]
-@@ -1873,6 +1874,7 @@ EXTERNAL_LIBRARY_LIST="
+@@ -1914,6 +1915,7 @@ EXTERNAL_LIBRARY_LIST="
      openssl
      pocketsphinx
      vapoursynth
@@ -208,9 +18,9 @@ index b6616f00b6..1f76eb42c4 100755
  "
  
  HWACCEL_AUTODETECT_LIBRARY_LIST="
-@@ -3260,6 +3262,12 @@ av1_qsv_encoder_select="qsvenc"
- av1_qsv_encoder_deps="libvpl"
- av1_amf_encoder_deps="amf"
+@@ -3324,6 +3326,12 @@ av1_amf_encoder_deps="amf"
+ av1_vaapi_encoder_deps="VAEncPictureParameterBufferAV1"
+ av1_vaapi_encoder_select="cbs_av1 vaapi_encode"
  
 +# vita hardware decoders
 +aac_vita_decoder_deps="vita_audiodec"
@@ -221,7 +31,7 @@ index b6616f00b6..1f76eb42c4 100755
  # parsers
  aac_parser_select="adts_header mpeg4audio"
  av1_parser_select="cbs_av1"
-@@ -4235,6 +4243,15 @@ for e in $env; do
+@@ -4317,6 +4325,15 @@ for e in $env; do
      eval "export $e"
  done
  
@@ -237,7 +47,7 @@ index b6616f00b6..1f76eb42c4 100755
  if disabled autodetect; then
  
      # Unless iconv is explicitely disabled by the user, we still want to probe
-@@ -4454,6 +4471,9 @@ fi
+@@ -4548,6 +4565,9 @@ fi
  if enabled cuda_nvcc; then
      nvcc_default="nvcc"
      nvccflags_default="-gencode arch=compute_30,code=sm_30 -O2"
@@ -247,7 +57,7 @@ index b6616f00b6..1f76eb42c4 100755
  else
      nvcc_default="clang"
      nvccflags_default="--cuda-gpu-arch=sm_30 -O2"
-@@ -5733,6 +5753,12 @@ case $target_os in
+@@ -5839,6 +5859,12 @@ case $target_os in
          ;;
      none)
          ;;
@@ -260,7 +70,7 @@ index b6616f00b6..1f76eb42c4 100755
      *)
          die "Unknown OS '$target_os'."
          ;;
-@@ -6795,6 +6821,9 @@ enabled rkmpp             && { require_pkg_config rkmpp rockchip_mpp  rockchip/r
+@@ -6974,6 +7000,9 @@ enabled rkmpp             && { require_pkg_config rkmpp rockchip_mpp  rockchip/r
                                   die "ERROR: rkmpp requires --enable-libdrm"; }
                               }
  enabled vapoursynth       && require_pkg_config vapoursynth "vapoursynth-script >= 42" VSScript.h vsscript_init
@@ -271,10 +81,10 @@ index b6616f00b6..1f76eb42c4 100755
  
  if enabled gcrypt; then
 diff --git a/libavcodec/Makefile b/libavcodec/Makefile
-index 389253f5d0..ccf926110b 100644
+index 477dcc016b..a382bc3d1b 100644
 --- a/libavcodec/Makefile
 +++ b/libavcodec/Makefile
-@@ -970,6 +970,11 @@ OBJS-$(CONFIG_ADPCM_YAMAHA_DECODER)       += adpcm.o adpcm_data.o
+@@ -979,6 +979,11 @@ OBJS-$(CONFIG_ADPCM_YAMAHA_DECODER)       += adpcm.o adpcm_data.o
  OBJS-$(CONFIG_ADPCM_YAMAHA_ENCODER)       += adpcmenc.o adpcm_data.o
  OBJS-$(CONFIG_ADPCM_ZORK_DECODER)         += adpcm.o adpcm_data.o
  
@@ -287,10 +97,10 @@ index 389253f5d0..ccf926110b 100644
  OBJS-$(CONFIG_D3D11VA)                    += dxva2.o
  OBJS-$(CONFIG_DXVA2)                      += dxva2.o
 diff --git a/libavcodec/allcodecs.c b/libavcodec/allcodecs.c
-index e593ad19af..9122397e3d 100644
+index 5136a566f1..942287f083 100644
 --- a/libavcodec/allcodecs.c
 +++ b/libavcodec/allcodecs.c
-@@ -819,6 +819,11 @@ extern const FFCodec ff_libxavs2_encoder;
+@@ -825,6 +825,11 @@ extern const FFCodec ff_libxavs2_encoder;
  extern const FFCodec ff_libxvid_encoder;
  extern const FFCodec ff_libzvbi_teletext_decoder;
  
@@ -782,10 +592,10 @@ index 0000000000..9c845aac85
 +FFVITA_DEC(mp3, AV_CODEC_ID_MP3)
 diff --git a/libavcodec/vitadec_video.c b/libavcodec/vitadec_video.c
 new file mode 100644
-index 0000000000..87197a06ec
+index 0000000000..4b5dd63d2f
 --- /dev/null
 +++ b/libavcodec/vitadec_video.c
-@@ -0,0 +1,1080 @@
+@@ -0,0 +1,1082 @@
 +#include <stdbool.h>
 +#include <stdint.h>
 +#include <stdlib.h>
@@ -918,6 +728,8 @@ index 0000000000..87197a06ec
 +typedef struct VitaDecodeContextImpl {
 +    int flags;
 +    int option_dr;
++
++    int draining_errors;
 +
 +    int frame_width;
 +    int frame_height;
@@ -1214,8 +1026,7 @@ index 0000000000..87197a06ec
 +{
 +    const SPS *sps = NULL;
 +    for (int i = 0; i < MAX_SPS_COUNT; i++) {
-+        AVBufferRef *ref = ps->sps_list[i];
-+        const SPS *it = ref ? (const SPS*) ref->data : NULL;
++        const SPS *it = ps->sps_list[i];
 +        if (!it)
 +            continue;
 +
@@ -1573,6 +1384,8 @@ index 0000000000..87197a06ec
 +    ret = sceAvcdecDecodeFlush(&ctx->decoder_ctrl);
 +    if (ret)
 +        av_log(avctx, AV_LOG_ERROR, "vita_h264 flush: failed 0x%x\n", ret);
++
++    ctx->draining_errors = 0;
 +}
 +
 +static AVRational* select_time_base(AVCodecContext *avctx)
@@ -1792,9 +1605,6 @@ index 0000000000..87197a06ec
 +    if (!(codec->caps_internal & FF_CODEC_CAP_SETS_PKT_DTS))
 +        frame->pkt_dts = pkt->dts;
 +
-+    if(!avctx->has_b_frames)
-+        frame->pkt_pos = pkt->pos;
-+
 +    actual_got_frame = got_frame;
 +
 +    if (frame->flags & AV_FRAME_FLAG_DISCARD)
@@ -1805,9 +1615,11 @@ index 0000000000..87197a06ec
 +
 +    if (avci->draining && !actual_got_frame) {
 +        if (ret < 0) {
-+            int nb_errors_max = 21;
++            VitaDecodeContextImpl *ctx = get_ctx_impl(avctx);
++            int nb_errors_max = 20 + (HAVE_THREADS && avctx->active_thread_type & FF_THREAD_FRAME ?
++                                avctx->thread_count : 1);
 +
-+            if (avci->nb_draining_errors++ >= nb_errors_max) {
++            if (ctx->draining_errors++ >= nb_errors_max) {
 +                av_log(avctx, AV_LOG_ERROR, "Too many errors when draining, this is a bug. "
 +                       "Stop draining and force EOF.\n");
 +                avci->draining_done = 1;
@@ -1867,7 +1679,7 @@ index 0000000000..87197a06ec
 +    },
 +};
 diff --git a/libavformat/os_support.h b/libavformat/os_support.h
-index f2ff38e23b..c53b323fd8 100644
+index 9dec0933d9..7d6f48d89f 100644
 --- a/libavformat/os_support.h
 +++ b/libavformat/os_support.h
 @@ -95,13 +95,40 @@
@@ -1913,10 +1725,10 @@ index f2ff38e23b..c53b323fd8 100644
  
  #if defined(_WIN32)
 diff --git a/libavutil/avstring.c b/libavutil/avstring.c
-index e460b5be7f..2b3b4f2e6b 100644
+index 8823492d6f..2b69fc73d4 100644
 --- a/libavutil/avstring.c
 +++ b/libavutil/avstring.c
-@@ -266,6 +266,10 @@ const char *av_basename(const char *path)
+@@ -268,6 +268,10 @@ const char *av_basename(const char *path)
      d = strchr(path, ':');
      p = FFMAX3(p, q, d);
  #endif
@@ -1927,7 +1739,7 @@ index e460b5be7f..2b3b4f2e6b 100644
  
      if (!p)
          return path;
-@@ -277,6 +281,11 @@ const char *av_dirname(char *path)
+@@ -279,6 +283,11 @@ const char *av_dirname(char *path)
  {
      char *p = path ? strrchr(path, '/') : NULL;
  
@@ -1940,10 +1752,10 @@ index e460b5be7f..2b3b4f2e6b 100644
      char *q = path ? strrchr(path, '\\') : NULL;
      char *d = path ? strchr(path, ':')  : NULL;
 diff --git a/libavutil/cpu.c b/libavutil/cpu.c
-index 2c5f7f4958..91892dcf6f 100644
+index 1e0607d581..50bf435b66 100644
 --- a/libavutil/cpu.c
 +++ b/libavutil/cpu.c
-@@ -244,6 +244,10 @@ int av_cpu_count(void)
+@@ -247,6 +247,10 @@ int av_cpu_count(void)
      nb_cpus = sysinfo.dwNumberOfProcessors;
  #endif
  
@@ -1955,12 +1767,12 @@ index 2c5f7f4958..91892dcf6f 100644
          av_log(NULL, AV_LOG_DEBUG, "detected %d logical cores\n", nb_cpus);
  
 diff --git a/libavutil/pixdesc.c b/libavutil/pixdesc.c
-index 62a2ae08d9..46142e14a1 100644
+index fe790a995e..382855e220 100644
 --- a/libavutil/pixdesc.c
 +++ b/libavutil/pixdesc.c
-@@ -2717,6 +2717,30 @@ static const AVPixFmtDescriptor av_pix_fmt_descriptors[AV_PIX_FMT_NB] = {
-         .flags = AV_PIX_FMT_FLAG_RGB | AV_PIX_FMT_FLAG_FLOAT |
-                  AV_PIX_FMT_FLAG_ALPHA,
+@@ -2793,6 +2793,30 @@ static const AVPixFmtDescriptor av_pix_fmt_descriptors[AV_PIX_FMT_NB] = {
+         },
+         .flags = AV_PIX_FMT_FLAG_PLANAR,
      },
 +    [AV_PIX_FMT_VITA_NV12] = {
 +        .name = "vita_nv12",
@@ -1990,12 +1802,12 @@ index 62a2ae08d9..46142e14a1 100644
  
  static const char * const color_range_names[] = {
 diff --git a/libavutil/pixfmt.h b/libavutil/pixfmt.h
-index 37c2c79e01..261c468c39 100644
+index 995f0c63f6..72c1cd7a2c 100644
 --- a/libavutil/pixfmt.h
 +++ b/libavutil/pixfmt.h
-@@ -420,6 +420,9 @@ enum AVPixelFormat {
-     AV_PIX_FMT_RGBAF32BE,   ///< IEEE-754 single precision packed RGBA 32:32:32:32, 128bpp, RGBARGBA..., big-endian
-     AV_PIX_FMT_RGBAF32LE,   ///< IEEE-754 single precision packed RGBA 32:32:32:32, 128bpp, RGBARGBA..., little-endian
+@@ -429,6 +429,9 @@ enum AVPixelFormat {
+     AV_PIX_FMT_GBRAP14BE,  ///< planar GBR 4:4:4:4 56bpp, big-endian
+     AV_PIX_FMT_GBRAP14LE,  ///< planar GBR 4:4:4:4 56bpp, little-endian
  
 +    AV_PIX_FMT_VITA_NV12,
 +    AV_PIX_FMT_VITA_YUV420P,

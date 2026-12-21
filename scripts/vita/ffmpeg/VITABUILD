@@ -1,9 +1,9 @@
 pkgname=ffmpeg
-pkgver=6.0
-pkgrel=3
+pkgver=6.1.7
+pkgrel=1
 url="https://ffmpeg.org/"
 source=("https://ffmpeg.org/releases/ffmpeg-${pkgver}.tar.xz" "ffmpeg.patch")
-sha256sums=('57be87c22d9b49c112b6d24bc67d42508660e6b718b3db89c44e47e289137082' 'SKIP')
+sha256sums=('bda602e66efa78163a8c6d3280b984f75e680d6fe4d521761fa8d72c816e2e08' 'SKIP')
 depends=('mbedtls' 'zlib' 'bzip2')
 
 prepare() {
