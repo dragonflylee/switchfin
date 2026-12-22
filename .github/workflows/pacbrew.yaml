@@ -12,7 +12,7 @@ jobs:
   build-portlibs:
     runs-on: ubuntu-latest
     container:
-      image: xfangfang/pacbrew:250221
+      image: ghcr.io/dragonflylee/pacbrew:20261222
     steps:
     - name: Disable autocrlf
       run: git config --global core.autocrlf false
@@ -32,7 +32,7 @@ jobs:
         chown -R builder:builder scripts/ps4
         for pkg in dav1d mbedtls SDL2 ffmpeg libmpv libcurl; do
           echo building $pkg
-          su - builder -c "cd $pkg && makepkg -siCf --noconfirm"
+          su - builder -c "cd $pkg && makepkg -sciCf --noconfirm"
         done
 
     - name: Upload portlibs

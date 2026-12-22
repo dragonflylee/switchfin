@@ -12,7 +12,7 @@ jobs:
   build-portlibs:
     runs-on: ubuntu-latest
     container:
-      image: devkitpro/devkita64:20260219
+      image: ghcr.io/dragonflylee/devkita64:20261222
     env:
       GITFLAGS: --mirror --no-single-branch --depth=1
     steps:
@@ -26,20 +26,19 @@ jobs:
         apt-get update
         apt-get install -y --no-install-recommends fakeroot zstd \
           python3-mako meson bison flex autoconf automake libtool
-    - name: Build portlibs
+    - name: Build switch portlibs
       run: |
         useradd -d ${GITHUB_WORKSPACE}/scripts/switch -s /bin/bash builder
         echo 'builder ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/builder
-        dkp-pacman -R switch-mupdf switch-libmpv --noconfirm
 
         chown -R builder:builder scripts/switch
         for pkg in mbedtls libssh2 curl dav1d ffmpeg libuam; do
           echo building $pkg
-          su - builder -c "cd $pkg && dkp-makepkg -siCf --noconfirm"
+          su - builder -c "cd $pkg && dkp-makepkg -sciCf --noconfirm"
         done
-        for pkg in mpv mupdf hacbrewpack; do
+        for pkg in mpv mupdf libusbhsfs hacbrewpack; do
           echo building $pkg
-          su - builder -c "cd $pkg && dkp-makepkg -sCf --noconfirm"
+          su - builder -c "cd $pkg && dkp-makepkg -scCf --noconfirm"
         done
 
     - name: Upload portlibs

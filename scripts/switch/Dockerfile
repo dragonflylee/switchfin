@@ -1,8 +1,10 @@
-FROM devkitpro/devkita64:20241023
-RUN sed -i 's/deb.debian.org/mirrors.aliyun.com/g' /etc/apt/sources.list && apt-get update \
-   && apt-get install -y --no-install-recommends fakeroot zstd bison flex file libtool python3-pip \
-   && pip install meson && rm -rf /var/lib/apt/lists/* /usr/share/man/*
-RUN useradd --home-dir /build --create-home builder \
-   && echo 'builder ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/builder
-USER builder
-WORKDIR /build 
+# docker build --network host -t ghcr.io/dragonflylee/devkita64:20261222 .
+
+FROM devkitpro/toolchain-base
+
+RUN dkp-pacman -Syu --noconfirm && \
+    dkp-pacman -S --needed --noconfirm switch-dev && \
+    dkp-pacman -S --needed --noconfirm dkp-meson-scripts switch-libjpeg-turbo switch-libass \
+      switch-glm switch-mesa switch-libwebp switch-ntfs-3g switch-lwext4 && \
+    curl -sL https://raw.githubusercontent.com/ouncebrew/ounce-devkit/main/install.sh | bash && \
+    yes | dkp-pacman -Scc

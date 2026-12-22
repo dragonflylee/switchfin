@@ -34,9 +34,6 @@ on:
         - android
         - aur
         - deb
-      disable_builtin_nsp:
-        description: Disable builtin NSP
-        type: boolean
       disable_mupdf:
         description: Disable MuPDF
         type: boolean
@@ -102,33 +99,43 @@ jobs:
       fail-fast: false
       matrix:
         include:
-        - { driver: opengl }
-        - { driver: deko3d, cmake: "-DUSE_DEKO3D=ON", shuffix: "-deko3d" }
+        - { driver: opengl, cmake: "-DBUILTIN_NSP=ON" }
+        - { driver: deko3d, cmake: "-DBUILTIN_NSP=ON -DUSE_DEKO3D=ON", shuffix: "-deko3d" }
         driver: [opengl, deko3d]
     container:
-      image: devkitpro/devkita64:20260219
+      image: ghcr.io/dragonflylee/devkita64:20261222
     env:
       BASE_URL: https://github.com/${{ github.repository }}/releases/download/switch-portlibs
     steps:
     - uses: actions/checkout@v7
       with:
         submodules: recursive
-    - name: Update deko3d dependencies
-      if: ${{ matrix.driver == 'deko3d' }}
-      run: |   
-        dkp-pacman --noconfirm -R switch-libmpv
-        dkp-pacman --noconfirm -U $BASE_URL/libuam-master-1-any.pkg.tar.zst
     - name: Update dependencies
+      shell: bash
       run: |
-        dkp-pacman --noconfirm -U $BASE_URL/hacBrewPack-3.05-1-x86_64.pkg.tar.zst
-        for pkg in mbedtls-3.6.8-1 libssh2-1.11.1-1 dav1d-1.5.5-1 curl-8.23.0-3 ffmpeg-7.1.6-5 mupdf-1.28.6-1 libmpv${{ matrix.shuffix }}-0.36.0-5; do
-          dkp-pacman --noconfirm -U $BASE_URL/switch-${pkg}-any.pkg.tar.zst
-        done
-        git config --system --add safe.directory $GITHUB_WORKSPACE
-    - name: Build libusbhsfs
-      run: |
-        git clone https://github.com/DarkMatterCore/libusbhsfs.git -b v0.2.10 --depth=1
-        make -C libusbhsfs BUILD_TYPE=GPL install -j$(nproc)
+        files=(
+          "$BASE_URL/hacBrewPack-3.05-1-x86_64.pkg.tar.zst"
+          "$BASE_URL/switch-mbedtls-3.6.8-1-any.pkg.tar.zst"
+          "$BASE_URL/switch-libssh2-1.11.1-1-any.pkg.tar.zst"
+          "$BASE_URL/switch-libusbhsfs-0.2.10-1-any.pkg.tar.zst"
+          "$BASE_URL/switch-dav1d-1.5.5-1-any.pkg.tar.zst"
+          "$BASE_URL/switch-curl-8.23.0-3-any.pkg.tar.zst"
+          "$BASE_URL/switch-mupdf-1.28.6-1-any.pkg.tar.zst"
+        )
+        if [ "${{ matrix.driver }}" = "deko3d" ]; then
+          files+=(
+            "$BASE_URL/libuam-master-1-any.pkg.tar.zst"
+            "$BASE_URL/switch-ffmpeg-7.1.6-5-any.pkg.tar.zst"
+            "$BASE_URL/switch-libmpv-deko3d-0.36.0-5-any.pkg.tar.zst"
+          )
+        else
+          files+=(
+            "$BASE_URL/switch-ffmpeg-7.1.6-5-any.pkg.tar.zst"
+            "$BASE_URL/switch-libmpv-0.36.0-5-any.pkg.tar.zst"
+          )
+        fi
+        dkp-pacman --noconfirm -U "${files[@]}"
+        git config --system --add safe.directory "$GITHUB_WORKSPACE"
     - name: Build nro
       run: |
         cmake -B build ${{ matrix.cmake }} \
@@ -136,7 +143,6 @@ jobs:
           -DPLATFORM_SWITCH=ON \
           -DUSE_LIBUSBHSFS=ON \
           -DUSE_MUPDF=${{ inputs.disable_mupdf == 'true' && 'OFF' || 'ON' }} \
-          -DBUILTIN_NSP=${{ inputs.disable_builtin_nsp == 'true' && 'OFF' || 'ON' }} \
           -DVERSION_BUILD=${{ github.run_number }}
         make -C build Switchfin.nro -j$(nproc)
     - name: Upload nro
@@ -154,7 +160,7 @@ jobs:
     runs-on: ubuntu-latest
     if: ${{ inputs.platform == 'ps4' || github.event_name != 'workflow_dispatch' }}
     container:
-      image: xfangfang/pacbrew:250221
+      image: ghcr.io/dragonflylee/pacbrew:20261222
     env:
       BASE_URL: https://github.com/${{ github.repository }}/releases/download/pacbrew
     steps:
@@ -162,11 +168,18 @@ jobs:
       with:
         submodules: recursive
     - name: Update dependencies
+      shell: bash
       run: |
-        for pkg in mbedtls-2.28.10-2 sdl2-2.0.18-19 libcurl-8.4.0-1 dav1d-1.5.5-1 ffmpeg-7.1.6-4 libmpv-0.36.0-3; do
-          pacman --noconfirm -U $BASE_URL/ps4-openorbis-${pkg}-any.pkg.tar.gz
-        done
-        git config --system --add safe.directory $GITHUB_WORKSPACE
+        files=(
+          "$BASE_URL/ps4-openorbis-mbedtls-2.28.10-2-any.pkg.tar.gz"
+          "$BASE_URL/ps4-openorbis-sdl2-2.0.18-19-any.pkg.tar.gz"
+          "$BASE_URL/ps4-openorbis-libcurl-8.4.0-1-any.pkg.tar.gz"
+          "$BASE_URL/ps4-openorbis-dav1d-1.5.5-1-any.pkg.tar.gz"
+          "$BASE_URL/ps4-openorbis-ffmpeg-7.1.6-4-any.pkg.tar.gz"
+          "$BASE_URL/ps4-openorbis-libmpv-0.36.0-3-any.pkg.tar.gz"
+        )
+        pacman --noconfirm -U "${files[@]}"
+        git config --system --add safe.directory "$GITHUB_WORKSPACE"
     - name: Build
       env:
         OPENORBIS: /opt/pacbrew/ps4/openorbis
@@ -196,10 +209,16 @@ jobs:
     - name: Update dependencies
       env:
         BASE_URL: https://github.com/${{ github.repository }}/releases/download/vita-packages
+      shell: bash
       run: |
-        for pkg in mbedtls-3.6.8-1 curl-8.16.0-3 mupdf-1.28.6-1 ffmpeg-6.0-3 mpv-0.36.0-4; do
-          vdpm pacman --noconfirm -U $BASE_URL/${pkg}-vita.pkg.tar.xz
-        done
+        files=(
+          "$BASE_URL/mbedtls-3.6.8-1-vita.pkg.tar.xz"
+          "$BASE_URL/curl-8.16.0-3-vita.pkg.tar.xz"
+          "$BASE_URL/mupdf-1.28.6-1-vita.pkg.tar.xz"
+          "$BASE_URL/ffmpeg-6.0-3-vita.pkg.tar.xz"
+          "$BASE_URL/mpv-0.36.0-4-vita.pkg.tar.xz"
+        )
+        vdpm pacman --noconfirm -U "${files[@]}"
         git config --system --add safe.directory $GITHUB_WORKSPACE
     - name: Build
       run: |
