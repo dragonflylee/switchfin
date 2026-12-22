@@ -99,9 +99,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-        - { driver: opengl, cmake: "-DBUILTIN_NSP=ON" }
-        - { driver: deko3d, cmake: "-DBUILTIN_NSP=ON -DUSE_DEKO3D=ON", shuffix: "-deko3d" }
-        driver: [opengl, deko3d]
+        - { driver: opengl, cmake: "-DBUILTIN_NSP=ON -DUSE_LIBUSBHSFS=ON " }
+        - { driver: deko3d, cmake: "-DBUILTIN_NSP=ON -DUSE_LIBUSBHSFS=ON -DUSE_DEKO3D=ON", shuffix: "-deko3d" }
+        - { driver: drako3d, cmake: "-DPLATFORM_SWITCH2=ON -DUSE_DEKO3D=ON", shuffix: "2-drako3d" }
+        driver: [opengl, deko3d, drako3d ]
     container:
       image: ghcr.io/dragonflylee/devkita64:20261222
     env:
@@ -114,7 +115,6 @@ jobs:
       shell: bash
       run: |
         files=(
-          "$BASE_URL/hacBrewPack-3.05-1-x86_64.pkg.tar.zst"
           "$BASE_URL/switch-mbedtls-3.6.8-1-any.pkg.tar.zst"
           "$BASE_URL/switch-libssh2-1.11.1-1-any.pkg.tar.zst"
           "$BASE_URL/switch-libusbhsfs-0.2.10-1-any.pkg.tar.zst"
@@ -122,14 +122,23 @@ jobs:
           "$BASE_URL/switch-curl-8.23.0-3-any.pkg.tar.zst"
           "$BASE_URL/switch-mupdf-1.28.6-1-any.pkg.tar.zst"
         )
-        if [ "${{ matrix.driver }}" = "deko3d" ]; then
+        if [ "${{ matrix.driver }}" = "drako3d" ]; then
           files+=(
+            "$BASE_URL/libuam2-master-1-any.pkg.tar.zst"
+            "$BASE_URL/drako3d-0.5.1-1-any.pkg.tar.zst"
+            "$BASE_URL/switch2-ffmpeg-7.1.6-5-any.pkg.tar.zst"
+            "$BASE_URL/switch2-libmpv-drako3d-0.36.0-2-any.pkg.tar.zst"
+          )
+        elif [ "${{ matrix.driver }}" = "deko3d" ]; then
+          files+=(
+            "$BASE_URL/hacBrewPack-3.05-1-x86_64.pkg.tar.zst"
             "$BASE_URL/libuam-master-1-any.pkg.tar.zst"
             "$BASE_URL/switch-ffmpeg-7.1.6-5-any.pkg.tar.zst"
             "$BASE_URL/switch-libmpv-deko3d-0.36.0-5-any.pkg.tar.zst"
           )
         else
           files+=(
+            "$BASE_URL/hacBrewPack-3.05-1-x86_64.pkg.tar.zst"
             "$BASE_URL/switch-ffmpeg-7.1.6-5-any.pkg.tar.zst"
             "$BASE_URL/switch-libmpv-0.36.0-5-any.pkg.tar.zst"
           )
@@ -141,7 +150,6 @@ jobs:
         cmake -B build ${{ matrix.cmake }} \
           -DCMAKE_BUILD_TYPE=Release \
           -DPLATFORM_SWITCH=ON \
-          -DUSE_LIBUSBHSFS=ON \
           -DUSE_MUPDF=${{ inputs.disable_mupdf == 'true' && 'OFF' || 'ON' }} \
           -DVERSION_BUILD=${{ github.run_number }}
         make -C build Switchfin.nro -j$(nproc)

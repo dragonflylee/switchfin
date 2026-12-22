@@ -24,13 +24,16 @@ jobs:
     - name: Install dependency
       run: |
         apt-get update
-        apt-get install -y --no-install-recommends fakeroot zstd \
-          python3-mako meson bison flex autoconf automake libtool
+        apt-get install -y --no-install-recommends fakeroot zstd bison flex \
+          python3-setuptools python3-mako python3-yaml autoconf automake libtool \
+          file curl ca-certificates xz-utils libclang-22-dev libdrm-dev
+        wget -qO- https://github.com/mesonbuild/meson/archive/1.12.1.tar.gz | tar zxf - -C /tmp
+        cd /tmp/meson-1.12.1 && python3 setup.py install > /dev/null 2>&1
+
     - name: Build switch portlibs
       run: |
         useradd -d ${GITHUB_WORKSPACE}/scripts/switch -s /bin/bash builder
         echo 'builder ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/builder
-
         chown -R builder:builder scripts/switch
         for pkg in mbedtls libssh2 curl dav1d ffmpeg libuam; do
           echo building $pkg
@@ -39,6 +42,23 @@ jobs:
         for pkg in mpv mupdf libusbhsfs hacbrewpack; do
           echo building $pkg
           su - builder -c "cd $pkg && dkp-makepkg -scCf --noconfirm"
+        done
+
+    - name: Install Rust toolchain
+      run: |
+        su - builder -c '
+          curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+          . "$HOME/.cargo/env"
+          rustup component add rust-src
+          cargo install bindgen-cli --locked
+          cargo install cbindgen --locked
+        '
+
+    - name: Build switch2 portlibs
+      run: |
+        for pkg in ffmpeg2 drako3d uam2 mpv2; do
+          echo building $pkg
+          su - builder -c "cd $pkg && dkp-makepkg -sciCf --noconfirm"
         done
 
     - name: Upload portlibs

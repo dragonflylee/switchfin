@@ -1,0 +1,17 @@
+--- a/cross/rust/build-std-sysroot.sh
++++ b/cross/rust/build-std-sysroot.sh
+@@ -35,8 +35,12 @@
+ rust_sysroot="$(rustc --print sysroot)"
+ rm -rf "$sysroot"
+ mkdir -p "$sysroot/lib/rustlib/$tgt/lib"
+-cp "$work/target/$tgt/release/deps/"*.rlib "$work/target/$tgt/release/deps/"*.rmeta \
+-	"$sysroot/lib/rustlib/$tgt/lib/"
++out="$work/target/$tgt/release"
++if [ -d "$out/deps" ]; then
++	cp "$out/deps/"*.rlib "$out/deps/"*.rmeta "$sysroot/lib/rustlib/$tgt/lib/"
++fi
++find "$out" -path "*/out/*" \( -name '*.rlib' -o -name '*.rmeta' \) -exec cp -t "$sysroot/lib/rustlib/$tgt/lib/" {} +
++cp "$out/"*.rlib "$sysroot/lib/rustlib/$tgt/lib/" 2>/dev/null || true
+ for d in "$rust_sysroot/lib/rustlib/"*/; do
+ 	b="$(basename "$d")"
+ 	[ "$b" = "$tgt" ] || [ -e "$sysroot/lib/rustlib/$b" ] || ln -s "$d" "$sysroot/lib/rustlib/$b"
