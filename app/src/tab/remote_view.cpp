@@ -1,3 +1,9 @@
+#include <algorithm>
+#include <cstdint>
+#include <functional>
+#include <string_view>
+#include <unordered_map>
+
 #include "tab/remote_view.hpp"
 #include "activity/gallery_activity.hpp"
 #include "view/recycling_grid.hpp"
@@ -34,7 +40,7 @@ public:
 
         if (item.type == remote::EntryType::PLAYLIST) {
             view->hideVideoProgressSlider();
-        } else if (item.name.size() > 0) {
+        } else if (!item.name.empty()) {
             titles.push_back(item.name);
         }
 
@@ -49,8 +55,9 @@ public:
                     mpv.command("sub-add", it.second.c_str(), "select", it.first.c_str());
                 }
 
-                // If item has a Jellyfin item ID and user is logged in, attach remote server subtitles
-                if (!this->itemId.empty()) {
+                // Only fetch server subtitles when a Jellyfin session is available
+                auto& conf = AppConfig::instance();
+                if (!this->itemId.empty() && !conf.getToken().empty() && !conf.getUserId().empty()) {
                     ASYNC_RETAIN
                     jellyfin::getJSON<jellyfin::Detail>(
                         [ASYNC_TOKEN](const jellyfin::Detail& detail) {
@@ -69,7 +76,11 @@ public:
                             }
                             PlayerSetting::applyTrackSelection(src, true);
                         },
-                        nullptr, jellyfin::apiUserItem, AppConfig::instance().getUserId(), this->itemId);
+                        [ASYNC_TOKEN](const std::string& error) {
+                            ASYNC_RELEASE
+                            brls::Logger::warning("remote subtitle fetch failed: {}", error);
+                        },
+                        jellyfin::apiUserItem, conf.getUserId(), this->itemId);
                 }
                 break;
             }
@@ -79,6 +90,11 @@ public:
         settingSubscribeID = view->getSettingEvent()->subscribe([]() {
             brls::View* setting = new PlayerSetting();
             brls::Application::pushActivity(new brls::Activity(setting));
+        });
+
+        playSubscribeID = view->getPlayEvent()->subscribe([this](int index) {
+            if (!this->playHandler) return VideoView::close();
+            return this->playHandler(index);
         });
     }
 
@@ -102,19 +118,21 @@ public:
 #endif
 
     void setList(const DirList& list, size_t index, const std::string& extra) {
-        // 播放列表
         DirList urls;
-        for (size_t i = 1; i < list.size(); i++) {
+        size_t target = SIZE_MAX;
+        for (size_t i = 0; i < list.size(); i++) {
             auto& it = list.at(i);
-            if (it.type == remote::EntryType::VIDEO) {
-                if (i == index) index = urls.size();
-                titles.push_back(it.name);
-                urls.push_back(it);
-            }
+            if (it.type != remote::EntryType::VIDEO) continue;
+            if (i == index && target == SIZE_MAX) target = urls.size();
+            urls.push_back(it);
         }
-        if (titles.size() > 1) view->setList(titles, index);
+        if (target == SIZE_MAX) target = 0;
 
-        playSubscribeID = view->getPlayEvent()->subscribe([this, list, urls, extra](int index) {
+        this->titles.clear();
+        for (auto& it : urls) titles.push_back(it.name);
+        if (titles.size() > 1) view->setList(titles, (int)target);
+
+        this->playHandler = [this, list, urls, extra](int index) {
             if (index < 0 || index >= (int)urls.size()) {
                 return VideoView::close(true);
             }
@@ -122,36 +140,39 @@ public:
             auto& item = urls.at(index);
 
             std::string name = item.name;
-            auto pos = name.find_last_of(".");
+            auto pos = name.find_last_of('.');
             if (pos != std::string::npos) {
                 name = name.substr(0, pos);
             }
 
+            // Match a subtitle whose base name equals the video's; the key is the subtitle's own extension
             this->subtitles.clear();
             for (auto& s : list) {
-                if (s.type == remote::EntryType::SUBTITLE) {
-                    if (!s.name.rfind(name, 0)) {
-                        this->subtitles.insert(std::make_pair(s.name.substr(pos), s.url()));
-                    }
-                }
+                if (s.type != remote::EntryType::SUBTITLE) continue;
+                auto sPos = s.name.find_last_of('.');
+                if (sPos == std::string::npos) continue;
+                if (s.name.compare(0, sPos, name) != 0) continue;
+                this->subtitles.insert(std::make_pair(s.name.substr(sPos), s.url()));
             }
             this->url = item.url();
             MPVCore::instance().setUrl(this->url, extra);
             view->setTitie(name);
             return true;
-        });
+        };
 
-        view->getPlayEvent()->fire(index);
+        view->getPlayEvent()->fire((int)target);
     }
 
-    void setUrl(const std::string& path) {
-        playSubscribeID = view->getPlayEvent()->subscribe([](int index) { return VideoView::close(true); });
-        MPVCore::instance().setUrl(path);
+    void setUrl(const std::string& path, const std::string& extra = "") {
+        this->titles.clear();
+        this->playHandler = [](int index) { return VideoView::close(true); };
+        MPVCore::instance().setUrl(path, extra);
     }
 
     void loadList() {
         auto& mpv = MPVCore::instance();
         int64_t count = mpv.getInt("playlist-count");
+        this->titles.clear();
         for (int64_t n = 0; n < count; n++) {
             auto key = fmt::format("playlist/{}/title", n);
             titles.push_back(mpv.getString(key));
@@ -159,15 +180,15 @@ public:
         if (titles.size() > 1) view->setList(titles, 0);
         else if (!titles.empty()) view->setTitie(titles.front());
 
-        playSubscribeID = view->getPlayEvent()->subscribe([this, &mpv](int index) {
+        this->playHandler = [this](int index) {
             if (index < 0 || index >= (int)titles.size()) {
                 return VideoView::close();
             }
             MPVCore::instance().reset();
             view->setTitie(titles.at(index));
-            mpv.command("playlist-play-index", std::to_string(index).c_str());
+            MPVCore::instance().command("playlist-play-index", std::to_string(index).c_str());
             return true;
-        });
+        };
     }
 
 private:
@@ -182,6 +203,7 @@ private:
     MPVEvent::Subscription eventSubscribeID;
     brls::Event<int>::Subscription playSubscribeID;
     brls::VoidEvent::Subscription settingSubscribeID;
+    std::function<bool(int)> playHandler;
 };
 
 class FileCard : public RecyclingGridItem {
@@ -234,13 +256,29 @@ private:
     BRLS_BIND(brls::Label, size, "file/misc");
 };
 
-static std::set<std::string> videoExt = {
-    ".mp4", ".mkv", ".avi", ".flv", ".mov", ".wmv", ".webm", ".rm", ".rmvb", ".mpg"};
-static std::set<std::string> audioExt = {".mp3", ".flac", ".wav", ".ogg", ".m4a", ".aac", ".wma", ".ape"};
-static std::set<std::string> imageExt = {".jpg", ".jpeg", ".png", ".bmp", ".gif", ".webp"};
-static std::set<std::string> booktExt = {".pdf", ".epub", ".mobi", ".azw3", ".txt"};
-static std::set<std::string> playlistExt = {".m3u", ".m3u8"};
-static std::set<std::string> subtitleExt = {".srt", ".ass", ".ssa", ".sub", ".smi", ".vtt"};
+namespace {
+const std::unordered_map<std::string_view, remote::EntryType> kExtTypes = {
+    {".mp4", remote::EntryType::VIDEO},    {".mkv", remote::EntryType::VIDEO},
+    {".avi", remote::EntryType::VIDEO},    {".flv", remote::EntryType::VIDEO},
+    {".mov", remote::EntryType::VIDEO},    {".wmv", remote::EntryType::VIDEO},
+    {".webm", remote::EntryType::VIDEO},   {".rm", remote::EntryType::VIDEO},
+    {".rmvb", remote::EntryType::VIDEO},   {".mpg", remote::EntryType::VIDEO},
+    {".mp3", remote::EntryType::AUDIO},    {".flac", remote::EntryType::AUDIO},
+    {".wav", remote::EntryType::AUDIO},    {".ogg", remote::EntryType::AUDIO},
+    {".m4a", remote::EntryType::AUDIO},    {".aac", remote::EntryType::AUDIO},
+    {".wma", remote::EntryType::AUDIO},    {".ape", remote::EntryType::AUDIO},
+    {".jpg", remote::EntryType::IMAGE},    {".jpeg", remote::EntryType::IMAGE},
+    {".png", remote::EntryType::IMAGE},    {".bmp", remote::EntryType::IMAGE},
+    {".gif", remote::EntryType::IMAGE},    {".webp", remote::EntryType::IMAGE},
+    {".pdf", remote::EntryType::BOOK},     {".epub", remote::EntryType::BOOK},
+    {".mobi", remote::EntryType::BOOK},    {".azw3", remote::EntryType::BOOK},
+    {".txt", remote::EntryType::BOOK},     {".m3u", remote::EntryType::PLAYLIST},
+    {".m3u8", remote::EntryType::PLAYLIST},{".srt", remote::EntryType::SUBTITLE},
+    {".ass", remote::EntryType::SUBTITLE}, {".ssa", remote::EntryType::SUBTITLE},
+    {".sub", remote::EntryType::SUBTITLE}, {".smi", remote::EntryType::SUBTITLE},
+    {".vtt", remote::EntryType::SUBTITLE},
+};
+}  // namespace
 
 class FileDataSource : public RecyclingGridDataSource {
 public:
@@ -251,20 +289,10 @@ public:
             auto pos = it.name.find_last_of('.');
             if (pos == std::string::npos) continue;
             std::string ext = it.name.substr(pos);
-            std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
-            if (videoExt.count(ext)) {
-                it.type = remote::EntryType::VIDEO;
-            } else if (audioExt.count(ext)) {
-                it.type = remote::EntryType::AUDIO;
-            } else if (imageExt.count(ext)) {
-                it.type = remote::EntryType::IMAGE;
-            } else if (booktExt.count(ext)) {
-                it.type = remote::EntryType::BOOK;
-            } else if (subtitleExt.count(ext)) {
-                it.type = remote::EntryType::SUBTITLE;
-            } else if (playlistExt.count(ext)) {
-                it.type = remote::EntryType::PLAYLIST;
-            }
+            std::transform(ext.begin(), ext.end(), ext.begin(),
+                [](unsigned char ch) { return (char)std::tolower(ch); });
+            auto found = kExtTypes.find(ext);
+            if (found != kExtTypes.end()) it.type = found->second;
         }
     }
 
@@ -280,7 +308,12 @@ public:
     void onItemSelected(brls::Box* recycler, size_t index) override {
         auto& item = this->list.at(index);
         if (item.type == remote::EntryType::UP) {
-            recycler->getParent()->dismiss();
+            auto* view = dynamic_cast<RemoteView*>(recycler->getParent());
+            if (view) {
+                view->dismiss();
+            } else {
+                recycler->getParent()->dismiss();
+            }
             return;
         }
 
@@ -299,14 +332,14 @@ public:
 
         if (item.type == remote::EntryType::AUDIO) {
             DirList urls;
-            for (size_t i = 1; i < this->list.size(); i++) {
+            size_t selected = 0;
+            for (size_t i = 0; i < this->list.size(); i++) {
                 auto& it = this->list.at(i);
-                if (it.type == remote::EntryType::AUDIO) {
-                    if (i == index) index = urls.size();
-                    urls.push_back(it);
-                }
+                if (it.type != remote::EntryType::AUDIO) continue;
+                if (i == index) selected = urls.size();
+                urls.push_back(it);
             }
-            MusicView::instance().load(urls, index, client->extraOption());
+            MusicView::instance().load(urls, selected, client->extraOption());
             return;
         }
 
@@ -333,8 +366,8 @@ public:
 #endif
         if (item.type == remote::EntryType::PLAYLIST) {
             RemotePlayer* view = new RemotePlayer(item);
-            MPVCore::instance().setUrl(item.url(), client->extraOption());
             brls::Application::pushActivity(new brls::Activity(view));
+            view->setUrl(item.url(), client->extraOption());
         }
     }
 
@@ -351,7 +384,7 @@ UmsView::UmsView() : RemoteView(std::make_shared<remote::Local>()) {
     this->setContent(view);
 
     auto ev = Ums::instance().getEvent();
-    deviceSubscribeID = ev->subscribe([this, view](const Ums::DeviceList& r) {
+    deviceSubscribeID = ev->subscribe([this](const Ums::DeviceList& r) {
         DirList dirs;
         dirs.reserve(r.size());
         for (auto& it : r) {
@@ -361,7 +394,7 @@ UmsView::UmsView() : RemoteView(std::make_shared<remote::Local>()) {
             entry.path = it.mount + "/";
             dirs.push_back(entry);
         }
-        view->setDataSource(new FileDataSource(dirs, this->client));
+        this->recycler->setDataSource(new FileDataSource(dirs, this->client));
     });
     ev->fire(Ums::instance().getDevice());
 }
@@ -395,19 +428,22 @@ void RemoteView::reload(Client c) {
 
 void RemoteView::load(const std::string& path) {
     ASYNC_RETAIN
-    // path 按值捕获：submit 异步执行，引用捕获会在本函数返回后悬垂
-    ThreadPool::instance().submit([ASYNC_TOKEN, path](HTTP&) {
+    const unsigned int id = ++this->loadId;
+    Client c = this->client;
+    ThreadPool::instance().submit([ASYNC_TOKEN, path, id, c](HTTP&) {
         try {
-            auto r = client->list(path);
-            brls::sync([ASYNC_TOKEN, r]() {
+            auto r = c->list(path);
+            brls::sync([ASYNC_TOKEN, r, id, c]() {
                 ASYNC_RELEASE
-                this->recycler->setDataSource(new FileDataSource(r, client));
+                if (id != this->loadId) return;
+                this->recycler->setDataSource(new FileDataSource(r, c));
                 if (this->stack.size() > 1) brls::Application::giveFocus(this->recycler);
             });
         } catch (const std::exception& ex) {
             std::string error = ex.what();
-            brls::sync([ASYNC_TOKEN, error]() {
+            brls::sync([ASYNC_TOKEN, error, id]() {
                 ASYNC_RELEASE
+                if (id != this->loadId) return;
                 this->recycler->setError(error);
             });
         }
@@ -424,6 +460,8 @@ void RemoteView::dismiss(std::function<void(void)> cb) {
     } else if (brls::Application::getInputType() == brls::InputType::TOUCH) {
         brls::View::dismiss(cb);
     } else {
+        // Still run the callback so the caller's follow-up logic is not lost
+        cb();
         AutoTabFrame::focus2Sidebar(this);
     }
 }

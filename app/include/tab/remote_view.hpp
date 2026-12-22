@@ -36,9 +36,10 @@ protected:
     void load(const std::string& path);
 
     std::vector<RecyclingGrid*> stack;
-    RecyclingGrid* recycler;
+    RecyclingGrid* recycler = nullptr;
     Client client;
     std::string path;
+    unsigned int loadId = 0;
 };
 
 class UmsView : public RemoteView {
