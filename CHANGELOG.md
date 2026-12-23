@@ -1,5 +1,18 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+* ebook: fit-width continuous scroll, page HUD and progress sync, auto page mode by window width
+* switch: add Switch 2 (drako3d) portlibs and build support
+
+### Fixed
+
+* remote: harden RemotePlayer subscriptions and async listing
+* switch/vita: fix frequent crashes by making the mbedtls RNG thread-safe (#321)
+* theme: add alpha channel to the spinner bar color
+
 ## [1.0.1]
 
 ### Added
