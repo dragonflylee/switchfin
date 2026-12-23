@@ -36,6 +36,8 @@ private:
     };
 
     void togglePageMode();
+    void fitPageModeToWidth();
+    void switchPageMode(bool single);
     void renderCurrent();
     void renderPages();
     int pageStep() const;
@@ -66,6 +68,7 @@ private:
     int page = 0;
     int count = 0;
     bool singlePage = true;
+    bool pageModeOverridden = false;
     float pageWidth = 0;
     float pageHeight = 0;
     float panX = 0;
@@ -74,9 +77,11 @@ private:
     float lastH = -1;
     float lastPanX = 1;
     float lastPanY = 1;
+    int renderedPage = -1;
     bool layouting = false;
     bool outlineLoaded = false;
     std::vector<Bookmark> outline;
+    brls::VoidEvent::Subscription sizeSubscription;
 
     std::function<void(float)> onProgress;
 };

@@ -109,19 +109,23 @@ EBookView::EBookView() {
     this->registerAction("hints/back"_i18n, brls::BUTTON_B,
         [](brls::View* view) { return brls::Application::popActivity(brls::TransitionAnimation::NONE); });
 
-    this->registerAction("main/player/prev"_i18n, brls::BUTTON_UP, [this](brls::View* view) {
-        float availH = this->getHeight() - this->getPaddingTop() - this->getPaddingBottom();
-        this->scrollBy(-availH * 0.9f);
-        return true;
-    });
+    this->registerAction("main/player/prev"_i18n, brls::BUTTON_UP,
+        [this](brls::View* view) {
+            float availH = this->getHeight() - this->getPaddingTop() - this->getPaddingBottom();
+            this->scrollBy(-availH * 0.9f);
+            return true;
+        },
+        false, true);
 
-    this->registerAction("main/player/next"_i18n, brls::BUTTON_DOWN, [this](brls::View* view) {
-        float availH = this->getHeight() - this->getPaddingTop() - this->getPaddingBottom();
-        this->scrollBy(availH * 0.9f);
-        return true;
-    });
+    this->registerAction("main/player/next"_i18n, brls::BUTTON_DOWN,
+        [this](brls::View* view) {
+            float availH = this->getHeight() - this->getPaddingTop() - this->getPaddingBottom();
+            this->scrollBy(availH * 0.9f);
+            return true;
+        },
+        false, true);
 
-    this->registerAction("main/ebook/double_page"_i18n, brls::BUTTON_LSB, [this](brls::View* view) {
+    this->registerAction("main/ebook/double_page"_i18n, brls::BUTTON_BACK, [this](brls::View* view) {
         this->togglePageMode();
         return true;
     });
@@ -130,7 +134,7 @@ EBookView::EBookView() {
         return true;
     });
 
-    this->registerAction("main/ebook/outline"_i18n, brls::BUTTON_RSB, [this](brls::View* view) {
+    this->registerAction("main/ebook/outline"_i18n, brls::BUTTON_X, [this](brls::View* view) {
         this->showOutline();
         return true;
     });
@@ -181,9 +185,15 @@ EBookView::EBookView() {
         mupdf::install_font(this->ctx);
         fz_register_document_handlers(this->ctx);
     }
+
+    this->sizeSubscription = brls::Application::getWindowSizeChangedEvent()->subscribe([this]() {
+        if (this->count <= 0) return;
+        this->updateLayout();
+    });
 }
 
 EBookView::~EBookView() {
+    brls::Application::getWindowSizeChangedEvent()->unsubscribe(this->sizeSubscription);
     if (this->hudTimer != 0) brls::cancelDelay(this->hudTimer);
     this->notifyProgress();
     this->close();
@@ -230,6 +240,7 @@ void EBookView::close() {
         this->doc = nullptr;
     }
     this->count = 0;
+    this->renderedPage = -1;
 }
 
 void EBookView::open(const std::string& url, float percent, const HTTP::Header& headers) {
@@ -263,6 +274,7 @@ void EBookView::applyLoadResult(const std::string& url, LoadResult&& result, flo
     this->count = 0;
     this->pageWidth = 0;
     this->pageHeight = 0;
+    this->renderedPage = -1;
     this->outline.clear();
     this->outlineLoaded = false;
 
@@ -322,6 +334,7 @@ void EBookView::applyLoadResult(const std::string& url, LoadResult&& result, flo
         this->page = 0;
     this->panX = 0;
     this->panY = 0;
+    this->pageModeOverridden = false;
 
     this->renderCurrent();
 }
@@ -361,6 +374,8 @@ void EBookView::renderPages() {
     if (this->count <= 0) return;
     if (!this->singlePage) this->page &= ~1;  // 双页模式对齐到左页
     this->page = std::clamp(this->page, 0, this->count - 1);
+    if (this->renderedPage == this->page) return;
+    this->renderedPage = this->page;
     this->render(this->left, this->page);
 
     // 单页：right 显示下一页作为滚动衔接的下段；双页：right 显示右页
@@ -554,15 +569,33 @@ void EBookView::showOutline() {
     brls::Application::pushActivity(new brls::Activity(dropdown));
 }
 
-void EBookView::togglePageMode() {
-    this->singlePage = !this->singlePage;
+void EBookView::switchPageMode(bool single) {
+    if (single == this->singlePage) return;
+    this->singlePage = single;
     this->panX = 0;
     this->panY = 0;
-    if (!this->singlePage) this->page &= ~1;  // 切到双页时对齐跨页起始
+    this->renderedPage = -1;
+    if (!single) this->page &= ~1;
     this->updateActionHint(
-        brls::BUTTON_LSB, this->singlePage ? "main/ebook/double_page"_i18n : "main/ebook/single_page"_i18n);
+        brls::BUTTON_BACK, this->singlePage ? "main/ebook/double_page"_i18n : "main/ebook/single_page"_i18n);
     brls::Application::getGlobalHintsUpdateEvent()->fire();
+}
+
+void EBookView::togglePageMode() {
+    this->pageModeOverridden = true;
+    this->switchPageMode(!this->singlePage);
     this->renderCurrent();
+}
+
+void EBookView::fitPageModeToWidth() {
+    if (this->pageModeOverridden || this->pageWidth <= 0 || this->pageHeight <= 0) return;
+    const float windowW = (float)brls::Application::windowWidth;
+    if (windowW <= 0) return;
+    const float minPageW = std::max(windowW * 0.35f, 960.0f);
+    const bool single = windowW / 2.0f < minPageW;
+    if (single == this->singlePage) return;
+    brls::Logger::debug("fitPageMode: windowW={} minPageW={} single={}", windowW, minPageW, single);
+    this->switchPageMode(single);
 }
 
 void EBookView::updateSidePadding() {
@@ -632,6 +665,8 @@ void EBookView::updateLayout() {
     if (this->layouting) return;
     if (this->count <= 0 || this->pageWidth <= 0 || this->pageHeight <= 0) return;
 
+    this->fitPageModeToWidth();
+
     float availW = this->getWidth() - this->getPaddingLeft() - this->getPaddingRight();
     float availH = this->getHeight() - this->getPaddingTop() - this->getPaddingBottom();
     if (availW <= 0 || availH <= 0) return;
@@ -643,7 +678,8 @@ void EBookView::updateLayout() {
     this->clampPan();
 
     // 单页：right 作为下段串在 left 下方；双页：left/right 水平并排
-    this->right->setVisibility(brls::Visibility::VISIBLE);
+    const bool showRight = !this->singlePage || groupH > availH + 0.5f;
+    this->right->setVisibility(showRight ? brls::Visibility::VISIBLE : brls::Visibility::INVISIBLE);
 
     const float gap = this->left ? this->left->getMarginRight() : 0.f;
     const float leftY = this->panY;
@@ -660,7 +696,10 @@ void EBookView::updateLayout() {
         this->right->setWidth(dispW);
         this->right->setHeight(dispH);
         // 显示尺寸变化后纹理分辨率需同步，否则会被拉伸变糊
-        if (!first) this->renderPages();
+        if (!first) {
+            this->renderedPage = -1;
+            this->renderPages();
+        }
     }
     if (std::abs(this->lastPanX - this->panX) > 1e-3f || std::abs(this->lastPanY - this->panY) > 1e-3f) {
         this->lastPanX = this->panX;
