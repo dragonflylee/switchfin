@@ -15,3 +15,14 @@
  for d in "$rust_sysroot/lib/rustlib/"*/; do
  	b="$(basename "$d")"
  	[ "$b" = "$tgt" ] || [ -e "$sysroot/lib/rustlib/$b" ] || ln -s "$d" "$sysroot/lib/rustlib/$b"
+--- a/source/package_runtime.sh
++++ b/source/package_runtime.sh
+@@ -3,7 +3,7 @@
+ objcopy="$1"; ar="$2"; obj="$3"; out="$4"
+ shift 4
+ tmp="$out.o"
+-"$objcopy" "$@" "$obj" "$tmp"
++"$objcopy" --strip-debug "$@" "$obj" "$tmp"
+ rm -f "$out"
+ "$ar" rcs "$out" "$tmp"
+ rm -f "$tmp"

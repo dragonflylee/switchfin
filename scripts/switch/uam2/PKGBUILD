@@ -1,10 +1,7 @@
 # Maintainer:
 
 pkgbasename=uam2
-pkgname=(
-  lib${pkgbasename}
-  ${pkgbasename}
-)
+pkgname=lib${pkgbasename}
 pkgver=master
 pkgrel=1
 pkgdesc='Shader compiler for Nintendo Switch 2, targeting the deko3d API'
@@ -12,16 +9,18 @@ arch=('any')
 license=('custom')
 url="https://github.com/ouncebrew/${pkgbasename}"
 options=(!strip libtool staticlibs)
-source=(${pkgbasename}-${pkgver}.tar.gz::${url}/archive/${pkgver}.tar.gz
-	build-std-sysroot.patch
-	uam2rt-glsl.patch)
+source=(
+  ${pkgbasename}-${pkgver}.tar.gz::${url}/archive/${pkgver}.tar.gz
+	build-flags.patch
+	uam2rt-glsl.patch
+)
 sha256sums=('SKIP' 'SKIP' 'SKIP')
 makedepends=('dkp-toolchain-vars' 'dkp-meson-scripts')
 groups=('switch2-portlibs')
 
 prepare() {
   cd ${pkgbasename}-${pkgver}
-  patch -Np1 -i "$srcdir/build-std-sysroot.patch"
+  patch -Np1 -i "$srcdir/build-flags.patch"
   patch -Np1 -i "$srcdir/uam2rt-glsl.patch"
 }
 
@@ -35,22 +34,9 @@ build() {
     --libdir=lib \
     -Druntime=true
   meson compile -C build-lib
-
-  meson setup build-bin \
-    --prefix=/opt/devkitpro/tools \
-    --bindir=bin
-  meson compile -C build-bin
 }
 
-package_libuam2() {
+package() {
   cd ${pkgbasename}-${pkgver}
   DESTDIR="$pkgdir" meson install -C build-lib
-}
-
-package_uam2() {
-  pkgdesc='Shader compiler for Nintendo Switch 2, targeting the deko3d API (command line tool)'
-  arch=('x86_64')
-  groups=('switch-dev')
-  cd ${pkgbasename}-${pkgver}
-  DESTDIR="$pkgdir" meson install -C build-bin
 }
