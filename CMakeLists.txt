@@ -19,8 +19,6 @@ cmake_dependent_option(CMAKE_INSTALL "Install to system path" OFF "UNIX;NOT APPL
 cmake_dependent_option(BUILTIN_NSP "Built in NSP forwarder" OFF "PLATFORM_SWITCH" OFF)
 cmake_dependent_option(USE_LIBUSBHSFS "Use libusbhsfs for ums access" OFF "PLATFORM_SWITCH" OFF)
 
-set(CURL_CA_BUNDLE_URL "https://curl.se/ca/cacert.pem")
-
 # mpv related
 # If your system does not support OpenGL(ES), you can use software rendering, but it will affect performance.
 option(MPV_SW_RENDER "Using CPU to draw videos" OFF)
@@ -96,13 +94,6 @@ if (USE_LIBROMFS)
     add_definitions(-DUSE_LIBROMFS)
     set(LIBROMFS_PROJECT_NAME ${PROJECT_NAME})
     set(LIBROMFS_RESOURCE_LOCATION "${PROJECT_RESOURCES}")
-endif ()
-
-# CA bundle for curl (--with-ca-bundle / CURL_CA_BUNDLE) on Switch/PSV/PS4
-if (PLATFORM_SWITCH OR PLATFORM_PSV OR PLATFORM_PS4)
-    if (NOT EXISTS "${CMAKE_BINARY_DIR}/cacert.pem")
-        file(DOWNLOAD "${CURL_CA_BUNDLE_URL}" "${CMAKE_BINARY_DIR}/cacert.pem" TLS_VERIFY ON)
-    endif ()
 endif ()
 
 # build borealis and other third party libraries

@@ -17,7 +17,7 @@ depends=('switch-zlib' 'switch-bzip2' 'switch-dav1d'
          'switch-mbedtls' 'switch-libssh2')
 source=(
   "https://ffmpeg.org/releases/ffmpeg-${pkgver}.tar.xz"
-  "nvtegra.patch" "getnameinfo.patch" "avio.patch"
+  "nvtegra.patch" "tls.patch" "avio.patch"
 )
 sha256sums=('d1406dea139dba8b99409d78222272fe25fe30cc5dad7e11c70874f45e4ed17f' 'SKIP' 'SKIP' 'SKIP')
 
@@ -26,7 +26,7 @@ groups=('switch-portlibs')
 prepare() {
   cd ffmpeg-$pkgver
   patch -Np1 -i "$srcdir/nvtegra.patch"
-  patch -Np1 -i "$srcdir/getnameinfo.patch"
+  patch -Np1 -i "$srcdir/tls.patch"
   patch -Np1 -i "$srcdir/avio.patch"
 }
 
