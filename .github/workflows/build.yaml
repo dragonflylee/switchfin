@@ -221,7 +221,7 @@ jobs:
       run: |
         files=(
           "$BASE_URL/mbedtls-3.6.8-1-vita.pkg.tar.xz"
-          "$BASE_URL/curl-8.16.0-3-vita.pkg.tar.xz"
+          "$BASE_URL/curl-8.17.0-1-vita.pkg.tar.xz"
           "$BASE_URL/mupdf-1.28.6-1-vita.pkg.tar.xz"
           "$BASE_URL/ffmpeg-6.1.7-1-vita.pkg.tar.xz"
           "$BASE_URL/mpv-0.36.0-5-vita.pkg.tar.xz"

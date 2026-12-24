@@ -175,7 +175,11 @@ void MPVCore::init() {
     mpv_set_option_string(mpv, "referrer", conf.getUrl().c_str());
     mpv_set_option_string(mpv, "user-agent", HTTP::USER_AGENT.c_str());
     mpv_set_option_string(mpv, "tls-verify", HTTP::TLS_VERIFY ? "yes" : "no");
-#if defined(__SWITCH__) || defined(__PSV__) || defined(__PS4__) || defined(TRIMUI)
+#if defined(__PSV__)
+    mpv_set_option_string(mpv, "tls-ca-file", "vs0:data/external/cert/CA_LIST.cer");
+#elif defined(__PS4__)
+    mpv_set_option_string(mpv, "tls-ca-file", "/system/common/cert/CA_LIST.cer");
+#elif defined(TRIMUI)
     mpv_set_option_string(mpv, "tls-ca-file", BRLS_ASSET("cacert.pem"));
 #endif
     mpv_set_option_string(mpv, "osd-level", "0");
