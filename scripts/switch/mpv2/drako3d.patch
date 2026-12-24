@@ -741,28 +741,34 @@ index 2091e00598..69bba528e6 100644
      // Not an actual format; base for mpv-specific descriptor table.
      // Some may still map to AV_PIX_FMT_*.
 diff --git a/video/mp_image.c b/video/mp_image.c
-index 40678d10bd..0baddd3e78 100644
+index 40678d10bd..1c46bf5dd8 100644
 --- a/video/mp_image.c
 +++ b/video/mp_image.c
-@@ -176,7 +176,7 @@ static bool mp_image_alloc_planes(struct mp_image *mpi)
+@@ -176,7 +176,11 @@ static bool mp_image_alloc_planes(struct mp_image *mpi)
          return false;
  
      // Note: mp_image_pool assumes this creates only 1 AVBufferRef.
--    mpi->bufs[0] = av_buffer_alloc(size + align);
++#if defined(__SWITCH2__)
+     mpi->bufs[0] = av_buffer_alloc(size + align);
++#else
 +    mpi->bufs[0] = av_buffer_aligned_alloc(size + align, 0x100); // Alignment required for plane offsets
++#endif
      if (!mpi->bufs[0])
          return false;
  
 diff --git a/video/mp_image.h b/video/mp_image.h
-index 98dd666412..376e269356 100644
+index 98dd666412..464b7a2461 100644
 --- a/video/mp_image.h
 +++ b/video/mp_image.h
-@@ -32,7 +32,7 @@
+@@ -32,7 +32,11 @@
  // libraries except libavcodec don't really know what alignment they want.
  // Things will randomly crash or get slower if the alignment is not satisfied.
  // Whatever. This value should be pretty safe with current CPU architectures.
--#define MP_IMAGE_BYTE_ALIGN 64
++#if defined(__SWITCH2__)
+ #define MP_IMAGE_BYTE_ALIGN 64
++#else
 +#define MP_IMAGE_BYTE_ALIGN 256 // VIC alignement
++#endif
  
  #define MP_IMGFIELD_TOP_FIRST 0x02
  #define MP_IMGFIELD_REPEAT_FIRST 0x04

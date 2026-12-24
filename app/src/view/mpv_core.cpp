@@ -601,8 +601,13 @@ void MPVCore::draw(brls::Rect area, float alpha) {
 #elif defined(BOREALIS_USE_DEKO3D)
         static auto videoContext =
             dynamic_cast<brls::SwitchVideoContext *>(brls::Application::getPlatform()->getVideoContext());
-        this->mpv_fbo.tex = videoContext->getFramebuffer();
-        videoContext->queueSignalFence(&readyFence);
+        // Per-slot fence pair: a shared pair mis-binds cross-queue fences and can error the mpv queue.
+        int slot = videoContext->getImageSlot();
+        if (slot < 0 || slot >= 2) slot = 0;
+        this->mpv_fbo.tex         = videoContext->getFramebuffer();
+        this->mpv_fbo.ready_fence = &this->readyFences[slot];
+        this->mpv_fbo.done_fence  = &this->doneFences[slot];
+        videoContext->queueSignalFence(this->mpv_fbo.ready_fence);
         videoContext->queueFlush();
 #endif
         // 绘制视频
@@ -619,7 +624,8 @@ void MPVCore::draw(brls::Rect area, float alpha) {
             glViewport(0, 0, brls::Application::windowWidth, brls::Application::windowHeight);
         }
 #elif defined(BOREALIS_USE_DEKO3D)
-        videoContext->queueWaitFence(&doneFence);
+        // done_fence is signalled on mpv's own queue, so wait it on the CPU side.
+        if (this->mpv_fbo.done_fence) dkFenceWait(this->mpv_fbo.done_fence, -1);
 #endif
         mpv_render_context_report_swap(this->mpv_context);
     }

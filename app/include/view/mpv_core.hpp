@@ -243,12 +243,13 @@ private:
         {MPV_RENDER_PARAM_INVALID, nullptr},
     };
 #elif defined(BOREALIS_USE_DEKO3D)
-    DkFence doneFence{};
-    DkFence readyFence{};
+    // Per-slot fences, else cross-queue fence mis-binding.
+    DkFence readyFences[2]{};
+    DkFence doneFences[2]{};
     mpv_deko3d_fbo mpv_fbo{
         .tex = nullptr,
-        .ready_fence = &readyFence,
-        .done_fence = &doneFence,
+        .ready_fence = nullptr,
+        .done_fence = nullptr,
         .w = 1280,
         .h = 720,
         .format = DkImageFormat_RGBA8_Unorm,

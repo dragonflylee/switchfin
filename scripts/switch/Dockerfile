@@ -4,7 +4,7 @@ FROM debian:bookworm-slim
 
 ENV DEBIAN_FRONTEND=noninteractive
 
-RUN apt-get update && apt-get install -y --no-install-recommends build-essential \
+RUN apt-get update && apt-get install -y --no-install-recommends \
          ca-certificates wget git patch gnupg ninja-build fakeroot file sudo && \
     wget -U "dkp apt" -qO /etc/apt/trusted.gpg.d/devkitpro-pub.gpg https://apt.devkitpro.org/devkitpro-pub.gpg && \
     printf "deb http://deb.debian.org/debian bookworm-backports main" > /etc/apt/sources.list.d/bookworm-backports.list && \
