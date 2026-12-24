@@ -135,6 +135,7 @@ public:
         if (item.UserData.Played) {
             cell->badgeTopRight->setImageFromSVGRes("icon/ico-checkmark.svg");
             cell->badgeTopRight->setVisibility(brls::Visibility::VISIBLE);
+            cell->rectProgress->getParent()->setVisibility(brls::Visibility::GONE);
         } else if (item.UserData.PlaybackPositionTicks) {
             cell->rectProgress->setWidthPercentage(item.UserData.PlayedPercentage);
             cell->rectProgress->getParent()->setVisibility(brls::Visibility::VISIBLE);
@@ -236,8 +237,10 @@ RecyclingGridItem* VideoDataSource::cellForRow(RecyclingView* recycler, size_t i
             cell->labelTitle->setVisibility(brls::Visibility::GONE);
         } else {
             cell->labelTitle->setText(item.SeriesName);
+            cell->labelTitle->setVisibility(brls::Visibility::VISIBLE);
         }
         cell->labelExt->setText(fmt::format("S{}E{} - {}", item.ParentIndexNumber, item.IndexNumber, item.Name));
+        cell->labelExt->setVisibility(brls::Visibility::VISIBLE);
 
         auto it = item.ImageTags.find(jellyfin::imageTypeThumb);
         if (it != item.ImageTags.end()) {
@@ -252,15 +255,34 @@ RecyclingGridItem* VideoDataSource::cellForRow(RecyclingView* recycler, size_t i
             Image::load(cell->picture, 325, jellyfin::apiPrimaryImage, item.SeriesId.get<std::string>(),
                 HTTP::encode_form({{"tag", item.SeriesPrimaryImageTag}}));
         }
+    } else if (item.Type == jellyfin::mediaTypeSeason && !item.SeriesName.empty()) {
+        // The server's Latest endpoint groups recent TV episodes into their Season container;
+        // lead with the series name and show the season name below it, like the official
+        // Jellyfin clients, instead of the bare season name over the production year.
+        cell->labelTitle->setText(item.SeriesName);
+        cell->labelTitle->setVisibility(brls::Visibility::VISIBLE);
+        cell->labelExt->setText(item.Name);
+        cell->labelExt->setVisibility(brls::Visibility::VISIBLE);
+
+        auto it = item.ImageTags.find(jellyfin::imageTypePrimary);
+        if (it != item.ImageTags.end()) {
+            Image::load(
+                cell->picture, 325, jellyfin::apiPrimaryImage, item.Id, HTTP::encode_form({{"tag", it->second}}));
+        }
     } else {
         cell->labelTitle->setText(item.Name);
+        cell->labelTitle->setVisibility(brls::Visibility::VISIBLE);
 
         if (item.Type == jellyfin::mediaTypeGenre || item.Type == jellyfin::mediaTypeBook) {
             cell->labelExt->setVisibility(brls::Visibility::GONE);
         } else if (item.Type == jellyfin::mediaTypeVideo) {
             cell->labelExt->setText(misc::sec2Time(item.RunTimeTicks / jellyfin::PLAYTICKS));
+            cell->labelExt->setVisibility(brls::Visibility::VISIBLE);
         } else if (item.ProductionYear > 0) {
             cell->labelExt->setText(std::to_string(item.ProductionYear));
+            cell->labelExt->setVisibility(brls::Visibility::VISIBLE);
+        } else {
+            cell->labelExt->setVisibility(brls::Visibility::GONE);
         }
 
         auto it = item.ImageTags.find(jellyfin::imageTypePrimary);
@@ -280,6 +302,7 @@ RecyclingGridItem* VideoDataSource::cellForRow(RecyclingView* recycler, size_t i
         cell->badgeTopRight->setImageFromSVGRes("icon/ico-checkmark.svg");
         cell->badgeTopRight->setVisibility(brls::Visibility::VISIBLE);
         cell->labelRating->setVisibility(brls::Visibility::INVISIBLE);
+        cell->rectProgress->getParent()->setVisibility(brls::Visibility::GONE);
     } else if (item.UserData.PlaybackPositionTicks) {
         if (item.Type == jellyfin::mediaTypeEpisode || item.Type == jellyfin::mediaTypeMovie) {
             cell->labelRating->setText(
@@ -294,6 +317,7 @@ RecyclingGridItem* VideoDataSource::cellForRow(RecyclingView* recycler, size_t i
         cell->badgeTopRight->setVisibility(brls::Visibility::GONE);
     } else if (item.UserData.UnplayedItemCount > 0) {
         cell->labelRating->setVisibility(brls::Visibility::INVISIBLE);
+        cell->rectProgress->getParent()->setVisibility(brls::Visibility::GONE);
         auto theme = brls::Application::getTheme();
         cell->badgeTopRight->setImageFromSVGString(fmt::format(badgeXML, misc::colorHex(theme["brls/background"]),
             misc::colorHex(theme["brls/text"]), item.UserData.UnplayedItemCount));
