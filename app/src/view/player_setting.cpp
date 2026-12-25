@@ -38,8 +38,8 @@ PlayerSetting::PlayerSetting(const jellyfin::Source* src, const std::string& pla
     TrackOptions subs, audios;
     makeOptions(subs, audios, src, direct);
 
-    applyTrackOptions(this->subtitleTrack, subs, subTracks.selected, direct);
-    applyTrackOptions(this->audioTrack, audios, audioTracks.selected, direct);
+    applyTrackOptions(this->subtitleTrack, subs, subTracks, direct);
+    applyTrackOptions(this->audioTrack, audios, audioTracks, direct);
     this->audioTrack->detail->setVisibility(brls::Visibility::GONE);
 
     auto& conf = AppConfig::instance();
@@ -215,7 +215,7 @@ void PlayerSetting::setupEqualizer(brls::SliderCell* cell, const std::string& ti
 }
 
 void PlayerSetting::applyTrackOptions(
-    brls::SelectorCell* cell, const TrackOptions& options, int& selected, bool direct) {
+    brls::SelectorCell* cell, const TrackOptions& options, TrackState& state, bool direct) {
     if (options.entries.size() < 2) {
         cell->setVisibility(brls::Visibility::GONE);
         return;
@@ -230,15 +230,16 @@ void PlayerSetting::applyTrackOptions(
     int value = 0;
     for (size_t i = 0; i < options.entries.size(); i++) {
         const auto& o = options.entries[i];
-        if (direct ? o.mpvId == currentId : o.index == selected) value = (int)i;
+        if (direct ? o.mpvId == currentId : o.index == state.selected) value = (int)i;
     }
 
     cell->init(brls::getStr(options.titleKey), std::move(labels), value,
-        [entries = options.entries, direct, property = options.mpvProperty, &selected](int index) {
+        [entries = options.entries, direct, property = options.mpvProperty, &state](int index) {
             auto& mpv = MPVCore::instance();
             const TrackOption& opt = entries[index];
             mpv.setInt(property, opt.mpvId);
-            selected = opt.index;
+            state.selected = opt.index;
+            state.preferred = opt.index;
             // Transcode rebuilds the URL; direct just reports the new pick
             CustomEvent::instance().fire(direct ? TRACK_CHANGE : QUALITY_CHANGE, nullptr);
         });
@@ -313,8 +314,7 @@ int PlayerSetting::streamIndexOf(const MPVTrackInfo& t, const jellyfin::Source& 
     return kUnset;
 }
 
-void PlayerSetting::updateTracks(const std::vector<MPVTrackInfo>& list, const jellyfin::Source& src, bool direct) {
-    // Only rebuild index2Id; `selected` is the user's choice and must survive re-applies.
+void PlayerSetting::updateTracks(const std::vector<MPVTrackInfo>& list, const jellyfin::Source& src) {
     auto fill = [&list, &src](TrackState& state, const std::string& type) {
         state.index2Id.clear();
         for (const auto& t : list) {
@@ -325,19 +325,24 @@ void PlayerSetting::updateTracks(const std::vector<MPVTrackInfo>& list, const je
     };
     fill(audioTracks, jellyfin::streamTypeAudio);
     fill(subTracks, jellyfin::streamTypeSubtitle);
-
-    // Transcode has no Stream.Index mapping: validating would drop a fresh selection
-    if (!direct) return;
-    if (audioTracks.selected >= 0 && audioTracks.idOf(audioTracks.selected) < 0) audioTracks.selected = kUnset;
-    if (subTracks.selected >= 0 && subTracks.idOf(subTracks.selected) < 0) subTracks.selected = kUnset;
 }
 
 void PlayerSetting::applyTrackSelection(const jellyfin::Source& src, bool direct) {
     auto& mpv = MPVCore::instance();
-    updateTracks(mpv.getTrackList(), src, direct);
+    updateTracks(mpv.getTrackList(), src);
 
-    // Transcode tracks come from the server; only direct play can switch them here
-    if (!direct) return;
+    // Transcode carries over only the user's pick; a stale pick is checked against
+    // Stream.Index in direct play.
+    auto resolve = [direct](TrackState& state) {
+        if (state.preferred != kUnset) {
+            const bool ok = state.preferred == kNoSubtitle || !direct || state.idOf(state.preferred) >= 0;
+            state.selected = ok ? state.preferred : kUnset;
+        } else if (direct && state.selected >= 0 && state.idOf(state.selected) < 0) {
+            state.selected = kUnset;
+        }
+    };
+    resolve(audioTracks);
+    resolve(subTracks);
 
     auto setTrack = [&mpv](const char* property, int64_t id) {
         if (mpv.getInt(property, -1) != id) mpv.setInt(property, id);

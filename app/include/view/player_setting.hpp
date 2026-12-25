@@ -29,8 +29,9 @@ public:
     struct TrackState {
         int selected;
         std::map<int, int64_t> index2Id;
+        int preferred;
 
-        TrackState() : selected(kUnset) {}
+        TrackState() : selected(kUnset), preferred(kUnset) {}
 
         int64_t idOf(int index) const {
             auto it = index2Id.find(index);
@@ -39,6 +40,7 @@ public:
 
         void clear() {
             selected = kUnset;
+            preferred = kUnset;
             index2Id.clear();
         }
     };
@@ -95,10 +97,9 @@ private:
     static void makeOptions(TrackOptions& subs, TrackOptions& audios, const jellyfin::Source* src, bool direct);
 
     /// Fill one dropdown; `selected` is updated when the user picks an entry.
-    static void applyTrackOptions(brls::SelectorCell* cell, const TrackOptions& options, int& selected, bool direct);
+    static void applyTrackOptions(brls::SelectorCell* cell, const TrackOptions& options, TrackState& state, bool direct);
 
-    /// Rebuild the maps from `list`, dropping stale selections.
-    static void updateTracks(const std::vector<MPVTrackInfo>& list, const jellyfin::Source& src, bool direct);
+    static void updateTracks(const std::vector<MPVTrackInfo>& list, const jellyfin::Source& src);
 
     BRLS_BIND(brls::ScrollingFrame, settings, "player/settings");
     BRLS_BIND(brls::Box, cancel, "player/cancel");
