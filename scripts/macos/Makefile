@@ -14,7 +14,7 @@ endif
 
 all: download build
 
-build: mpv mupdf glfw
+build: glfw mpv mupdf
 
 clean:
 	@rm -rf build
@@ -45,12 +45,13 @@ curl: mbedtls
 		-DBUILD_CURL_EXE=OFF -DBUILD_TESTING=OFF -DBUILD_EXAMPLES=OFF \
 		-DBUILD_LIBCURL_DOCS=OFF -DBUILD_MISC_DOCS=OFF -DENABLE_CURL_MANUAL=OFF \
 		-DUSE_LIBIDN2=OFF -DUSE_NGHTTP2=OFF -DCURL_BROTLI=OFF -DCURL_ZSTD=OFF \
-		-DCURL_DISABLE_LDAP=ON -DCURL_USE_LIBSSH2=OFF -DCURL_USE_LIBPSL=OFF
+		-DCURL_DISABLE_LDAP=ON -DCURL_USE_LIBSSH2=OFF -DCURL_USE_LIBPSL=OFF \
+		-DCURL_CA_BUNDLE="resources/cacert.pem"
 	cmake --build build/curl
 	cmake --install build/curl
 
 glfw:
-	cmake -P $(TMPDIR)/glfw-switchfin/CMake/GenerateMappings.cmake \
+	CURL_CA_BUNDLE=/etc/ssl/cert.pem cmake -P $(TMPDIR)/glfw-switchfin/CMake/GenerateMappings.cmake \
 		$(TMPDIR)/glfw-switchfin/src/mappings.h.in \
 		$(TMPDIR)/glfw-switchfin/src/mappings.h
 	cmake -B build/glfw -S $(TMPDIR)/glfw-switchfin -G Ninja -DCMAKE_BUILD_TYPE=Release \
@@ -124,7 +125,7 @@ dav1d:
 	meson compile -C build/dav1d
 	meson install -C build/dav1d
 
-ffmpeg: curl libass dav1d libwebp
+ffmpeg: dav1d libwebp
 	mkdir -p build/ffmpeg && cd build/ffmpeg && \
 	$(TMPDIR)/ffmpeg-9.1/configure --enable-shared --disable-static --prefix=$(PREFIX) \
 		--enable-pthreads --enable-runtime-cpudetect --pkg-config-flags=--static \
@@ -134,9 +135,9 @@ ffmpeg: curl libass dav1d libwebp
 		--extra-ldflags="-arch $(OSX_ARCH) -mmacosx-version-min=$(OSX_TARGET)" \
 		--disable-autodetect --disable-encoders --enable-pic --disable-muxers \
 		--disable-programs --disable-doc --disable-debug --disable-avdevice \
-		--disable-libjack --disable-indev=jack --enable-network --enable-libcurl \
-		--enable-libdav1d --enable-libass --enable-libfreetype --enable-zlib --enable-bzlib \
-		--enable-videotoolbox --enable-audiotoolbox --enable-mbedtls --enable-version3 \
+		--disable-libjack --disable-indev=jack --enable-network \
+		--enable-zlib --enable-bzlib --enable-mbedtls --enable-version3 \
+		--enable-libdav1d --enable-videotoolbox --enable-audiotoolbox \
 		--disable-filters --enable-filter=hflip,vflip,transpose
 	$(MAKE) -C build/ffmpeg -j$(shell sysctl -n hw.ncpu)
 	$(MAKE) -C build/ffmpeg install
@@ -148,7 +149,7 @@ libplacebo:
 	meson compile -C build/libplacebo
 	meson install -C build/libplacebo
 
-mpv: uchardet ffmpeg libplacebo
+mpv: uchardet curl libass ffmpeg libplacebo
 	meson setup build/mpv $(TMPDIR)/mpv-0.42.0 --default-library=shared \
 		--cross-file "$(CURDIR)/$(OSX_ARCH).meson" --prefix=$(PREFIX) -Dtests=false \
 		-Dlibmpv=true -Dcplayer=false -Dswift-build=disabled -Dlua=disabled \
