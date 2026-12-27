@@ -7,6 +7,7 @@
 #include "api/jellyfin/media.hpp"
 #include "utils/config.hpp"
 #include <cstring>
+#include <curl/curl.h>
 #include <fmt/ranges.h>
 
 static inline void check_error(int status) {
@@ -175,8 +176,13 @@ void MPVCore::init() {
     mpv_set_option_string(mpv, "referrer", conf.getUrl().c_str());
     mpv_set_option_string(mpv, "user-agent", HTTP::USER_AGENT.c_str());
     mpv_set_option_string(mpv, "tls-verify", HTTP::TLS_VERIFY ? "yes" : "no");
-#if defined(__SWITCH__) || defined(__PSV__) || defined(__PS4__) || defined(TRIMUI)
-    mpv_set_option_string(mpv, "tls-ca-file", BRLS_ASSET("cacert.pem"));
+#if LIBCURL_VERSION_NUM >= 0x074A00
+    if (CURL* easy = curl_easy_init()) {
+        char* caBundle = nullptr;
+        curl_easy_getinfo(easy, CURLINFO_CAINFO, &caBundle);
+        if (caBundle) mpv_set_option_string(mpv, "tls-ca-file", caBundle);
+        curl_easy_cleanup(easy);
+    }
 #endif
     mpv_set_option_string(mpv, "osd-level", "0");
     mpv_set_option_string(mpv, "video-timing-offset", "0");  // 60fps

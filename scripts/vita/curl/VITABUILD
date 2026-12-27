@@ -1,9 +1,9 @@
 pkgname=curl
-pkgver=8.16.0
-pkgrel=3
+pkgver=8.17.0
+pkgrel=1
 url="https://curl.se/"
-source=("https://curl.haxx.se/download/curl-${pkgver}.tar.xz")
-sha256sums=('40c8cddbcb6cc6251c03dea423a472a6cea4037be654ba5cf5dec6eb2d22ff1d')
+source=("https://curl.se/download/curl-${pkgver}.tar.xz")
+sha256sums=('955f6e729ad6b3566260e8fef68620e76ba3c31acf0a18524416a185acf77992')
 depends=('mbedtls' 'zlib')
 
 build() {

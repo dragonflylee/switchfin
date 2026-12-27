@@ -150,6 +150,7 @@ jobs:
         cmake -B build ${{ matrix.cmake }} \
           -DCMAKE_BUILD_TYPE=Release \
           -DPLATFORM_SWITCH=ON \
+          -DCURL_CA_BUNDLE_URL=https://curl.se/ca/cacert.pem \
           -DUSE_MUPDF=${{ inputs.disable_mupdf == 'true' && 'OFF' || 'ON' }} \
           -DVERSION_BUILD=${{ github.run_number }}
         make -C build Switchfin.nro -j$(nproc)
@@ -192,7 +193,9 @@ jobs:
       env:
         OPENORBIS: /opt/pacbrew/ps4/openorbis
       run: |
-        cmake -B build -DPLATFORM_PS4=ON -DVERSION_BUILD=${{ github.run_number }}
+        cmake -B build -DPLATFORM_PS4=ON \
+          -DCURL_CA_BUNDLE_URL=https://curl.se/ca/cacert.pem \
+          -DVERSION_BUILD=${{ github.run_number }}
         make -C build -j$(nproc)
     - name: Upload pkg
       uses: actions/upload-artifact@v7
@@ -221,7 +224,7 @@ jobs:
       run: |
         files=(
           "$BASE_URL/mbedtls-3.6.8-1-vita.pkg.tar.xz"
-          "$BASE_URL/curl-8.16.0-3-vita.pkg.tar.xz"
+          "$BASE_URL/curl-8.17.0-1-vita.pkg.tar.xz"
           "$BASE_URL/mupdf-1.28.6-1-vita.pkg.tar.xz"
           "$BASE_URL/ffmpeg-6.1.7-1-vita.pkg.tar.xz"
           "$BASE_URL/mpv-0.36.0-5-vita.pkg.tar.xz"
@@ -231,6 +234,7 @@ jobs:
     - name: Build
       run: |
         cmake -B build -G Ninja -DPLATFORM_PSV=ON -DUSE_GXM=ON \
+          -DCURL_CA_BUNDLE_URL=https://curl.se/ca/cacert.pem \
           -DUSE_MUPDF=${{ inputs.disable_mupdf == 'true' && 'OFF' || 'ON' }} \
           -DUSE_VITA_SHARK=OFF -DVERSION_BUILD=${{ github.run_number }}
         cmake --build build
@@ -368,6 +372,7 @@ jobs:
           -DCMAKE_BUILD_TYPE=Release \
           -DPLATFORM_DESKTOP=ON \
           -DUSE_SYSTEM_GLFW=ON \
+          -DCURL_CA_BUNDLE_URL=https://curl.se/ca/cacert.pem \
           -DUSE_MUPDF=${{ inputs.disable_mupdf == 'true' && 'OFF' || 'ON' }} \
           -DCMAKE_OSX_ARCHITECTURES=${{ matrix.arch }} \
           -DCMAKE_OSX_DEPLOYMENT_TARGET=${{ matrix.target }} \
