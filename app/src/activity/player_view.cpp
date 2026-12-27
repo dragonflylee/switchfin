@@ -62,19 +62,16 @@ PlayerView::PlayerView(const jellyfin::Item& item, const uint64_t seekTicks, con
             this->reportStop();
             break;
         case MpvEventEnum::MPV_LOADED: {
-            // External subtitles/audio are added via sub-add/audio-add, not loadfile options:
-            // sub-files is a PATHLIST option that splits URLs on ':'.
+            // Added via sub-add/audio-add, not loadfile options: sub-files is a
+            // PATHLIST option that splits URLs on ':'.
+            const bool direct = this->playMethod != jellyfin::methodTranscode;
             auto& svr = AppConfig::instance().getUrl();
             for (auto& s : this->stream.MediaStreams) {
-                if (!s.IsExternal || s.DeliveryUrl.empty()) continue;
+                if (s.Type != jellyfin::streamTypeSubtitle && s.Type != jellyfin::streamTypeAudio) continue;
+                if (s.DeliveryUrl.empty() || (direct && !s.IsExternal)) continue;
                 std::string url = svr + s.DeliveryUrl;
-                if (s.Type == jellyfin::streamTypeSubtitle) {
-                    const char* flag = s.Index == this->stream.DefaultSubtitleStreamIndex ? "select" : "auto";
-                    mpv.command("sub-add", url.c_str(), flag, s.DisplayTitle.c_str());
-                } else if (s.Type == jellyfin::streamTypeAudio) {
-                    const char* flag = s.Index == this->stream.DefaultAudioStreamIndex ? "select" : "auto";
-                    mpv.command("audio-add", url.c_str(), flag, s.DisplayTitle.c_str());
-                }
+                mpv.command(s.Type == jellyfin::streamTypeSubtitle ? "sub-add" : "audio-add", url.c_str(), "auto",
+                    s.DisplayTitle.c_str());
             }
             PlayerSetting::applyTrackSelection(
                 this->stream, this->playMethod != jellyfin::methodTranscode);
@@ -394,11 +391,6 @@ void PlayerView::playMedia(const uint64_t seekTicks) {
 
             for (auto& item : r.MediaSources) {
                 std::stringstream ssextra;
-#ifdef _DEBUG
-                for (auto& s : item.MediaStreams) {
-                    brls::Logger::info("Track {} type {} => {}", s.Index, s.Type, s.DisplayTitle);
-                }
-#endif
                 ssextra << fmt::format("network-timeout={}", HTTP::TIMEOUT / 100);
                 if (item.IsInfiniteStream)
                     view->hideVideoProgressSlider();

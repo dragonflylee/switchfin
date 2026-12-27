@@ -24,23 +24,16 @@ public:
     /// "No subtitle", matching Jellyfin's SubtitleStreamIndex = -1.
     static constexpr int kNoSubtitle = -1;
 
-    /// The user's choice plus the Stream.Index -> mpv id map for one track kind.
+    /// The user's choice for one track kind, as a Stream.Index.
     struct TrackState {
         int selected;
-        std::map<int, int64_t> index2Id;
         int preferred;
 
         TrackState() : selected(kUnset), preferred(kUnset) {}
 
-        int64_t idOf(int index) const {
-            auto it = index2Id.find(index);
-            return it != index2Id.end() ? it->second : -1;
-        }
-
         void clear() {
             selected = kUnset;
             preferred = kUnset;
-            index2Id.clear();
         }
     };
     inline static TrackState audioTracks;
@@ -68,7 +61,8 @@ public:
 private:
     struct TrackOption {
         std::string label;
-        int64_t mpvId = 0;
+        /// mpv track id, or kUnset when mpv does not carry this track locally.
+        int64_t mpvId = kUnset;
         int index = kUnset;
     };
     using TrackList = std::vector<TrackOption>;
@@ -81,16 +75,13 @@ private:
         int64_t defaultMpvId = 0;
     };
 
-    /// Resolve a mpv track to its Stream.Index by scanning the server's stream list.
-    static int streamIndexOf(const MPVTrackInfo& t, const jellyfin::Source& src);
+    /// mpv track id by Stream.Index; a missing key means mpv does not hold that track.
+    static std::map<int, int64_t> buildTrackMap(const jellyfin::Source* src, bool direct);
 
-    /// Direct play: labels and indices from the server list. Transcode: MediaStreams only.
     static void makeOptions(TrackOptions& subs, TrackOptions& audios, const jellyfin::Source* src, bool direct);
 
     /// Fill one dropdown; `selected` is updated when the user picks an entry.
-    static void applyTrackOptions(brls::SelectorCell* cell, const TrackOptions& options, TrackState& state, bool direct);
-
-    static void updateTracks(const std::vector<MPVTrackInfo>& list, const jellyfin::Source& src);
+    static void applyTrackOptions(brls::SelectorCell* cell, const TrackOptions& options, TrackState& state);
 
     BRLS_BIND(brls::ScrollingFrame, settings, "player/settings");
     BRLS_BIND(brls::Box, cancel, "player/cancel");
