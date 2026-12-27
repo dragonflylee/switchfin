@@ -7,9 +7,8 @@
 #include <optional>
 #include <borealis.hpp>
 #include <api/jellyfin/media.hpp>
-#include <view/mpv_core.hpp>
 
-class ButtonClose;
+struct MPVTrackInfo;
 
 class PlayerSetting : public brls::Box {
 public:
@@ -66,14 +65,6 @@ public:
         subTracks.clear();
     }
 
-    enum class Equalizer {
-        BRIGHTNESS,
-        CONTRAST,
-        SATURATION,
-        HUE,
-        GAMMA,
-    };
-
 private:
     struct TrackOption {
         std::string label;
@@ -122,7 +113,7 @@ private:
     BRLS_BIND(brls::SliderCell, btnEqualizerGamma, "setting/equalizer/gamma");
     BRLS_BIND(brls::SliderCell, btnEqualizerHue, "setting/equalizer/hue");
 
-    void setupEqualizer(brls::SliderCell* cell, const std::string& title, Equalizer item, double initValue);
+    void setupEqualizer(brls::SliderCell* cell, const std::string& title, const char* mpvProperty, double initValue);
 
     void registerHideBackground(brls::View* view);
 };

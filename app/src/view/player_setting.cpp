@@ -1,5 +1,4 @@
 #include "utils/config.hpp"
-#include "view/button_close.hpp"
 #include "view/mpv_core.hpp"
 #include "view/player_setting.hpp"
 
@@ -163,24 +162,25 @@ PlayerSetting::PlayerSetting(const jellyfin::Source* src, const std::string& pla
         return true;
     });
     registerHideBackground(btnEqualizerReset);
-    setupEqualizer(btnEqualizerBrightness, "main/setting/equalizer/brightness"_i18n, Equalizer::BRIGHTNESS,
-        mpv.getDouble("brightness"));
     setupEqualizer(
-        btnEqualizerContrast, "main/setting/equalizer/contrast"_i18n, Equalizer::CONTRAST, mpv.getDouble("contrast"));
-    setupEqualizer(btnEqualizerSaturation, "main/setting/equalizer/saturation"_i18n, Equalizer::SATURATION,
-        mpv.getDouble("saturation"));
-    setupEqualizer(btnEqualizerGamma, "main/setting/equalizer/gamma"_i18n, Equalizer::GAMMA, mpv.getDouble("hue"));
-    setupEqualizer(btnEqualizerHue, "main/setting/equalizer/hue"_i18n, Equalizer::HUE, mpv.getDouble("gamma"));
+        btnEqualizerBrightness, "main/setting/equalizer/brightness"_i18n, "brightness", mpv.getDouble("brightness"));
+    setupEqualizer(btnEqualizerContrast, "main/setting/equalizer/contrast"_i18n, "contrast", mpv.getDouble("contrast"));
+    setupEqualizer(
+        btnEqualizerSaturation, "main/setting/equalizer/saturation"_i18n, "saturation", mpv.getDouble("saturation"));
+    setupEqualizer(btnEqualizerGamma, "main/setting/equalizer/gamma"_i18n, "gamma", mpv.getDouble("gamma"));
+    setupEqualizer(btnEqualizerHue, "main/setting/equalizer/hue"_i18n, "hue", mpv.getDouble("hue"));
 }
 
 PlayerSetting::~PlayerSetting() { brls::Logger::debug("PlayerSetting: delete"); }
 
-void PlayerSetting::setupEqualizer(brls::SliderCell* cell, const std::string& title, Equalizer item, double initValue) {
+void PlayerSetting::setupEqualizer(
+    brls::SliderCell* cell, const std::string& title, const char* mpvProperty, double initValue) {
     if (initValue < -100)
         initValue = -100;
     else if (initValue > 100)
         initValue = 100;
 
+    auto& mpv = MPVCore::instance();
     cell->detail->setWidth(50);
     cell->title->setWidth(116);
     cell->title->setMarginRight(0);
@@ -188,28 +188,10 @@ void PlayerSetting::setupEqualizer(brls::SliderCell* cell, const std::string& ti
     cell->slider->setMarginRight(0);
     cell->slider->setPointerSize(20);
     cell->setDetailText(fmt::format("{:.0f}", initValue));
-    cell->init(title, (initValue + 100) * 0.005f, [cell, item](float value) {
-        auto& mpv = MPVCore::instance();
+    cell->init(title, (initValue + 100) * 0.005f, [cell, mpvProperty, &mpv](float value) {
         int data = (int)(value * 200 - 100);
         cell->setDetailText(std::to_string(data));
-        switch (item) {
-        case Equalizer::BRIGHTNESS:
-            mpv.setInt("brightness", data);
-            break;
-        case Equalizer::CONTRAST:
-            mpv.setInt("contrast", data);
-            break;
-        case Equalizer::SATURATION:
-            mpv.setInt("saturation", data);
-            break;
-        case Equalizer::GAMMA:
-            mpv.setInt("gamma", data);
-            break;
-        case Equalizer::HUE:
-            mpv.setInt("hue", data);
-            break;
-        default:;
-        }
+        mpv.setInt(mpvProperty, data);
     });
     registerHideBackground(cell->getDefaultFocus());
 }
@@ -230,7 +212,10 @@ void PlayerSetting::applyTrackOptions(
     int value = 0;
     for (size_t i = 0; i < options.entries.size(); i++) {
         const auto& o = options.entries[i];
-        if (direct ? o.mpvId == currentId : o.index == state.selected) value = (int)i;
+        if (direct ? o.mpvId == currentId : o.index == state.selected) {
+            value = (int)i;
+            break;
+        }
     }
 
     cell->init(brls::getStr(options.titleKey), std::move(labels), value,
@@ -290,8 +275,10 @@ void PlayerSetting::makeOptions(TrackOptions& subs, TrackOptions& audios, const 
         const int index = src != nullptr ? streamIndexOf(t, *src) : kUnset;
         const std::string* title = titleOf(index);
         const std::string label = title ? *title : trackLabel(t);
-        if (t.trackType == jellyfin::streamTypeSubtitle) subs.entries.push_back({label, t.id, index});
-        else if (t.trackType == jellyfin::streamTypeAudio) audios.entries.push_back({label, t.id, index});
+        if (t.trackType == jellyfin::streamTypeSubtitle)
+            subs.entries.push_back({label, t.id, index});
+        else if (t.trackType == jellyfin::streamTypeAudio)
+            audios.entries.push_back({label, t.id, index});
     }
 }
 
