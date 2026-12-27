@@ -1,0 +1,133 @@
+diff --git a/lib/vtls/mbedtls.c b/lib/vtls/mbedtls.c
+index c7cfc005da..29f7612936 100644
+--- a/lib/vtls/mbedtls.c
++++ b/lib/vtls/mbedtls.c
+@@ -473,6 +473,60 @@ static int mbed_verify_cb(void *ptr, mbedtls_x509_crt *crt,
+   return 0;
+ }
+ 
++#ifdef __SWITCH__
++#undef BIT
++#include <switch.h>
++
++/* Load trusted root CAs from the Switch system cert store. */
++static CURLcode mbed_switch_cacerts(struct mbed_ssl_backend_data *backend,
++                                   struct Curl_easy *data)
++{
++  u32 id = (u32)SslCaCertificateId_All;
++  u32 buf_size = 0;
++  u32 count = 0;
++  SslBuiltInCertificateInfo *certs = NULL;
++  Result rc;
++
++  rc = sslGetCertificateBufSize(&id, 1, &buf_size);
++  if(R_FAILED(rc) || !buf_size) {
++    failf(data, "mbedTLS: failed to query Switch CA store size (0x%08x)",
++          (unsigned int)rc);
++    return CURLE_SSL_CACERT_BADFILE;
++  }
++
++  certs = curlx_malloc(buf_size);
++  if(!certs)
++    return CURLE_OUT_OF_MEMORY;
++
++  rc = sslGetCertificates(certs, buf_size, &id, 1, &count);
++  if(R_FAILED(rc)) {
++    failf(data, "mbedTLS: failed to read Switch CA store (0x%08x)",
++          (unsigned int)rc);
++    curlx_free(certs);
++    return CURLE_SSL_CACERT_BADFILE;
++  }
++
++  for(u32 i = 0; i < count; i++) {
++    int ret;
++    if(certs[i].status != SslTrustedCertStatus_EnabledTrusted ||
++       !certs[i].cert_data || !certs[i].cert_size)
++      continue;
++    ret = mbedtls_x509_crt_parse_der(&backend->cacert,
++                                     certs[i].cert_data,
++                                     (size_t)certs[i].cert_size);
++    if(ret < 0) {
++      char errorbuf[128];
++      mbedtls_strerror(ret, errorbuf, sizeof(errorbuf));
++      infof(data, "mbedTLS: skipping Switch CA cert 0x%x: (-0x%04X) %s",
++            (unsigned int)certs[i].cert_id, (unsigned int)-ret, errorbuf);
++    }
++  }
++
++  curlx_free(certs);
++  return CURLE_OK;
++}
++#endif /* __SWITCH__ */
++
+ static CURLcode mbed_load_cacert(struct Curl_cfilter *cf,
+                                  struct Curl_easy *data)
+ {
+@@ -569,6 +623,15 @@ static CURLcode mbed_load_cacert(struct Curl_cfilter *cf,
+ #endif
+   }
+ 
++#ifdef __SWITCH__
++  /* No CA given explicitly: use the system cert store. */
++  if(verifypeer && !ssl_cafile && !ssl_capath && !ca_info_blob) {
++    CURLcode result = mbed_switch_cacerts(backend, data);
++    if(result)
++      return result;
++  }
++#endif
++
+   return CURLE_OK;
+ }
+ 
+@@ -1603,6 +1666,17 @@ static int mbedtls_init(void)
+   if(status != PSA_SUCCESS)
+     return 0;
+ 
++#ifdef __SWITCH__
++  /* The "ssl" service provides the system CA cert store. */
++  Result rc = sslInitialize(0x3);
++
++  if(R_SUCCEEDED(rc))
++    rc = csrngInitialize();
++
++  if(R_FAILED(rc))
++    return 0;
++#endif
++
+ #if MBEDTLS_VERSION_NUMBER < 0x04000000
+   mbedtls_ctr_drbg_init(&rng.drbg);
+   mbedtls_entropy_init(&rng.entropy);
+@@ -1629,6 +1703,11 @@ static void mbedtls_cleanup(void)
+ {
+   mbedtls_psa_crypto_free();
+ 
++#ifdef __SWITCH__
++  csrngExit();
++  sslExit();
++#endif
++
+ #if MBEDTLS_VERSION_NUMBER < 0x04000000
+   mbedtls_ctr_drbg_free(&rng.drbg);
+   mbedtls_entropy_free(&rng.entropy);
+@@ -1652,6 +1731,13 @@ static CURLcode mbedtls_sha256sum(const unsigned char *input,
+                                   unsigned char *sha256sum,
+                                   size_t sha256len)
+ {
++#ifdef __SWITCH__
++  /* Use libnx's hardware accelerated SHA256 implementation. */
++  if(sha256len < CURL_SHA256_DIGEST_LENGTH)
++    return CURLE_BAD_FUNCTION_ARGUMENT;
++  sha256CalculateHash(sha256sum, input, inputlen);
++  return CURLE_OK;
++#else
+ #if defined(PSA_WANT_ALG_SHA_256) && PSA_WANT_ALG_SHA_256
+   psa_status_t status;
+   size_t sha256len_actual;
+@@ -1665,6 +1751,7 @@ static CURLcode mbedtls_sha256sum(const unsigned char *input,
+   (void)sha256len;
+   return Curl_sha256it(sha256sum, input, inputlen);
+ #endif
++#endif
+ }
+ 
+ static void *mbedtls_get_internals(struct ssl_connect_data *connssl,

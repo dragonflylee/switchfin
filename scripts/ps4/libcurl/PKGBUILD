@@ -5,7 +5,7 @@
 
 pkgname=ps4-openorbis-libcurl
 pkgver=8.4.0
-pkgrel=1
+pkgrel=2
 pkgdesc='An URL retrieval utility and library'
 arch=('any')
 url='https://curl.se/'
@@ -34,7 +34,7 @@ build() {
   CFLAGS="${CFLAGS} -DSOL_IP=0" LIBS="${LIBS} -lSceNet" \
   ./configure --prefix="${OPENORBIS}/usr" --host=x86_64-freebsd12 \
     --disable-shared --enable-static --enable-websockets \
-    --with-mbedtls --disable-manual --with-ca-bundle="app0:resources/cacert.pem"
+    --with-mbedtls --disable-manual --with-ca-bundle="/system/common/cert/CA_LIST.cer"
 
   # Seems that ps4 doesn't have TCP_KEEPINTVL
   sed -i 's|#ifdef TCP_KEEPINTVL|#ifndef TCP_KEEPINTVL|g' lib/connect.c
