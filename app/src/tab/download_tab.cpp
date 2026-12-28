@@ -82,10 +82,9 @@ public:
 
     void cacheForReuse() override { Image::cancel(this->thumb); }
 
-    void setItem(const DownloadItem& item, const std::string& downloadDir) {
+    void setItem(const DownloadItem& item, const std::string& thumbPath) {
         auto theme = brls::Application::getTheme();
 
-        std::string thumbPath = downloadDir + "/" + item.itemId + "/thumb.png";
         if (fs::exists(thumbPath)) {
             this->thumb->setImageFromFile(thumbPath);
         } else {
@@ -197,13 +196,14 @@ public:
         DownloadItem item;
     };
 
-    explicit DownloadDataSource(std::vector<DownloadItem> all) : dlDir(DownloadManager::instance().downloadDir()) {
+    explicit DownloadDataSource(std::vector<DownloadItem> all) {
+        auto& dm = DownloadManager::instance();
         std::vector<DownloadItem> active, done;
         for (auto& it : all) {
             if (it.status == DownloadStatus::Completed && it.totalBytes == 0 && !it.filePath.empty()) {
                 // inherited index without Content-Length: real file size
                 try {
-                    it.totalBytes = fs::file_size(fmt::format("{}/{}/{}", this->dlDir, it.itemId, it.filePath));
+                    it.totalBytes = fs::file_size(dm.itemPath(it));
                 } catch (const std::exception& ex) {
                     brls::Logger::warning("file_size {}: {}", it.filePath, ex.what());
                 }
@@ -227,7 +227,7 @@ public:
             return cell;
         }
         auto* cell = dynamic_cast<DownloadCard*>(recycler->dequeueReusableCell("Cell"));
-        cell->setItem(row.item, this->dlDir);
+        cell->setItem(row.item, DownloadManager::instance().itemThumbPath(row.item));
         return cell;
     }
 
@@ -324,7 +324,6 @@ private:
     }
 
     std::vector<Row> rows;
-    std::string dlDir;
 };
 
 DownloadView::DownloadView() {
@@ -437,7 +436,7 @@ void DownloadView::updateStorage() {
                 appBytes += it.totalBytes;
             } else if (!it.filePath.empty()) {
                 try {
-                    appBytes += (int64_t)fs::file_size(dir + "/" + it.itemId + "/" + it.filePath);
+                    appBytes += (int64_t)fs::file_size(dm.itemPath(it));
                 } catch (const std::exception&) {
                 }
             }

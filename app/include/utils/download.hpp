@@ -68,13 +68,18 @@ public:
 
     std::vector<DownloadItem> getItems() const;
     std::string downloadDir() const;
+    std::string itemPath(const DownloadItem& item) const;
+    std::string itemThumbPath(const DownloadItem& item) const;
 
     ProgressEvent* getProgressEvent() { return &progressEvent; }
     StatusEvent* getStatusEvent() { return &statusEvent; }
 
 private:
-    void saveIndex();
+    void saveIndex(const std::string& itemId);
     bool loadIndex();
+    void saveIndexLocked(const std::string& dirName);
+    void loadDirIndex(const std::string& dirName, std::vector<DownloadItem>& out) const;
+    void removeItemFilesAsync(const std::string& itemId, const std::string& dirName);
     void processQueue();
     void doDownload(const std::string& itemId);
     std::string buildDownloadUrl(const DownloadItem& item) const;

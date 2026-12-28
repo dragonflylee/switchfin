@@ -5,16 +5,32 @@
 #include "api/jellyfin.hpp"
 #include "view/mpv_core.hpp"
 
+#include <set>
+
 namespace {
 
-void removeDirAsync(const std::string& dir) {
-    brls::async([dir]() {
-        try {
-            if (fs::exists(dir)) fs::remove_all(dir);
-        } catch (const std::exception& e) {
-            brls::Logger::error("Failed to remove download dir: {}", e.what());
+// Episodes of a series share one directory named after the series id;
+// everything else gets a directory named after its own item id.
+std::string downloadDirName(const DownloadItem& item) {
+    return item.seriesId.empty() ? item.itemId : item.seriesId;
+}
+
+void removeItemFiles(const std::string& dir, const std::string& itemId) {
+    std::error_code ec;
+    std::string prefix = itemId + ".";
+    std::string subPrefix = itemId + "_";
+    if (!fs::exists(dir, ec)) return;
+
+    for (auto& entry : fs::directory_iterator(dir, ec)) {
+        if (!entry.is_regular_file()) continue;
+        std::string name = entry.path().filename().string();
+        if (name.rfind(prefix, 0) == 0 || name.rfind(subPrefix, 0) == 0) {
+            fs::remove(entry.path(), ec);
         }
-    });
+    }
+
+    // The directory may be shared by a whole series; drop it only once empty.
+    if (fs::is_empty(dir, ec)) fs::remove(dir, ec);
 }
 
 std::string extensionOf(const std::string& path, const std::string& fallback) {
@@ -34,34 +50,74 @@ void DownloadManager::init() {
     if (!this->loadIndex()) return;
 
     std::lock_guard<std::mutex> lock(this->mutex);
+    std::set<std::string> dirs;
     for (auto& item : this->items) {
         if (item.status == DownloadStatus::Downloading) item.status = DownloadStatus::Queued;
+        dirs.insert(downloadDirName(item));
     }
-    this->saveIndex();
+    for (auto& d : dirs) this->saveIndexLocked(d);
 }
 
 bool DownloadManager::loadIndex() {
-    std::string path = this->downloadDir() + "/index.json";
-    if (!fs::exists(path)) return true;
+    const std::string root = this->downloadDir();
+    std::error_code ec;
+    if (!fs::exists(root, ec)) return true;
+
+    this->items.clear();
+    for (auto& entry : fs::directory_iterator(root, ec)) {
+        if (!entry.is_directory()) continue;
+        this->loadDirIndex(entry.path().filename().string(), this->items);
+    }
+    return true;
+}
+
+void DownloadManager::loadDirIndex(const std::string& dirName, std::vector<DownloadItem>& out) const {
+    std::string path = this->downloadDir() + "/" + dirName + "/items.json";
+    if (!fs::exists(path)) return;
 
     try {
         std::ifstream f(path);
         nlohmann::json j = nlohmann::json::parse(f);
-        this->items = j.get<std::vector<DownloadItem>>();
-        return true;
+        auto part = j.get<std::vector<DownloadItem>>();
+        for (auto& it : part) {
+            if (it.status == DownloadStatus::Downloading) it.status = DownloadStatus::Queued;
+            out.push_back(std::move(it));
+        }
     } catch (const std::exception& e) {
-        brls::Logger::error("Failed to load download index: {}", e.what());
-        return false;
+        brls::Logger::error("Failed to load download index {}: {}", path, e.what());
     }
 }
 
-void DownloadManager::saveIndex() {
-    std::string path = this->downloadDir() + "/index.json";
+void DownloadManager::saveIndex(const std::string& itemId) {
+    std::lock_guard<std::mutex> lock(this->mutex);
+    for (auto& it : this->items) {
+        if (it.itemId == itemId) {
+            this->saveIndexLocked(downloadDirName(it));
+            return;
+        }
+    }
+}
+
+// Caller must hold `mutex`.
+void DownloadManager::saveIndexLocked(const std::string& dirName) {
+    std::vector<DownloadItem> dirItems;
+    for (auto& it : this->items) {
+        if (downloadDirName(it) == dirName) dirItems.push_back(it);
+    }
+
+    std::string dir = this->downloadDir() + "/" + dirName;
+    std::string path = dir + "/items.json";
     try {
+        std::error_code ec;
+        if (dirItems.empty()) {
+            fs::remove(path, ec);
+            return;
+        }
+        if (!fs::exists(dir, ec)) fs::create_directories(dir, ec);
         std::ofstream f(path);
-        f << nlohmann::json(this->items).dump(2);
+        f << nlohmann::json(dirItems).dump(2);
     } catch (const std::exception& e) {
-        brls::Logger::error("Failed to save download index: {}", e.what());
+        brls::Logger::error("Failed to save download index {}: {}", path, e.what());
     }
 }
 
@@ -113,7 +169,7 @@ void DownloadManager::addDownload(const std::string& itemId, DownloadQuality qua
                 auto primaryTag = item.ImageTags.find(jellyfin::imageTypePrimary);
                 if (primaryTag != item.ImageTags.end()) dl->imagePrimaryTag = primaryTag->second;
 
-                this->saveIndex();
+                this->saveIndexLocked(downloadDirName(*dl));
             }
             brls::Logger::info("Download queued: {}", item.Name);
             this->processQueue();
@@ -140,8 +196,9 @@ void DownloadManager::cancelDownload(const std::string& itemId) {
 
         for (auto d = this->items.begin(); d != this->items.end(); ++d) {
             if (d->itemId == itemId && d->status == DownloadStatus::Queued) {
+                std::string dirName = downloadDirName(*d);
                 d = this->items.erase(d);
-                this->saveIndex();
+                this->saveIndexLocked(dirName);
                 result = DownloadStatus::Cancelled;
                 break;
             }
@@ -154,8 +211,20 @@ void DownloadManager::cancelDownload(const std::string& itemId) {
     if (result == DownloadStatus::Cancelled) this->processQueue();
 }
 
+void DownloadManager::removeItemFilesAsync(const std::string& itemId, const std::string& dirName) {
+    std::string dir = this->downloadDir() + "/" + dirName;
+    brls::async([dir, itemId]() {
+        try {
+            removeItemFiles(dir, itemId);
+        } catch (const std::exception& e) {
+            brls::Logger::error("Failed to remove download files {}: {}", itemId, e.what());
+        }
+    });
+}
+
 void DownloadManager::removeDownload(const std::string& itemId) {
     bool removed = false;
+    std::string removedDir;
     {
         std::lock_guard<std::mutex> lock(this->mutex);
 
@@ -170,8 +239,9 @@ void DownloadManager::removeDownload(const std::string& itemId) {
         } else {
             for (auto d = this->items.begin(); d != this->items.end(); ++d) {
                 if (d->itemId == itemId) {
+                    removedDir = downloadDirName(*d);
                     this->items.erase(d);
-                    this->saveIndex();
+                    this->saveIndexLocked(removedDir);
                     removed = true;
                     break;
                 }
@@ -180,7 +250,7 @@ void DownloadManager::removeDownload(const std::string& itemId) {
     }
 
     if (removed) {
-        removeDirAsync(this->downloadDir() + "/" + itemId);
+        this->removeItemFilesAsync(itemId, removedDir);
         this->statusEvent.fire(itemId, DownloadStatus::NotFound);
         // Removing an idle entry may unblock a queued one.
         this->processQueue();
@@ -211,10 +281,18 @@ std::string DownloadManager::getLocalPath(const std::string& itemId) const {
     std::lock_guard<std::mutex> lock(this->mutex);
     for (auto& item : this->items) {
         if (item.itemId == itemId && item.status == DownloadStatus::Completed) {
-            return this->downloadDir() + "/" + itemId + "/" + item.filePath;
+            return this->itemPath(item);
         }
     }
     return "";
+}
+
+std::string DownloadManager::itemPath(const DownloadItem& item) const {
+    return this->downloadDir() + "/" + downloadDirName(item) + "/" + item.filePath;
+}
+
+std::string DownloadManager::itemThumbPath(const DownloadItem& item) const {
+    return this->downloadDir() + "/" + downloadDirName(item) + "/" + item.itemId + ".png";
 }
 
 std::vector<DownloadItem> DownloadManager::getItems() const {
@@ -278,7 +356,7 @@ void DownloadManager::processQueue() {
             this->currentId = item.itemId;
             this->cancel = std::make_shared<std::atomic_bool>(false);
             itemId = item.itemId;
-            this->saveIndex();
+            this->saveIndexLocked(downloadDirName(item));
             break;
         }
     }
@@ -300,6 +378,7 @@ void DownloadManager::doDownload(const std::string& itemId) {
     DownloadQuality quality = DownloadQuality::Original;
     std::string url;
     std::string etag;
+    std::string itemDir;
     HTTP::Cancel cancel;
     {
         std::lock_guard<std::mutex> lock(this->mutex);
@@ -311,41 +390,44 @@ void DownloadManager::doDownload(const std::string& itemId) {
         quality = it->quality;
         etag = it->etag;
         url = this->buildDownloadUrl(*it);
+        itemDir = this->downloadDir() + "/" + downloadDirName(*it);
 
         cancel = this->cancel;
     }
-    std::string itemDir = this->downloadDir() + "/" + itemId;
 
     ThreadPool::instance().submit([this, itemId, imagePrimaryTag, quality, url, itemDir, etag, cancel](HTTP&) {
         auto& conf = AppConfig::instance();
         std::string server = conf.getUrl();
         std::string detailUrl = server + fmt::format(fmt::runtime(jellyfin::apiUserItem), conf.getUserId(), itemId);
-        auto finish = [this, itemId, itemDir](DownloadStatus status, const std::string& error) {
-            brls::sync([this, itemId, itemDir, status, error]() {
+        auto finish = [this, itemId](DownloadStatus status, const std::string& error) {
+            brls::sync([this, itemId, status, error]() {
                 bool removed = false;
+                std::string removedDir;
                 {
                     std::lock_guard<std::mutex> lock(this->mutex);
 
                     for (auto it = this->items.begin(); it != this->items.end(); ++it) {
                         if (it->itemId == itemId) {
+                            std::string dirName = downloadDirName(*it);
                             if (it->pendingRemove) {
                                 removed = true;
+                                removedDir = dirName;
                                 this->items.erase(it);
                             } else {
                                 it->status = status;
                                 it->errorMessage = error;
                             }
+                            this->saveIndexLocked(dirName);
                             break;
                         }
                     }
                     this->currentId.clear();
                     this->cancel.reset();
-                    this->saveIndex();
                 }
 
                 // Fire outside the lock: subscribers re-enter findItem().
                 this->statusEvent.fire(itemId, removed ? DownloadStatus::NotFound : status);
-                if (removed) removeDirAsync(itemDir);
+                if (removed) this->removeItemFilesAsync(itemId, removedDir);
 
                 this->processQueue();
             });
@@ -379,7 +461,7 @@ void DownloadManager::doDownload(const std::string& itemId) {
         bool sourceChanged = !etag.empty() && !currentEtag.empty() && etag != currentEtag;
         if (etag.empty() && !currentEtag.empty()) {
             this->withItem(itemId, [&currentEtag](DownloadItem& it) { it.etag = currentEtag; });
-            this->saveIndex();
+            this->saveIndex(itemId);
         }
 
         std::string ext = "mp4";
@@ -387,18 +469,18 @@ void DownloadManager::doDownload(const std::string& itemId) {
             ext = extensionOf(detail.MediaSources.front().Path, "mp4");
         }
 
-        std::string fileName = "video." + ext;
+        std::string fileName = itemId + "." + ext;
         this->withItem(itemId, [&fileName](DownloadItem& it) { it.filePath = fileName; });
-        this->saveIndex();
+        this->saveIndex(itemId);
 
         if (!imagePrimaryTag.empty() && !cancel->load()) {
             try {
                 std::string thumbUrl = fmt::format("{}/Items/{}/Images/Primary?format=Png&{}", server, itemId,
                     HTTP::encode_form({{"tag", imagePrimaryTag}, {"maxWidth", "300"}}));
-                HTTP::download(thumbUrl, itemDir + "/thumb.png", HTTP::Timeout{}, cancel);
+                HTTP::download(thumbUrl, itemDir + "/" + itemId + ".png", HTTP::Timeout{}, cancel);
             } catch (const std::exception& e) {
                 std::error_code ec;
-                fs::remove(itemDir + "/thumb.png", ec);
+                fs::remove(itemDir + "/" + itemId + ".png", ec);
                 brls::Logger::warning("Failed to download thumbnail: {}", e.what());
             }
         }
@@ -412,7 +494,7 @@ void DownloadManager::doDownload(const std::string& itemId) {
                         server, itemId, src.Id, stream.Index, stream.Codec, stream.IsExternal, stream.DeliveryUrl);
                     if (subUrl.empty()) continue;
 
-                    std::string subFileName = fmt::format("sub_{}.{}", stream.Index, misc::codec2Ext(stream.Codec));
+                    std::string subFileName = fmt::format("{}_{}.{}", itemId, stream.Index, misc::codec2Ext(stream.Codec));
                     try {
                         HTTP::download(subUrl, itemDir + "/" + subFileName, HTTP::Timeout{}, cancel);
                         brls::Logger::info("Downloaded subtitle: {}", subFileName);
@@ -539,7 +621,7 @@ void DownloadManager::doDownload(const std::string& itemId) {
                     it.totalBytes = size;
                     it.downloadedBytes = size;
                 });
-                this->saveIndex();
+                this->saveIndex(itemId);
             }
         }
 
