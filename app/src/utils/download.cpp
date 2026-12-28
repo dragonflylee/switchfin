@@ -228,7 +228,7 @@ std::string DownloadManager::buildDownloadUrl(const DownloadItem& item) const {
     const std::string& token = conf.getToken();
 
     if (item.quality == DownloadQuality::Original) {
-        std::string query = HTTP::encode_form({{"api_key", token}});
+        std::string query = HTTP::encode_form({{"ApiKey", token}});
         return server + fmt::format(fmt::runtime(jellyfin::apiDownload), item.itemId, query);
     }
 
@@ -256,7 +256,7 @@ std::string DownloadManager::buildDownloadUrl(const DownloadItem& item) const {
                 {"maxStreamingBitrate", p.bitrate},
                 {"maxHeight", p.height},
                 {"container", "mp4"},
-                {"api_key", token},
+                {"ApiKey", token},
             });
             return server + fmt::format(fmt::runtime(jellyfin::apiStream), item.itemId, query);
         }

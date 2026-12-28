@@ -491,7 +491,7 @@ void PlayerView::requestDanmaku() {
     ASYNC_RETAIN
     brls::async([ASYNC_TOKEN]() {
         auto& c = AppConfig::instance();
-        HTTP::Header header = {"X-Emby-Token: " + c.getToken()};
+        HTTP::Header header = {c.getAuth(c.getToken())};
         std::string url = fmt::format(fmt::runtime(jellyfin::apiDanmuku), this->itemId);
 
         try {

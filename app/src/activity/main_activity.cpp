@@ -10,7 +10,7 @@ MainActivity::MainActivity() {
     conf.checkDanmuku();
 
     std::string query = HTTP::encode_form({
-        {"api_key", conf.getToken()},
+        {"ApiKey", conf.getToken()},
         {"deviceId", conf.getDeviceId()},
     });
 

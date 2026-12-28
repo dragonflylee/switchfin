@@ -22,7 +22,7 @@ using namespace brls::literals;  // for _i18n
 static void openGallery(const std::vector<jellyfin::Episode>& list, const std::string& type, size_t index) {
     auto& conf = AppConfig::instance();
     const std::string base = conf.getUrl();
-    const std::string query = HTTP::encode_form({{"api_key", conf.getToken()}});
+    const std::string query = HTTP::encode_form({{"ApiKey", conf.getToken()}});
     std::vector<std::string> urls;
     size_t start = 0;
     for (size_t i = 0; i < list.size(); i++) {
@@ -338,7 +338,7 @@ void VideoDataSource::onItemSelected(brls::Box* recycler, size_t index) {
     } else if (item.Type == jellyfin::mediaTypeBook) {
         auto view = new EBookView();
         auto& conf = AppConfig::instance();
-        std::string query = HTTP::encode_form({{"api_key", conf.getToken()}});
+        std::string query = HTTP::encode_form({{"ApiKey", conf.getToken()}});
         std::string url = conf.getUrl() + fmt::format(fmt::runtime(jellyfin::apiDownload), item.Id, query);
         view->setProgressCallback([item](float progress) {
             if (progress <= 0.f) return;
