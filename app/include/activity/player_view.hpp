@@ -8,9 +8,6 @@
 #include <utils/event.hpp>
 #include <api/jellyfin/media.hpp>
 
-#include <atomic>
-#include <memory>
-
 class VideoView;
 
 class PlayerView : public brls::Box {
@@ -37,7 +34,6 @@ private:
     NVGcolor savedClearColor = nvgRGBA(0, 0, 0, 0);
 #endif
     void setChapters(const std::vector<jellyfin::MediaChapter>& chaps, uint64_t duration);
-    /// @brief 拉取媒体片段（片头/片尾等），Jellyfin 10.10+ 的 MediaSegments API
     void requestSegments(const std::string& mediaId);
     /// @brief get video url
     void playMedia(const uint64_t seekTicks);
@@ -66,8 +62,4 @@ private:
     brls::Event<int>::Subscription chapterSelectSubscribeID;
     MPVCustomEvent::Subscription customEventSubscribeID;
     VideoView* view = nullptr;
-
-    /// Set when the player is closed or switches items, so a pending segment
-    /// request aborts instead of delaying shutdown on the async task thread.
-    std::shared_ptr<std::atomic_bool> segmentCancel;
 };

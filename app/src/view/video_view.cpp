@@ -153,11 +153,8 @@ VideoView::VideoView() {
     });
     this->btnDanmakuSetting->addGestureRecognizer(new brls::TapGestureRecognizer(this->btnDanmakuSetting));
 
-    /// 片头/片尾跳过按钮，快捷键与手柄 LT
     this->btnSegment->registerClickAction([this](brls::View* view) { return this->skipSegment(); });
     this->btnSegment->addGestureRecognizer(new brls::TapGestureRecognizer(this->btnSegment));
-    // 手柄 LT 跳过：跳跃提示不可聚焦（避免打断 OSD 的焦点链），
-    // 控制器用 LT、键盘用配置的快捷键、触屏/鼠标直接点按钮。
     this->registerAction(
         "main/player/skip"_i18n, brls::BUTTON_LT,
         [this](brls::View* view) { return this->skipSegment(); }, true);
@@ -523,7 +520,6 @@ void VideoView::draw(NVGcontext* vg, float x, float y, float w, float h, brls::S
         this->hintLastShowTime = 0;
     }
 
-    // draw skip segment button
     if (this->segmentButtonVisible) {
         this->btnSegment->frame(ctx);
     }
@@ -663,7 +659,6 @@ void VideoView::registerMpvEvent() {
             // 播放结束
             disableDimming(false);
             this->toggleIcon->setImageFromSVGRes("icon/ico-play.svg");
-            this->clearSegments();
             this->playIndexEvent.fire(++this->playIndex);
             break;
         case MpvEventEnum::CACHE_SPEED_CHANGE:
@@ -857,12 +852,7 @@ bool VideoView::close(bool quit) {
 
 void VideoView::disableDimming(bool disable) {
     brls::Application::getPlatform()->disableScreenDimming(disable, "Playing video", AppVersion::getPackageName());
-    // Keep the normal full-speed main loop.  Automatic deactivation makes the
-    // GLFW loop wait up to 200 ms (5 FPS) when idle, but gamepad state is
-    // polled and does not wake that wait: after leaving the player, scrolling
-    // titles stuttered and short A/B presses were missed.  The idle throttle is
-    // not useful while a gamepad is connected.
-    brls::Application::setAutomaticDeactivation(false);
+    brls::Application::setAutomaticDeactivation(!disable);
 }
 
 void VideoView::setDanmakuEnable(brls::Visibility v) {
@@ -936,111 +926,72 @@ bool VideoView::toggleChapter() {
     return true;
 }
 
-/// 媒体片段（片头/片尾/回顾...）
 static std::string segmentTitle(const std::string& type) {
-    if (type == jellyfin::segTypeIntro) return "main/player/skip_intro"_i18n;
-    if (type == jellyfin::segTypeCredits || type == jellyfin::segTypeOutro) return "main/player/skip_credits"_i18n;
-    if (type == jellyfin::segTypeRecap) return "main/player/skip_recap"_i18n;
-    if (type == jellyfin::segTypePreview) return "main/player/skip_preview"_i18n;
-    if (type == jellyfin::segTypeCommercial) return "main/player/skip_commercial"_i18n;
+    if (type == "Intro") return "main/player/skip_intro"_i18n;
+    if (type == "Outro" || type == "Credits") return "main/player/skip_credits"_i18n;
     return "main/player/skip"_i18n;
 }
 
 void VideoView::setSegments(const std::string& itemId, const std::vector<jellyfin::MediaSegment>& list) {
-    if (itemId != this->segmentsItemId) this->hideSegmentButton();
+    if (itemId != this->segmentsItemId) {
+        this->segmentButtonVisible = false;
+        this->btnSegment->setVisibility(brls::Visibility::GONE);
+    }
     this->segmentsItemId = itemId;
     this->segments = list;
-    this->handledSegmentId.clear();
-    this->handledSegmentEnd = 0;
-    brls::Logger::info("VideoView: {} media segments for {}", list.size(), itemId);
-}
-
-void VideoView::clearSegments() {
-    this->segments.clear();
-    this->segmentsItemId.clear();
-    this->handledSegmentId.clear();
-    this->handledSegmentEnd = 0;
-    this->hideSegmentButton();
+    this->skippedSegmentId.clear();
 }
 
 void VideoView::onPlaybackProgress(double pos) {
-    // 跳过提示超时隐藏
     if (this->segmentButtonVisible && brls::getCPUTimeUsec() > this->segmentLastShowTime) {
-        this->hideSegmentButton();
-    }
-    // 已处理的片段播放结束后重新布防，用户回拖进同一片段时不会重复跳过
-    if (!this->handledSegmentId.empty() && this->handledSegmentEnd > 0 && pos > this->handledSegmentEnd + 1) {
-        this->handledSegmentId.clear();
-        this->handledSegmentEnd = 0;
+        this->segmentButtonVisible = false;
+        this->btnSegment->setVisibility(brls::Visibility::GONE);
     }
     if (this->segments.empty()) return;
 
-    auto decision = segment::evaluate(this->segments, pos, SEGMENT_MODE, this->handledSegmentId);
-    if (decision.id.empty()) return;
-
-    const auto* current = segment::find(this->segments, pos);
-    if (current == nullptr) return;
-
-    switch (decision.action) {
-    case segment::Action::SKIP:
-        brls::Logger::info("VideoView: skip {} at {}s", decision.type, pos);
-        this->doSkipSegment(*current);
-        break;
-    case segment::Action::ASK:
-        this->handledSegmentId = decision.id;
-        this->showSegmentButton(*current);
-        break;
-    case segment::Action::NEXT:
-        // 无结束时间（片尾）直接播放下一集
-        this->handledSegmentId = decision.id;
-        this->playNext(1);
-        break;
-    default:
-        // 片段过短，标记为已处理
-        this->handledSegmentId = decision.id;
+    for (const auto& seg : this->segments) {
+        const double start = seg.StartTicks / 10000000.0;
+        const double end = seg.EndTicks / 10000000.0;
+        if (pos < start) continue;
+        if (seg.EndTicks > seg.StartTicks && pos >= end) continue;
+        if (seg.Id == this->skippedSegmentId) return;
+        if (SEGMENT_AUTO_SKIP) {
+            this->doSkipSegment(seg);
+        } else {
+            this->skippedSegmentId = seg.Id;
+            this->btnSegmentLabel->setText(segmentTitle(seg.Type));
+            this->btnSegment->setVisibility(brls::Visibility::VISIBLE);
+            this->segmentButtonVisible = true;
+            this->segmentLastShowTime = brls::getCPUTimeUsec() + 8000000;
+        }
+        return;
     }
 }
 
 void VideoView::doSkipSegment(const jellyfin::MediaSegment& seg) {
-    // Same key as segment::evaluate(), so an empty server-side Id still marks
-    // this exact segment as handled instead of seeking again every tick.
-    this->handledSegmentId = segment::identity(seg);
-    this->handledSegmentEnd = segment::ticksToSec(seg.EndTicks);
-    this->hideSegmentButton();
+    this->skippedSegmentId = seg.Id;
+    this->segmentButtonVisible = false;
+    this->btnSegment->setVisibility(brls::Visibility::GONE);
 
-    if (seg.EndTicks == 0) {
+    auto& mpv = MPVCore::instance();
+    const double end = seg.EndTicks / 10000000.0;
+    if (seg.EndTicks <= seg.StartTicks || end <= mpv.playback_time) {
         this->playNext(1);
         return;
     }
-    // 已经越过片段末尾时不需要跳转
-    auto& mpv = MPVCore::instance();
-    if (this->handledSegmentEnd <= mpv.playback_time) return;
-
-    // 默认（absolute）跳到目标位置之前最近的关键帧，比 absolute+exact 快得多，
-    // 片段边界本身已由分析器对齐到关键帧
-    mpv.seek(this->handledSegmentEnd);
+    mpv.seek(end);
     this->showHint(segmentTitle(seg.Type));
 }
 
 bool VideoView::skipSegment() {
     auto& mpv = MPVCore::instance();
-    const auto* seg = segment::find(this->segments, mpv.playback_time);
-    if (seg == nullptr) return false;
-    this->doSkipSegment(*seg);
-    return true;
-}
-
-void VideoView::showSegmentButton(const jellyfin::MediaSegment& seg) {
-    this->btnSegmentLabel->setText(segmentTitle(seg.Type));
-    this->btnSegment->setVisibility(brls::Visibility::VISIBLE);
-    this->segmentButtonVisible = true;
-    // 与 jellyfin-web 一致：8 秒后自动隐藏
-    this->segmentLastShowTime = brls::getCPUTimeUsec() + 8 * 1000000;
-}
-
-void VideoView::hideSegmentButton() {
-    this->segmentButtonVisible = false;
-    this->btnSegment->setVisibility(brls::Visibility::GONE);
+    for (const auto& seg : this->segments) {
+        if (mpv.playback_time < seg.StartTicks / 10000000.0) continue;
+        if (seg.EndTicks > seg.StartTicks && mpv.playback_time >= seg.EndTicks / 10000000.0) continue;
+        this->doSkipSegment(seg);
+        return true;
+    }
+    return false;
 }
 
 void VideoView::playNext(int offset) { this->playIndexEvent.fire(this->playIndex + offset); }

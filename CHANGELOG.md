@@ -4,17 +4,12 @@
 
 ### Added
 
-* skip intros, credits, recaps, previews and commercials using Jellyfin media segments API
-  (Intro Skipper and other providers)
-* player setting to ask before skipping, skip automatically or ignore media segments
-* `key_skip_segment` shortcut (default `n`), gamepad LT and an on-screen skip prompt
-* open-ended outro segments advance to the next episode
+* player: skip intros and credits using Jellyfin media segments (Intro Skipper), with a prompt, `key_skip_segment` / LT shortcut and auto-skip setting
 * ebook: fit-width continuous scroll, page HUD and progress sync, auto page mode by window width
 * switch: add Switch 2 (drako3d) portlibs and build support
 
 ### Fixed
 
-* player: stop re-seeking a segment on every progress tick when the server omits its id
 * remote: harden RemotePlayer subscriptions and async listing
 * switch/vita: fix frequent crashes by making the mbedtls RNG thread-safe (#321)
 * theme: add alpha channel to the spinner bar color

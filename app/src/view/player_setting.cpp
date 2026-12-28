@@ -74,16 +74,10 @@ PlayerSetting::PlayerSetting(const jellyfin::Source* src, const std::string& pla
             conf.setItem(AppConfig::OSD_ON_TOGGLE, value);
         });
 
-    /// 片头/片尾跳过方式
-    btnSegmentMode->init("main/setting/playback/segment"_i18n,
-        {
-            "main/setting/playback/segment_off"_i18n,
-            "main/setting/playback/segment_ask"_i18n,
-            "main/setting/playback/segment_skip"_i18n,
-        },
-        conf.getValueIndex(AppConfig::PLAYER_SEGMENT_MODE, 1), [&conf](int selected) {
-            VideoView::SEGMENT_MODE = segment::toMode(selected);
-            conf.setItem(AppConfig::PLAYER_SEGMENT_MODE, selected);
+    btnSegmentSkip->init("main/setting/playback/segment_skip"_i18n, conf.getItem(AppConfig::PLAYER_SEGMENT_SKIP, false),
+        [&conf](bool value) {
+            VideoView::SEGMENT_AUTO_SKIP = value;
+            conf.setItem(AppConfig::PLAYER_SEGMENT_SKIP, value);
         });
 
     /// Player mirror

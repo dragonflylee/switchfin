@@ -73,7 +73,7 @@
                         id="setting/player/bottom_bar" />
                     <brls:BooleanCell
                         id="setting/player/osd_on_toggle" />
-                    <brls:SelectorCell
+                    <brls:BooleanCell
                         id="setting/player/segment" />
                 </brls:Box>
 

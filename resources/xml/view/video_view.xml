@@ -459,7 +459,6 @@
         </brls:Box>
     </brls:Box>
 
-    <!-- 片头/片尾跳过按钮，由 VideoView 控制显示 -->
     <brls:Box
         id="video/segment/box"
         width="auto"

@@ -108,7 +108,7 @@ std::unordered_map<AppConfig::Item, AppConfig::Option> AppConfig::settingMap = {
     {PLAYER_ASPECT, {"player_aspect", {"auto", "stretch", "crop", "4:3", "16:9"}}},
     {PLAYER_TV_MODE, {"player_tv_mode"}},
     {PLAYER_LATENCY_HACKS, {"player_latency_hacks"}},
-    {PLAYER_SEGMENT_MODE, {"player_segment_mode", {"off", "ask", "skip"}, {0, 1, 2}}},
+    {PLAYER_SEGMENT_SKIP, {"player_segment_skip"}},
     {DANMAKU, {"danmaku"}},
     {DANMAKU_ON, {"danmaku_on"}},
     {DANMAKU_STYLE_AREA, {"danmaku_style_area", {"1/4", "1/2", "3/4", "1"}, {25, 50, 75, 100}}},
@@ -396,8 +396,7 @@ bool AppConfig::init() {
     MPVCore::VIDEO_ASPECT = this->getItem(PLAYER_ASPECT, MPVCore::VIDEO_ASPECT);
     MPVCore::OSD_TV_MODE = this->getItem(PLAYER_TV_MODE, false);
     MPVCore::LATENCY_HACKS = this->getItem(PLAYER_LATENCY_HACKS, MPVCore::LATENCY_HACKS);
-    // 初始化片头/片尾片段的处理方式（默认询问）
-    VideoView::SEGMENT_MODE = segment::toMode(this->getItem(PLAYER_SEGMENT_MODE, 1));
+    VideoView::SEGMENT_AUTO_SKIP = this->getItem(PLAYER_SEGMENT_SKIP, false);
 
     // 初始化弹幕相关内容
     DanmakuCore::DANMAKU_ON = this->getItem(DANMAKU_ON, true);

@@ -56,10 +56,7 @@
     "speed_up": "Current speed {}",
     "skip": "Skip",
     "skip_intro": "Skip Intro",
-    "skip_credits": "Skip Credits",
-    "skip_recap": "Skip Recap",
-    "skip_preview": "Skip Preview",
-    "skip_commercial": "Skip Commercial"
+    "skip_credits": "Skip Credits"
   },
   "ebook": {
     "zoom": "Zoom",
@@ -234,10 +231,7 @@
       "transcodec": "Codec",
       "audio_channels": "Audio Channels",
       "subsync": "Subtitle Sync",
-      "segment": "Intro/credits skipping",
-      "segment_off": "Off",
-      "segment_ask": "Ask",
-      "segment_skip": "Skip automatically"
+      "segment_skip": "Skip intros and credits automatically"
     },
     "transcode": {
       "header": "Transcode"
