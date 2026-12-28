@@ -1002,7 +1002,9 @@ void VideoView::onPlaybackProgress(double pos) {
 }
 
 void VideoView::doSkipSegment(const jellyfin::MediaSegment& seg) {
-    this->handledSegmentId = seg.Id;
+    // Same key as segment::evaluate(), so an empty server-side Id still marks
+    // this exact segment as handled instead of seeking again every tick.
+    this->handledSegmentId = segment::identity(seg);
     this->handledSegmentEnd = segment::ticksToSec(seg.EndTicks);
     this->hideSegmentButton();
 

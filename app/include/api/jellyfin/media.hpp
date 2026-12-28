@@ -75,8 +75,9 @@ const std::string mediaTypePlaylist = "Playlist";
 const std::string mediaTypeProgram = "Program";
 const std::string mediaTypeTvChannel = "TvChannel";
 
-// MediaSegmentType values, kept as strings on purpose: an unknown type reported by a
-// newer server must not break playback, so requests always send an explicit list.
+// MediaSegmentType values, kept as strings on purpose: the names differ between
+// Jellyfin versions (10.10 uses Outro, later releases Credits), and an unknown
+// type reported by a newer server must not break playback.
 const std::string segTypeIntro = "Intro";
 const std::string segTypeCredits = "Credits";
 // Jellyfin 10.10 named this "Outro", later releases renamed it to "Credits"
