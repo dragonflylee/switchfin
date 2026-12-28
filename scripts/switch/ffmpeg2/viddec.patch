@@ -1,0 +1,2144 @@
+diff --git a/configure b/configure
+index f930f92013..2330ff1a20 100755
+--- a/configure
++++ b/configure
+@@ -5983,6 +5983,10 @@ case $target_os in
+         ;;
+     minix)
+         ;;
++    horizon)
++        enable section_data_rel_ro
++        add_extralibs -lnx
++        ;;
+     none)
+         ;;
+     *)
+@@ -7748,6 +7752,10 @@ haiku)
+         disable memalign
+     fi
+     ;;
++horizon)
++    disable sysctl
++    disable sysctlbyname
++    ;;
+ esac
+ 
+ flatten_extralibs(){
+diff --git a/libavcodec/Makefile b/libavcodec/Makefile
+index 9d1c1fc30f..1c777e8993 100644
+--- a/libavcodec/Makefile
++++ b/libavcodec/Makefile
+@@ -1369,3 +1369,8 @@ $(SUBDIR)pcm.o: $(SUBDIR)pcm_tables.h
+ $(SUBDIR)qdm2.o: $(SUBDIR)qdm2_tables.h
+ $(SUBDIR)sinewin.o: $(SUBDIR)sinewin_tables.h
+ endif
++
++OBJS-$(CONFIG_H264_VIDDEC_DECODER)       += viddec.o viddec_h264.o
++OBJS-$(CONFIG_VP9_VIDDEC_DECODER)        += viddec.o viddec_vp9.o
++OBJS-$(CONFIG_AV1_VIDDEC_DECODER)        += viddec.o viddec_av1.o
++OBJS-$(CONFIG_VP8_VIDDEC_DECODER)        += viddec.o viddec_vp8.o
+diff --git a/libavcodec/allcodecs.c b/libavcodec/allcodecs.c
+index aa0fc47647..1b70ec14fb 100644
+--- a/libavcodec/allcodecs.c
++++ b/libavcodec/allcodecs.c
+@@ -147,6 +147,7 @@ extern const FFCodec ff_h263p_encoder;
+ extern const FFCodec ff_h263p_decoder;
+ extern const FFCodec ff_h263_v4l2m2m_decoder;
+ extern const FFCodec ff_h264_decoder;
++extern const FFCodec ff_h264_viddec_decoder;
+ extern const FFCodec ff_h264_v4l2m2m_decoder;
+ extern const FFCodec ff_h264_mediacodec_decoder;
+ extern const FFCodec ff_h264_mediacodec_encoder;
+@@ -373,9 +374,11 @@ extern const FFCodec ff_vp6a_decoder;
+ extern const FFCodec ff_vp6f_decoder;
+ extern const FFCodec ff_vp7_decoder;
+ extern const FFCodec ff_vp8_decoder;
++extern const FFCodec ff_vp8_viddec_decoder;
+ extern const FFCodec ff_vp8_rkmpp_decoder;
+ extern const FFCodec ff_vp8_v4l2m2m_decoder;
+ extern const FFCodec ff_vp9_decoder;
++extern const FFCodec ff_vp9_viddec_decoder;
+ extern const FFCodec ff_vp9_rkmpp_decoder;
+ extern const FFCodec ff_vp9_v4l2m2m_decoder;
+ extern const FFCodec ff_vqa_decoder;
+@@ -831,6 +834,7 @@ extern const FFCodec ff_h263_v4l2m2m_encoder;
+ extern const FFCodec ff_libaom_av1_decoder;
+ /* hwaccel hooks only, so prefer external decoders */
+ extern const FFCodec ff_av1_decoder;
++extern const FFCodec ff_av1_viddec_decoder;
+ extern const FFCodec ff_av1_cuvid_decoder;
+ extern const FFCodec ff_av1_mediacodec_decoder;
+ extern const FFCodec ff_av1_mediacodec_encoder;
+diff --git a/libavcodec/viddec.c b/libavcodec/viddec.c
+new file mode 100644
+index 0000000000..0c2a061d61
+--- /dev/null
++++ b/libavcodec/viddec.c
+@@ -0,0 +1,817 @@
++/* SPDX-License-Identifier: Apache-2.0
++ * Copyright (c) 2026 Souldbminer
++ * Drako3d hardware decoder for Nintendo Switch 2
++ */
++
++#include "viddec.h"
++
++#include <string.h>
++
++#include "libavutil/frame.h"
++#include "libavutil/imgutils.h"
++#include "libavutil/log.h"
++#include "libavutil/mem.h"
++#include "decode.h"
++
++static int viddec_g_active_codec = -1;
++static unsigned long long viddec_g_frames_out;
++
++const AVCodecHWConfigInternal *const viddec_hw_configs[] = {
++    HW_CONFIG_INTERNAL(NV12),
++    NULL
++};
++
++int viddec_active_codec(void)
++{
++    return viddec_g_active_codec;
++}
++
++unsigned long long viddec_frames_out(void)
++{
++    return viddec_g_frames_out;
++}
++
++#ifdef __SWITCH2__
++#include <switch/result.h>
++#include <switch2/video/decoder.h>
++#endif
++
++#ifdef __SWITCH2__
++
++int viddec_create(ViddecBackend *b, AVCodecContext *avctx, int codec,
++                  int tiling_block, const void *codec_config, size_t config_size)
++{
++    VideoDecoderConfig cfg = { 0 };
++    Result rc;
++
++    b->codec = codec;
++    b->tiling_block = tiling_block;
++    b->ts_head = 0;
++    b->ts_count = 0;
++    b->ready = NULL;
++    b->eos_sent = false;
++    b->eos_done = false;
++    b->eos_pending = false;
++
++    cfg.codec = (ViddecCodec)codec;
++    cfg.width = avctx->coded_width > 0 ? avctx->coded_width : avctx->width;
++    cfg.height = avctx->coded_height > 0 ? avctx->coded_height : avctx->height;
++    if (cfg.width <= 0 || cfg.height <= 0) {
++        av_log(avctx, AV_LOG_ERROR, "viddec: invalid dimensions %dx%d\n",
++               cfg.width, cfg.height);
++        return AVERROR(EINVAL);
++    }
++    cfg.image_count = 8; /* VIDDEC_MAX_IMAGES */
++    cfg.frame_rate = 0;  /* auto from pixel budget */
++    cfg.tiling = tiling_block ? ViddecTilingMode_BlockLinear
++                              : ViddecTilingMode_PitchLinear;
++    /* Good values to avoid stutter and other issues */
++    cfg.color_policy = (cfg.width >= 1920 || cfg.height >= 1080) ? 3 : 1;
++    cfg.max_sample_size = cfg.height >= 2160 ? (4u << 20) : (1u << 20);
++    cfg.codec_config = codec_config;
++    cfg.codec_config_size = config_size;
++
++    rc = videoDecoderCreate(&b->dec, &cfg);
++    if (R_FAILED(rc)) {
++        av_log(avctx, AV_LOG_ERROR, "viddec: videoDecoderCreate failed: 0x%x\n",
++               (unsigned)rc);
++        return AVERROR_EXTERNAL;
++    }
++    b->created = true;
++    viddec_g_active_codec = codec;
++    /* New stream: restart the frame count for this engine. */
++    viddec_g_frames_out = 0;
++    b->n_getframe_errs = 0;
++    av_log(avctx, AV_LOG_INFO, "viddec: created codec=%d %dx%d %s\n",
++           codec, cfg.width, cfg.height,
++           tiling_block ? "block-linear" : "pitch-linear");
++    return 0;
++}
++
++int64_t viddec_pts_to_ns(AVCodecContext *avctx, int64_t pts)
++{
++    AVRational tb = avctx->pkt_timebase;
++    if (tb.num <= 0 || tb.den <= 0)
++        tb = (AVRational){ 1, AV_TIME_BASE };
++    if (pts == AV_NOPTS_VALUE)
++        return 0;
++    return av_rescale_q(pts, tb, (AVRational){ 1, 1000000000 });
++}
++
++int64_t viddec_ns_to_pts(AVCodecContext *avctx, int64_t ns)
++{
++    AVRational tb = avctx->pkt_timebase;
++    if (tb.num <= 0 || tb.den <= 0)
++        tb = (AVRational){ 1, AV_TIME_BASE };
++    return av_rescale_q(ns, (AVRational){ 1, 1000000000 }, tb);
++}
++
++int viddec_submit(ViddecBackend *b, const uint8_t *data, size_t size,
++                  int64_t pts_ns, int64_t pts, int64_t dts, int is_key, int eos)
++{
++    Result rc;
++
++    if (!b->created)
++        return AVERROR_EXTERNAL;
++
++    if (b->eos_done)
++        return AVERROR_EOF;
++
++    if (!eos) {
++        ViddecTsEntry e = { pts_ns, pts, dts, is_key };
++        if (b->ts_count < VIDDEC_FIFO_SIZE) {
++            int idx = (b->ts_head + b->ts_count) % VIDDEC_FIFO_SIZE;
++            b->ts_fifo[idx] = e;
++            b->ts_count++;
++        } else {
++            b->ts_fifo[b->ts_head] = e;
++            b->ts_head = (b->ts_head + 1) % VIDDEC_FIFO_SIZE;
++        }
++    }
++
++    rc = videoDecoderSubmit(&b->dec, data, size, (s64)pts_ns,
++                            eos ? true : false, VIDDEC_SUBMIT_TIMEOUT_NS);
++    if (R_FAILED(rc)) {
++        if (rc == KERNELRESULT(TimedOut)) {
++            b->n_eagain++;
++            if (eos) {
++                b->eos_pending = true;
++                return AVERROR(EAGAIN);
++            }
++            if (b->ts_count > 0)
++                b->ts_count--;
++            if (!b->eagain_since) {
++                b->eagain_since = av_gettime();
++            } else if (av_gettime() - b->eagain_since > 5000000) {
++                b->eagain_since = 0;
++                /* Loud and with state: this kills playback (mpv does not
++                 * switch decoders mid-stream), so it must be diagnosable
++                 * from the log alone. */
++                av_log(NULL, AV_LOG_ERROR,
++                       "viddec: decoder stuck: submit busy for 5s "
++                       "(submit=%llu emit=%llu eagain=%llu in_flight=%d)\n",
++                       (unsigned long long)b->n_submit,
++                       (unsigned long long)b->n_emit,
++                       (unsigned long long)b->n_eagain, b->in_flight);
++                return AVERROR_EXTERNAL;
++            }
++            return AVERROR(EAGAIN);
++        }
++        return AVERROR_EXTERNAL;
++    }
++    b->eagain_since = 0;
++    if (eos) {
++        b->eos_sent = true;
++        b->eos_pending = false;
++        b->n_eos++;
++    } else {
++        b->n_submit++;
++        b->in_flight++;
++    }
++    return 0;
++}
++
++static int viddec_match_entry(ViddecBackend *b, int64_t echo_ns, ViddecTsEntry *out)
++{
++    int best = -1;
++    int64_t best_d = 1001; /* tolerance: service truncates ns->us */
++    for (int i = 0; i < b->ts_count; i++) {
++        int idx = (b->ts_head + i) % VIDDEC_FIFO_SIZE;
++        int64_t d = b->ts_fifo[idx].ns - echo_ns;
++        if (d < 0)
++            d = -d;
++        if (d <= 1000 && d < best_d) {
++            best_d = d;
++            best = i;
++        }
++    }
++    if (best < 0)
++        return 0;
++    {
++        int idx = (b->ts_head + best) % VIDDEC_FIFO_SIZE;
++        *out = b->ts_fifo[idx];
++        /* Remove by shifting tail. */
++        for (int j = best; j < b->ts_count - 1; j++) {
++            int a = (b->ts_head + j) % VIDDEC_FIFO_SIZE;
++            int c = (b->ts_head + j + 1) % VIDDEC_FIFO_SIZE;
++            b->ts_fifo[a] = b->ts_fifo[c];
++        }
++        b->ts_count--;
++        return 1;
++    }
++}
++
++static int viddec_fetch(ViddecBackend *b, AVCodecContext *avctx, AVFrame **out)
++{
++    VideoFrame vf;
++    Result rc;
++    AVFrame *frame;
++    int ret;
++    uint32_t copy_w, copy_h;
++    ViddecTsEntry ts = { 0, AV_NOPTS_VALUE, AV_NOPTS_VALUE, 0 };
++    int have_ts = 0;
++
++    *out = NULL;
++    rc = videoDecoderGetFrame(&b->dec, &vf, 0);
++    if (R_FAILED(rc)) {
++        if (rc == KERNELRESULT(TimedOut))
++            return 0; /* No frame ready yet */
++        if (b->in_flight > 0)
++            b->in_flight--;
++        b->n_getframe_errs++;
++        av_log(avctx, b->n_getframe_errs >= VIDDEC_MAX_GETFRAME_ERRORS
++                          ? AV_LOG_ERROR : AV_LOG_VERBOSE,
++               "viddec: GetFrame failed: 0x%x (consecutive %d)\n",
++               (unsigned)rc, b->n_getframe_errs);
++        if (b->n_getframe_errs >= VIDDEC_MAX_GETFRAME_ERRORS)
++            return AVERROR_EXTERNAL;
++        return 0;
++    }
++    b->n_getframe_errs = 0;
++
++    if (b->in_flight > 0)
++        b->in_flight--;
++    b->eagain_since = 0;
++
++    have_ts = viddec_match_entry(b, (int64_t)vf.timestamp_ns, &ts);
++
++    frame = av_frame_alloc();
++    if (!frame) {
++        videoDecoderReleaseFrame(&b->dec, &vf);
++        return AVERROR(ENOMEM);
++    }
++    if (have_ts) {
++        frame->pts = ts.pts;
++        frame->pkt_dts = ts.dts != AV_NOPTS_VALUE ? ts.dts : ts.pts;
++    } else if (vf.end_of_stream) {
++        frame->pts = viddec_ns_to_pts(avctx, (int64_t)vf.timestamp_ns);
++        frame->pkt_dts = frame->pts;
++    } else {
++        av_log(avctx, AV_LOG_WARNING,
++               "viddec: dropping frame with no matching timestamp (ts_ns=%lld)\n",
++               (long long)vf.timestamp_ns);
++        videoDecoderReleaseFrame(&b->dec, &vf);
++        av_frame_free(&frame);
++        b->n_empty++;
++        return 0;
++    }
++    if (vf.end_of_stream)
++        b->eos_done = true;
++
++    /* The service reports each image's true visible size. Follow it when
++     * the stream changes resolution in-band (SPS/sequence header), so
++     * frames are allocated at the new size instead of being clamped to
++     * stale avctx dimensions. */
++    if (vf.width > 0 && vf.height > 0 &&
++        ((int)vf.width != avctx->width || (int)vf.height != avctx->height)) {
++        av_log(avctx, AV_LOG_INFO, "viddec: frame size %dx%d -> %ux%u\n",
++               avctx->width, avctx->height, vf.width, vf.height);
++        ff_set_dimensions(avctx, (int)vf.width, (int)vf.height);
++    }
++
++    /* Pictures may be padded, so this is needed */
++    frame->width = avctx->width;
++    frame->height = avctx->height;
++    frame->format = AV_PIX_FMT_NV12;
++
++    ret = ff_get_buffer(avctx, frame, 0);
++    if (ret < 0) {
++        videoDecoderReleaseFrame(&b->dec, &vf);
++        av_frame_free(&frame);
++        return ret;
++    }
++
++    copy_w = vf.width < (uint32_t)frame->width ? vf.width
++                                               : (uint32_t)frame->width;
++    copy_h = vf.height < (uint32_t)frame->height ? vf.height
++                                                 : (uint32_t)frame->height;
++    if (copy_w == 0 || copy_h == 0) {
++        av_log(avctx, AV_LOG_ERROR, "viddec: bad geometry %ux%u\n",
++               vf.width, vf.height);
++        videoDecoderReleaseFrame(&b->dec, &vf);
++        av_frame_unref(frame);
++        av_frame_free(&frame);
++        return AVERROR_EXTERNAL;
++    }
++    /* videoDecoderCopyFrame handles either layout, so anything that is
++     * not clearly pitch-linear (block-linear session as created, NULL
++     * planes, or the service returning zero pitches despite a
++     * pitch-linear request) is routed through it. */
++    if (b->tiling_block || vf.planes[0] == NULL ||
++            (vf.pitches[0] == 0 && vf.pitches[1] == 0)) {
++        if (!b->tiling_block)
++            av_log(avctx, AV_LOG_WARNING,
++                   "viddec: service returned pitch-less frame (tiling %d), using CopyFrame\n",
++                   (int)vf.tiling);
++        rc = videoDecoderCopyFrame(&b->dec, &vf, frame->data[0],
++                                   frame->linesize[0], frame->data[1],
++                                   frame->linesize[1]);
++        if (R_FAILED(rc)) {
++            av_log(avctx, AV_LOG_ERROR, "viddec: CopyFrame failed: 0x%x\n",
++                   (unsigned)rc);
++            videoDecoderReleaseFrame(&b->dec, &vf);
++            av_frame_unref(frame);
++            av_frame_free(&frame);
++            return AVERROR_EXTERNAL;
++        }
++    } else if (vf.pitches[0] < copy_w || vf.pitches[1] < copy_w) {
++        /* Pitch-linear frames only: block-linear handled above. */
++        av_log(avctx, AV_LOG_ERROR, "viddec: bad geometry %ux%u pitch %u/%u\n",
++               vf.width, vf.height, vf.pitches[0], vf.pitches[1]);
++        videoDecoderReleaseFrame(&b->dec, &vf);
++        av_frame_unref(frame);
++        av_frame_free(&frame);
++        return AVERROR_EXTERNAL;
++    } else if (vf.pitches[0] == (uint32_t)frame->linesize[0] &&
++               vf.pitches[1] == (uint32_t)frame->linesize[1] &&
++               copy_w == (uint32_t)frame->width &&
++               copy_h == (uint32_t)frame->height) {
++        memcpy(frame->data[0], vf.planes[0],
++               (size_t)frame->linesize[0] * frame->height);
++        memcpy(frame->data[1], vf.planes[1],
++               (size_t)frame->linesize[1] * frame->height / 2);
++    } else {
++        const uint8_t *src_y = vf.planes[0], *src_uv = vf.planes[1];
++        uint32_t y;
++        for (y = 0; y < copy_h; y++)
++            memcpy(frame->data[0] + (size_t)y * frame->linesize[0],
++                   src_y + (size_t)y * vf.pitches[0], copy_w);
++        for (y = 0; y < copy_h / 2; y++)
++            memcpy(frame->data[1] + (size_t)y * frame->linesize[1],
++                   src_uv + (size_t)y * vf.pitches[1], copy_w);
++    }
++    if ((uint32_t)frame->height > copy_h) {
++        uint32_t y;
++        for (y = copy_h; y < (uint32_t)frame->height; y++)
++            memset(frame->data[0] + (size_t)y * frame->linesize[0], 0,
++                   frame->width);
++        for (y = copy_h / 2; y < (uint32_t)frame->height / 2; y++)
++            memset(frame->data[1] + (size_t)y * frame->linesize[1], 0x80,
++                   frame->width);
++    }
++
++    if (have_ts ? ts.is_key : 0)
++        frame->flags |= AV_FRAME_FLAG_KEY;
++    frame->pict_type = (frame->flags & AV_FRAME_FLAG_KEY) ? AV_PICTURE_TYPE_I
++                                                          : AV_PICTURE_TYPE_NONE;
++
++    videoDecoderReleaseFrame(&b->dec, &vf);
++
++    ret = ff_decode_frame_props(avctx, frame);
++    if (ret < 0) {
++        av_frame_unref(frame);
++        av_frame_free(&frame);
++        return ret;
++    }
++    *out = frame;
++    return 1;
++}
++
++int viddec_poll(ViddecBackend *b, AVCodecContext *avctx)
++{
++    AVFrame *f = NULL;
++    int ret;
++
++    if (!b->created)
++        return 0; /* Not initialized yet */
++    if (b->ready)
++        return 1; /* Already have one ready (single slot, service ordered) */
++
++    ret = viddec_fetch(b, avctx, &f);
++    if (ret < 0)
++        return ret;
++    if (ret == 0)
++        return 0;
++    b->ready = f;
++    return 1;
++}
++
++int viddec_emit_one(ViddecBackend *b, AVFrame *out)
++{
++    AVFrame *f;
++    if (!b->ready)
++        return 0;
++    f = b->ready;
++    b->ready = NULL;
++    av_frame_move_ref(out, f);
++    av_frame_free(&f);
++    b->n_emit++;
++    viddec_g_frames_out++;
++    return 1;
++}
++
++int viddec_drained(ViddecBackend *b)
++{
++    return b->eos_done && !b->ready;
++}
++
++void viddec_flush(ViddecBackend *b)
++{
++    if (!b->created)
++        return;
++    videoDecoderFlush(&b->dec);
++    av_frame_free(&b->ready);
++    b->ready = NULL;
++    b->in_flight = 0;
++    b->eagain_since = 0;
++    b->n_getframe_errs = 0;
++    b->ts_head = 0;
++    b->ts_count = 0;
++    b->eos_sent = false;
++    b->eos_done = false;
++    b->eos_pending = false;
++}
++
++void viddec_close(ViddecBackend *b)
++{
++    if (b->created) {
++        videoDecoderClose(&b->dec);
++        b->created = false;
++        viddec_g_active_codec = -1;
++    }
++    av_frame_free(&b->ready);
++    b->ready = NULL;
++    b->in_flight = 0;
++    av_freep(&b->conv_buf);
++    b->conv_size = 0;
++    b->ts_head = 0;
++    b->ts_count = 0;
++}
++
++/* ---- H.264 helpers (S1-style robust NAL handling) ---- */
++
++int viddec_is_annexb(const uint8_t *data, size_t size)
++{
++    if (size >= 4 && data[0] == 0 && data[1] == 0) {
++        if (data[2] == 1)
++            return 1;
++        if (size >= 4 && data[2] == 0 && data[3] == 1)
++            return 1;
++    }
++    return 0;
++}
++
++/* avcC extradata -> Annex-B SPS+PPS (00 00 00 01 + sps + 00 00 00 01 + pps). */
++int viddec_h264_config_from_avcc(const uint8_t *extradata, size_t extradata_size,
++                                 uint8_t **out, size_t *out_size)
++{
++    const uint8_t *p;
++    int num_sps, num_pps, i;
++    size_t need = 0;
++    uint8_t *dst;
++    static const uint8_t sc[4] = { 0, 0, 0, 1 };
++
++    if (extradata_size < 8 || extradata[0] != 1)
++        return AVERROR_INVALIDDATA;
++    p = extradata + 5; /* skip version/profile/compat/level/lengthsize */
++    num_sps = *p & 31;
++    p++;
++    for (i = 0; i < num_sps; i++) {
++        uint16_t n;
++        if (p + 2 > extradata + extradata_size)
++            return AVERROR_INVALIDDATA;
++        n = (uint16_t)(p[0] << 8 | p[1]);
++        p += 2;
++        if (p + n > extradata + extradata_size)
++            return AVERROR_INVALIDDATA;
++        need += 4 + n;
++        p += n;
++    }
++    if (p + 1 > extradata + extradata_size)
++        return AVERROR_INVALIDDATA;
++    num_pps = *p++;
++    for (i = 0; i < num_pps; i++) {
++        uint16_t n;
++        if (p + 2 > extradata + extradata_size)
++            return AVERROR_INVALIDDATA;
++        n = (uint16_t)(p[0] << 8 | p[1]);
++        p += 2;
++        if (p + n > extradata + extradata_size)
++            return AVERROR_INVALIDDATA;
++        need += 4 + n;
++        p += n;
++    }
++    if (need == 0)
++        return AVERROR_INVALIDDATA;
++
++    dst = av_malloc(need);
++    if (!dst)
++        return AVERROR(ENOMEM);
++
++    /* Second pass: copy. */
++    p = extradata + 5;
++    num_sps = *p & 31;
++    p++;
++    *out_size = 0;
++    for (i = 0; i < num_sps; i++) {
++        uint16_t n;
++        if (p + 2 > extradata + extradata_size)
++            goto truncated;
++        n = (uint16_t)(p[0] << 8 | p[1]);
++        p += 2;
++        if (p + n > extradata + extradata_size)
++            goto truncated;
++        memcpy(dst + *out_size, sc, 4);
++        *out_size += 4;
++        memcpy(dst + *out_size, p, n);
++        *out_size += n;
++        p += n;
++    }
++    if (p + 1 > extradata + extradata_size)
++        goto truncated;
++    num_pps = *p++;
++    for (i = 0; i < num_pps; i++) {
++        uint16_t n;
++        if (p + 2 > extradata + extradata_size)
++            goto truncated;
++        n = (uint16_t)(p[0] << 8 | p[1]);
++        p += 2;
++        if (p + n > extradata + extradata_size)
++            goto truncated;
++        memcpy(dst + *out_size, sc, 4);
++        *out_size += 4;
++        memcpy(dst + *out_size, p, n);
++        *out_size += n;
++        p += n;
++    }
++    *out = dst;
++    return 0;
++
++truncated:
++    av_free(dst);
++    return AVERROR_INVALIDDATA;
++}
++
++/* Scan Annex-B for first SPS (nal 7) + PPS (nal 8) */
++int viddec_h264_config_from_annexb(const uint8_t *data, size_t size,
++                                   uint8_t **out, size_t *out_size)
++{
++    const uint8_t *sps = NULL, *pps = NULL;
++    size_t sps_len = 0, pps_len = 0;
++    uint8_t *dst;
++    static const uint8_t sc[4] = { 0, 0, 0, 1 };
++    size_t i = 0;
++    /* Find all NAL boundaries (S1 parser splits NALs; we scan robustly). */
++    size_t caps[64][2];
++    int nals = 0;
++
++    while (i + 3 < size && nals < 64) {
++        size_t sc_len = 0;
++        if (data[i] == 0 && data[i + 1] == 0) {
++            if (data[i + 2] == 1)
++                sc_len = 3;
++            else if (i + 3 < size && data[i + 2] == 0 && data[i + 3] == 1)
++                sc_len = 4;
++        }
++        if (sc_len) {
++            size_t start = i + sc_len;
++            size_t end = start;
++            while (end + 2 < size) {
++                if (data[end] == 0 && data[end + 1] == 0 &&
++                    (data[end + 2] == 1 ||
++                     (end + 3 < size && data[end + 2] == 0 &&
++                      data[end + 3] == 1)))
++                    break;
++                end++;
++            }
++            if (start < size && end > start) {
++                caps[nals][0] = i;       /* include start code */
++                caps[nals][1] = end;     /* NAL end */
++                nals++;
++            }
++            i = end;
++        } else {
++            i++;
++        }
++    }
++
++    for (i = 0; (size_t)i < (size_t)nals; i++) {
++        const uint8_t *nal = data + caps[i][0];
++        size_t len = caps[i][1] - caps[i][0];
++        size_t hdr = (nal[2] == 1) ? 3 : 4;
++        int type;
++        if (len <= hdr)
++            continue;
++        type = nal[hdr] & 31;
++        if (type == 7 && !sps) {
++            sps = nal;
++            sps_len = len;
++        } else if (type == 8 && !pps) {
++            pps = nal;
++            pps_len = len;
++        }
++        if (sps && pps)
++            break;
++    }
++    if (!sps || !pps)
++        return AVERROR_INVALIDDATA;
++    dst = av_malloc(sps_len + pps_len + 8);
++    if (!dst)
++        return AVERROR(ENOMEM);
++    *out_size = 0;
++    if (sps[2] == 1) { /* 3-byte start code: normalize to 4-byte */
++        memcpy(dst, sc, 4);
++        *out_size += 4;
++        memcpy(dst + *out_size, sps + 3, sps_len - 3);
++        *out_size += sps_len - 3;
++    } else {
++        memcpy(dst, sps, sps_len);
++        *out_size += sps_len;
++    }
++    if (pps[2] == 1) {
++        memcpy(dst + *out_size, sc, 4);
++        *out_size += 4;
++        memcpy(dst + *out_size, pps + 3, pps_len - 3);
++        *out_size += pps_len - 3;
++    } else {
++        memcpy(dst + *out_size, pps, pps_len);
++        *out_size += pps_len;
++    }
++    *out = dst;
++    return 0;
++}
++
++/* Extract first SPS/PPS pointers (without copying) for change detection. */
++int viddec_h264_extract_sps_pps(const uint8_t *data, size_t size,
++                                const uint8_t **out_sps, size_t *out_sps_len,
++                                const uint8_t **out_pps, size_t *out_pps_len)
++{
++    size_t i = 0;
++    const uint8_t *sps = NULL, *pps = NULL;
++    size_t sps_len = 0, pps_len = 0;
++    size_t caps[64][2];
++    int nals = 0;
++
++    *out_sps = NULL; *out_sps_len = 0;
++    *out_pps = NULL; *out_pps_len = 0;
++
++    while (i + 3 < size && nals < 64) {
++        size_t sc_len = 0;
++        if (data[i] == 0 && data[i + 1] == 0) {
++            if (data[i + 2] == 1)
++                sc_len = 3;
++            else if (i + 3 < size && data[i + 2] == 0 && data[i + 3] == 1)
++                sc_len = 4;
++        }
++        if (sc_len) {
++            size_t start = i + sc_len;
++            size_t end = start;
++            while (end + 2 < size) {
++                if (data[end] == 0 && data[end + 1] == 0 &&
++                    (data[end + 2] == 1 ||
++                     (end + 3 < size && data[end + 2] == 0 &&
++                      data[end + 3] == 1)))
++                    break;
++                end++;
++            }
++            if (start < size && end > start) {
++                caps[nals][0] = i;
++                caps[nals][1] = end;
++                nals++;
++            }
++            i = end;
++        } else {
++            i++;
++        }
++    }
++    for (i = 0; (size_t)i < (size_t)nals; i++) {
++        const uint8_t *nal = data + caps[i][0];
++        size_t len = caps[i][1] - caps[i][0];
++        size_t hdr = (nal[2] == 1) ? 3 : 4;
++        int type;
++        if (len <= hdr)
++            continue;
++        type = nal[hdr] & 31;
++        if (type == 7 && !sps) {
++            /* strip start code for comparison */
++            sps = nal + hdr;
++            sps_len = len - hdr;
++        } else if (type == 8 && !pps) {
++            pps = nal + hdr;
++            pps_len = len - hdr;
++        }
++        if (sps && pps)
++            break;
++    }
++    if (!sps || !pps)
++        return AVERROR_INVALIDDATA;
++    *out_sps = sps; *out_sps_len = sps_len;
++    *out_pps = pps; *out_pps_len = pps_len;
++    return 0;
++}
++
++int viddec_avcc_to_annexb(const uint8_t *src, size_t src_size,
++                           uint8_t **dst, size_t *dst_cap, int nal_len_size)
++{
++    size_t need = 0, out = 0;
++    const uint8_t *p = src;
++    const uint8_t *end = src + src_size;
++    uint8_t *buf = *dst;
++    static const uint8_t sc[4] = { 0, 0, 0, 1 };
++
++    if (nal_len_size != 1 && nal_len_size != 2 && nal_len_size != 4)
++        return AVERROR_INVALIDDATA;
++
++    while (p + nal_len_size <= end) {
++        uint32_t n = 0;
++        for (int k = 0; k < nal_len_size; k++)
++            n = (n << 8) | p[k];
++        p += nal_len_size;
++        if (n == 0) {
++            /* Skip empty NAL (robustness, S1 parser would skip). */
++            continue;
++        }
++        if (p + n > end)
++            return AVERROR_INVALIDDATA;
++        need += 4 + n;
++        p += n;
++    }
++    if (end - p >= nal_len_size)
++        return AVERROR_INVALIDDATA;
++    if (need == 0)
++        return AVERROR_INVALIDDATA;
++
++    if (need > *dst_cap) {
++        av_freep(dst);
++        buf = av_malloc(need);
++        if (!buf)
++            return AVERROR(ENOMEM);
++        *dst = buf;
++        *dst_cap = need;
++    }
++    p = src;
++    while (p + nal_len_size <= end) {
++        uint32_t n = 0;
++        for (int k = 0; k < nal_len_size; k++)
++            n = (n << 8) | p[k];
++        p += nal_len_size;
++        if (n == 0)
++            continue;
++        memcpy(buf + out, sc, 4);
++        out += 4;
++        memcpy(buf + out, p, n);
++        out += n;
++        p += n;
++    }
++    return (int)out;
++}
++
++#else /* !__SWITCH2__ */
++
++/* Stubs. */
++int viddec_create(ViddecBackend *b, AVCodecContext *avctx, int codec,
++                  int tiling_block, const void *codec_config, size_t config_size)
++{
++    (void)b; (void)avctx; (void)codec; (void)tiling_block;
++    (void)codec_config; (void)config_size;
++    return AVERROR(ENOSYS);
++}
++int viddec_submit(ViddecBackend *b, const uint8_t *data, size_t size,
++                  int64_t pts_ns, int64_t pts, int64_t dts, int is_key, int eos)
++{
++    (void)b; (void)data; (void)size; (void)pts_ns; (void)pts; (void)dts;
++    (void)is_key; (void)eos;
++    return AVERROR(ENOSYS);
++}
++int viddec_poll(ViddecBackend *b, AVCodecContext *avctx)
++{
++    (void)b; (void)avctx;
++    return AVERROR(ENOSYS);
++}
++int viddec_emit_one(ViddecBackend *b, AVFrame *out)
++{
++    (void)b; (void)out;
++    return 0;
++}
++void viddec_flush(ViddecBackend *b) { (void)b; }
++void viddec_close(ViddecBackend *b) { (void)b; }
++int viddec_drained(ViddecBackend *b) { (void)b; return 1; }
++int viddec_h264_config_from_avcc(const uint8_t *e, size_t n, uint8_t **o, size_t *s)
++{
++    (void)e; (void)n; (void)o; (void)s;
++    return AVERROR(ENOSYS);
++}
++int viddec_h264_config_from_annexb(const uint8_t *d, size_t n, uint8_t **o, size_t *s)
++{
++    (void)d; (void)n; (void)o; (void)s;
++    return AVERROR(ENOSYS);
++}
++int viddec_avcc_to_annexb(const uint8_t *s, size_t n, uint8_t **d, size_t *c, int l)
++{
++    (void)s; (void)n; (void)d; (void)c; (void)l;
++    return AVERROR(ENOSYS);
++}
++int viddec_is_annexb(const uint8_t *d, size_t n)
++{
++    (void)d; (void)n;
++    return 0;
++}
++int viddec_h264_extract_sps_pps(const uint8_t *d, size_t n,
++                                const uint8_t **s, size_t *sl,
++                                const uint8_t **p, size_t *pl)
++{
++    (void)d; (void)n; (void)s; (void)sl; (void)p; (void)pl;
++    return AVERROR(ENOSYS);
++}
++
++#endif /* __SWITCH2__ */
+diff --git a/libavcodec/viddec.h b/libavcodec/viddec.h
+new file mode 100644
+index 0000000000..355469a575
+--- /dev/null
++++ b/libavcodec/viddec.h
+@@ -0,0 +1,106 @@
++/* SPDX-License-Identifier: Apache-2.0
++ * Copyright (c) 2026 Souldbminer
++ * Drako3d hardware decoder for Nintendo Switch 2
++ */
++
++#pragma once
++
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++#include "libavcodec/avcodec.h"
++#include "libavcodec/hwconfig.h"
++#include "libavutil/frame.h"
++#include "libavutil/time.h"
++
++#ifdef __SWITCH2__
++#include <switch2/video/decoder.h>
++#else
++/* Stub for if libounce isnt used */
++typedef struct { int dummy; } VideoDecoder;
++typedef struct { int dummy; } VideoFrame;
++#endif
++
++#define VIDDEC_FIFO_SIZE 128
++/* Consecutive failed images before the decoder is considered wedged. */
++#define VIDDEC_MAX_GETFRAME_ERRORS 16
++
++#define VIDDEC_SUBMIT_TIMEOUT_NS 10000000
++
++/* Packet timebase <-> the service's nanosecond timestamps (viddec.c). */
++int64_t viddec_pts_to_ns(AVCodecContext *avctx, int64_t pts);
++int64_t viddec_ns_to_pts(AVCodecContext *avctx, int64_t ns);
++
++typedef struct ViddecTsEntry {
++    int64_t ns;    /* submitted service timestamp */
++    int64_t pts;   /* original packet pts (may be NOPTS) */
++    int64_t dts;   /* original packet dts (may be NOPTS) */
++    int is_key;
++} ViddecTsEntry;
++
++typedef struct ViddecBackend {
++    VideoDecoder dec;
++    bool created;
++    bool eos_sent;
++    bool eos_done;
++    bool eos_pending;
++    int codec;              /* ViddecCodec value  */
++    int tiling_block;       /* 1: block-linear (AV1), 0: pitch-linear */
++
++    /* Submit-order FIFO for timestamp/key mapping. Matched out of order
++     * (service outputs in presentation order). */
++    ViddecTsEntry ts_fifo[VIDDEC_FIFO_SIZE];
++    int ts_head, ts_count;
++
++    /* Single ready frame (service already returns images in order, so no
++     * pts-sorted reorder queue like before). */
++    AVFrame *ready;
++
++    int in_flight;
++
++    int64_t eagain_since;
++
++    uint64_t n_submit, n_emit, n_eagain, n_empty, n_eos;
++    int n_getframe_errs;    /* consecutive GetFrame errors (skipped images) */
++
++    uint8_t *conv_buf;
++    size_t conv_size;
++} ViddecBackend;
++
++int viddec_create(ViddecBackend *b, AVCodecContext *avctx, int codec,
++                  int tiling_block, const void *codec_config, size_t config_size);
++
++int viddec_submit(ViddecBackend *b, const uint8_t *data, size_t size,
++                  int64_t pts_ns, int64_t pts, int64_t dts, int is_key, int eos);
++
++int viddec_poll(ViddecBackend *b, AVCodecContext *avctx);
++
++int viddec_emit_one(ViddecBackend *b, AVFrame *out);
++
++void viddec_flush(ViddecBackend *b);
++void viddec_close(ViddecBackend *b);
++
++int viddec_drained(ViddecBackend *b);
++
++/* Exported (C linkage) for frontend identification of the active HW
++ * decoder engine: returns the ViddecCodec value in use, or -1 when no
++ * viddec decoder is active. */
++int viddec_active_codec(void);
++unsigned long long viddec_frames_out(void);
++
++extern const AVCodecHWConfigInternal *const viddec_hw_configs[];
++
++int viddec_h264_config_from_avcc(const uint8_t *extradata, size_t extradata_size,
++                                 uint8_t **out, size_t *out_size);
++int viddec_h264_config_from_annexb(const uint8_t *data, size_t size,
++                                   uint8_t **out, size_t *out_size);
++/* Length-prefixed avcC packet -> Annex-B (4-byte start codes).
++ * nal_len_size is 1, 2 or 4 (from avcC lengthSizeMinusOne). */
++int viddec_avcc_to_annexb(const uint8_t *src, size_t src_size,
++                           uint8_t **dst, size_t *dst_cap, int nal_len_size);
++int viddec_is_annexb(const uint8_t *data, size_t size);
++/* Extract first SPS/PPS from an Annex-B buffer (for change detection). */
++int viddec_h264_extract_sps_pps(const uint8_t *data, size_t size,
++                                const uint8_t **out_sps, size_t *out_sps_len,
++                                const uint8_t **out_pps, size_t *out_pps_len);
+diff --git a/libavcodec/viddec_av1.c b/libavcodec/viddec_av1.c
+new file mode 100644
+index 0000000000..000f8a316f
+--- /dev/null
++++ b/libavcodec/viddec_av1.c
+@@ -0,0 +1,193 @@
++/* SPDX-License-Identifier: Apache-2.0
++ * Copyright (c) 2026 Souldbminer
++ * Drako3d hardware decoder for Nintendo Switch 2
++ */
++
++#include <string.h>
++
++#include "avcodec.h"
++#include "codec_internal.h"
++#include "decode.h"
++#include "packet.h"
++#include "cbs.h"
++#include "cbs_av1.h"
++#include "libavutil/log.h"
++#include "libavutil/mem.h"
++#include "viddec.h"
++
++#ifdef __SWITCH2__
++#include <switch2/video/decoder.h>
++#define VIDDEC_CODEC_ID 3 /* ViddecCodec_Av1 */
++#endif
++
++typedef struct {
++    ViddecBackend be;
++    AVPacket *pending; /* Unsubmitted packet kept across EAGAIN. */
++    int inited;
++} ViddecAv1Context;
++
++static int viddec_av1_bit_depth(AVCodecContext *avctx)
++{
++    CodedBitstreamContext *cbc;
++    CodedBitstreamFragment frag = { 0 };
++    const CodedBitstreamAV1Context *av1;
++    int ret, depth = 8;
++
++    if (!avctx->extradata_size)
++        return 8;
++
++    ret = ff_cbs_init(&cbc, AV_CODEC_ID_AV1, avctx);
++    if (ret < 0)
++        return 8;
++
++    ret = ff_cbs_read_extradata_from_codec(cbc, &frag, avctx);
++    av1 = cbc->priv_data;
++    if (ret >= 0 && av1->sequence_header)
++        depth = av1->bit_depth;
++
++    ff_cbs_fragment_reset(&frag);
++    ff_cbs_close(&cbc);
++    return depth;
++}
++
++static int viddec_av1_init(AVCodecContext *avctx)
++{
++    ViddecAv1Context *ctx = avctx->priv_data;
++    memset(&ctx->be, 0, sizeof(ctx->be));
++    ctx->pending = NULL;
++    ctx->inited = 0;
++    if (viddec_av1_bit_depth(avctx) > 8)
++        return AVERROR(ENOSYS);
++    avctx->pix_fmt = AV_PIX_FMT_NV12;
++    avctx->has_b_frames = 2;
++#ifdef __SWITCH2__
++    /* Same early-create rationale as VP9. AV1 requires block-linear
++     * output and the "video/av1" config string, both passed exactly as
++     * the lazy first-packet create would. */
++    if (avctx->coded_width > 0 && avctx->coded_height > 0) {
++        static const char mime[] = "video/av1";
++        int ret = viddec_create(&ctx->be, avctx, VIDDEC_CODEC_ID, 1,
++                                mime, strlen(mime));
++        if (ret < 0)
++            return ret;
++        ctx->inited = 1;
++    }
++#endif
++    return 0;
++}
++
++static int viddec_av1_receive_frame(AVCodecContext *avctx, AVFrame *frame)
++{
++    ViddecAv1Context *ctx = avctx->priv_data;
++    int ret;
++
++    /* Single pipeline to avoid blockage: drain first. */
++    ret = viddec_poll(&ctx->be, avctx);
++    if (ret < 0)
++        return ret;
++
++    if (ctx->be.eos_pending && !ctx->be.eos_done) {
++        ret = viddec_submit(&ctx->be, NULL, 0, 0,
++                            AV_NOPTS_VALUE, AV_NOPTS_VALUE, 0, 1);
++        if (ret < 0 && ret != AVERROR(EAGAIN))
++            return ret;
++    }
++
++    if (!ctx->pending && !ctx->be.eos_sent && !ctx->be.eos_pending) {
++        AVPacket pkt = { 0 };
++        ret = ff_decode_get_packet(avctx, &pkt);
++        if (ret == AVERROR_EOF) {
++            if (ctx->inited && !ctx->be.eos_sent) {
++                ret = viddec_submit(&ctx->be, NULL, 0, 0,
++                                    AV_NOPTS_VALUE, AV_NOPTS_VALUE, 0, 1);
++                if (ret < 0 && ret != AVERROR(EAGAIN))
++                    return ret;
++            }
++            if (!ctx->inited || viddec_drained(&ctx->be))
++                return AVERROR_EOF;
++        } else if (ret < 0) {
++            return ret;
++        } else if (!pkt.size) {
++            av_packet_unref(&pkt);
++        } else {
++            if (!ctx->inited) {
++#ifdef __SWITCH2__
++                static const char mime[] = "video/av1";
++                ret = viddec_create(&ctx->be, avctx, VIDDEC_CODEC_ID, 1,
++                                    mime, strlen(mime));
++                if (ret < 0) {
++                    av_packet_unref(&pkt);
++                    return ret;
++                }
++#else
++                av_packet_unref(&pkt);
++                return AVERROR(ENOSYS);
++#endif
++                ctx->inited = 1;
++            }
++            ctx->pending = av_packet_alloc();
++            if (!ctx->pending) {
++                av_packet_unref(&pkt);
++                return AVERROR(ENOMEM);
++            }
++            av_packet_move_ref(ctx->pending, &pkt);
++        }
++    }
++
++    if (ctx->pending) {
++        AVPacket *pkt = ctx->pending;
++        int64_t pts = pkt->pts;
++        int64_t dts = pkt->dts;
++        int64_t eff = (pts != AV_NOPTS_VALUE) ? pts
++                      : (dts != AV_NOPTS_VALUE) ? dts : 0;
++        ret = viddec_submit(&ctx->be, pkt->data, pkt->size,
++                            viddec_pts_to_ns(avctx, eff),
++                            pts, dts,
++                            !!(pkt->flags & AV_PKT_FLAG_KEY), 0);
++        if (ret < 0 && ret != AVERROR(EAGAIN))
++            return ret;
++        if (!ret) {
++            av_packet_free(&ctx->pending);
++            ctx->pending = NULL;
++        }
++    }
++
++    if (viddec_emit_one(&ctx->be, frame))
++        return 0;
++    if (viddec_drained(&ctx->be))
++        return AVERROR_EOF;
++    return AVERROR(EAGAIN);
++}
++
++static void viddec_av1_flush(AVCodecContext *avctx)
++{
++    ViddecAv1Context *ctx = avctx->priv_data;
++    av_packet_free(&ctx->pending);
++    ctx->pending = NULL;
++    viddec_flush(&ctx->be);
++}
++
++static int viddec_av1_close(AVCodecContext *avctx)
++{
++    ViddecAv1Context *ctx = avctx->priv_data;
++    av_packet_free(&ctx->pending);
++    ctx->pending = NULL;
++    viddec_close(&ctx->be);
++    return 0;
++}
++
++const FFCodec ff_av1_viddec_decoder = {
++    .p.name = "av1_viddec",
++    CODEC_LONG_NAME("AV1 NVIDIA T239 NVDEC"),
++    .p.type = AVMEDIA_TYPE_VIDEO,
++    .p.id = AV_CODEC_ID_AV1,
++    .priv_data_size = sizeof(ViddecAv1Context),
++    FF_CODEC_RECEIVE_FRAME_CB(viddec_av1_receive_frame),
++    .p.capabilities = AV_CODEC_CAP_DELAY | AV_CODEC_CAP_AVOID_PROBING | AV_CODEC_CAP_HARDWARE,
++    .caps_internal = FF_CODEC_CAP_SETS_FRAME_PROPS | FF_CODEC_CAP_NOT_INIT_THREADSAFE,
++    .hw_configs = viddec_hw_configs,
++    .p.wrapper_name = "viddec",
++    .flush = viddec_av1_flush,
++    .close = viddec_av1_close,
++    .init = viddec_av1_init,
++};
+diff --git a/libavcodec/viddec_h264.c b/libavcodec/viddec_h264.c
+new file mode 100644
+index 0000000000..066b76664b
+--- /dev/null
++++ b/libavcodec/viddec_h264.c
+@@ -0,0 +1,537 @@
++/* SPDX-License-Identifier: Apache-2.0
++ * Copyright (c) 2026 Souldbminer
++ * Drako3d hardware decoder for Nintendo Switch 2
++ *
++ * S1 port (averne envideo_h264.c): FFmpeg's H264 parser splits NALs, tracks
++ * SPS/PPS/DPB/POC and reorder; only validated bitstreams reach NVDEC.
++ * The T239 service parses internally, so we keep whole-AU submit but apply
++ * the same discipline: nal_length_size from avcC (not hardcoded 4),
++ * avcC-vs-AnnexB mode from extradata (not per-packet first-bytes guess),
++ * in-band SPS/PPS change detection with decoder recreate, and exact
++ * original PTS/DTS passthrough (no rescaled-echo derivation).
++ * Streams without extradata mine SPS/PPS from the first AU (Annex-B or
++ * avcC-converted), and a changed SPS updates avctx coded dimensions
++ * before the recreate (viddec_h264_sps_dims).
++ */
++
++#include <string.h>
++
++#include "avcodec.h"
++#include "codec_internal.h"
++#include "decode.h"
++#include "get_bits.h"
++#include "golomb.h"
++#include "packet.h"
++#include "libavutil/log.h"
++#include "libavutil/mem.h"
++#include "viddec.h"
++
++#ifdef __SWITCH2__
++#include <switch2/video/decoder.h>
++#define VIDDEC_CODEC_ID 0 /* ViddecCodec_H264 */
++#endif
++
++typedef struct ViddecH264Context {
++    ViddecBackend be;
++    AVPacket *pending; /* Unsubmitted packet kept across EAGAIN. */
++    uint8_t *config;
++    size_t config_size;
++    int config_ok;
++    int nal_len_size; /* 1/2/4 from avcC, 4 default */
++    int is_avcc;      /* 1: avcC length-prefixed, 0: Annex-B, -1: unknown */
++} ViddecH264Context;
++
++static int viddec_h264_init(AVCodecContext *avctx)
++{
++    ViddecH264Context *ctx = avctx->priv_data;
++
++    memset(&ctx->be, 0, sizeof(ctx->be));
++    ctx->pending = NULL;
++    ctx->config = NULL;
++    ctx->config_size = 0;
++    ctx->config_ok = 0;
++    ctx->nal_len_size = 4;
++    ctx->is_avcc = -1;
++
++    /* Try extradata now (S1: parser reads SPS/PPS from extradata first). */
++    if (avctx->extradata && avctx->extradata_size > 0) {
++        int ret;
++        if (viddec_is_annexb(avctx->extradata, avctx->extradata_size)) {
++            ret = viddec_h264_config_from_annexb(avctx->extradata,
++                                                 avctx->extradata_size,
++                                                 &ctx->config, &ctx->config_size);
++            if (ret >= 0) {
++                ctx->config_ok = 1;
++                ctx->nal_len_size = 4;
++                ctx->is_avcc = 0;
++            } else {
++                av_freep(&ctx->config);
++                av_log(avctx, AV_LOG_VERBOSE, "viddec_h264: no SPS/PPS in extradata\n");
++            }
++        } else {
++            uint8_t *cfg = NULL;
++            size_t sz = 0;
++            ret = viddec_h264_config_from_avcc(avctx->extradata,
++                                               avctx->extradata_size,
++                                               &cfg, &sz);
++            if (ret >= 0) {
++                int l = 4;
++                if (avctx->extradata_size >= 5)
++                    l = (avctx->extradata[4] & 3) + 1;
++                if (l != 1 && l != 2 && l != 4)
++                    l = 4;
++                ctx->config = cfg;
++                ctx->config_size = sz;
++                ctx->config_ok = 1;
++                ctx->nal_len_size = l;
++                ctx->is_avcc = 1;
++            } else {
++                av_log(avctx, AV_LOG_VERBOSE, "viddec_h264: no SPS/PPS in extradata\n");
++            }
++        }
++        /* S1 would fail init on bad extradata; we defer to first packet. */
++        if (ctx->config_ok && !ctx->config) {
++            ctx->config_ok = 0;
++        }
++    }
++
++    if (ctx->config_ok) {
++#ifdef __SWITCH2__
++        int ret = viddec_create(&ctx->be, avctx, VIDDEC_CODEC_ID, 0,
++                                ctx->config, ctx->config_size);
++        if (ret < 0) {
++            av_freep(&ctx->config);
++            ctx->config_ok = 0;
++            return ret;
++        }
++#else
++        return AVERROR(ENOSYS);
++#endif
++    }
++
++    avctx->pix_fmt = AV_PIX_FMT_NV12;
++    avctx->has_b_frames = 2;
++    return 0;
++}
++
++/* Parse coded and visible dimensions from an SPS NAL (nal points at the
++ * NAL header byte, sps_len includes it). Emulation prevention bytes are
++ * stripped first; high-profile scaling lists are skipped. Deltas outside
++ * +-255 are clamped (result-equivalent modulo 256) to keep malformed-data
++ * reads overflow-safe. Returns 0 on success. */
++static int viddec_h264_sps_dims(const uint8_t *nal, size_t sps_len,
++                                int *coded_w, int *coded_h,
++                                int *vis_w, int *vis_h)
++{
++    GetBitContext gb;
++    uint8_t *buf;
++    size_t n = 0, i = 0;
++    unsigned profile, sps_id, chroma_idc = 1, poc_type, cycles;
++    unsigned pw_mbs, ph_map, cl = 0, crr = 0, ct = 0, cbb = 0;
++    int separate = 0, frame_mbs_only, subw, subh;
++    int ret = AVERROR_INVALIDDATA;
++
++    if (sps_len < 4 || (nal[0] & 0x1f) != 7)
++        return AVERROR_INVALIDDATA;
++
++    buf = av_malloc(sps_len + AV_INPUT_BUFFER_PADDING_SIZE);
++    if (!buf)
++        return AVERROR(ENOMEM);
++    while (i < sps_len) { /* strip emulation prevention bytes */
++        if (i + 2 < sps_len && nal[i] == 0 && nal[i + 1] == 0 &&
++            nal[i + 2] == 3) {
++            buf[n++] = 0;
++            buf[n++] = 0;
++            i += 3;
++        } else {
++            buf[n++] = nal[i++];
++        }
++    }
++    memset(buf + n, 0, AV_INPUT_BUFFER_PADDING_SIZE);
++
++    if (init_get_bits8(&gb, buf, (int)n) < 0)
++        goto fail;
++
++    skip_bits(&gb, 8);                 /* NAL header */
++    profile = get_bits(&gb, 8);
++    skip_bits(&gb, 16);                /* constraint flags + level_idc */
++    sps_id = get_ue_golomb(&gb);
++    if (sps_id > 31)
++        goto fail;
++    if (profile == 100 || profile == 110 || profile == 122 || profile == 244 ||
++        profile == 44  || profile == 83  || profile == 86  || profile == 118 ||
++        profile == 128 || profile == 138 || profile == 139 || profile == 134 ||
++        profile == 135) {
++        chroma_idc = get_ue_golomb(&gb);
++        if (chroma_idc > 3)
++            goto fail;
++        if (chroma_idc == 3)
++            separate = get_bits1(&gb);
++        get_ue_golomb(&gb);            /* bit_depth_luma_minus8 */
++        get_ue_golomb(&gb);            /* bit_depth_chroma_minus8 */
++        skip_bits1(&gb);               /* qpprime_y_zero_transform_bypass */
++        if (get_bits1(&gb)) {          /* seq_scaling_matrix_present_flag */
++            int lists = chroma_idc == 3 ? 12 : 8;
++            for (int k = 0; k < lists; k++) {
++                if (get_bits1(&gb)) { /* seq_scaling_list_present_flag */
++                    int sz = k < 6 ? 16 : 64;
++                    int last = 8, next = 8;
++                    for (int j = 0; j < sz; j++) {
++                        if (next != 0) {
++                            int d = get_se_golomb(&gb);
++                            if (d < -255) d = -255;
++                            if (d > 255) d = 255;
++                            next = (last + d + 256) % 256;
++                        }
++                        if (next != 0)
++                            last = next;
++                    }
++                }
++            }
++        }
++    }
++    get_ue_golomb(&gb);                /* log2_max_frame_num_minus4 */
++    poc_type = get_ue_golomb(&gb);
++    if (poc_type > 2)
++        goto fail;
++    if (poc_type == 0) {
++        get_ue_golomb(&gb);            /* log2_max_pic_order_cnt_lsb_minus4 */
++    } else if (poc_type == 1) {
++        skip_bits1(&gb);               /* delta_pic_order_always_zero_flag */
++        get_se_golomb(&gb);
++        get_se_golomb(&gb);
++        cycles = get_ue_golomb(&gb);
++        if (cycles > 255)
++            goto fail;
++        for (unsigned k = 0; k < cycles; k++)
++            get_se_golomb(&gb);
++    }
++    get_ue_golomb(&gb);                /* max_num_ref_frames */
++    skip_bits1(&gb);                   /* gaps_in_frame_num_value_allowed */
++    pw_mbs = get_ue_golomb(&gb);       /* pic_width_in_mbs_minus1 */
++    ph_map = get_ue_golomb(&gb);       /* pic_height_in_map_units_minus1 */
++    if (pw_mbs > 511 || ph_map > 511)
++        goto fail;
++    frame_mbs_only = get_bits1(&gb);
++    if (!frame_mbs_only)
++        skip_bits1(&gb);               /* mb_adaptive_frame_field_flag */
++    skip_bits1(&gb);                   /* direct_8x8_inference_flag */
++    if (get_bits1(&gb)) {              /* frame_cropping_flag */
++        cl = get_ue_golomb(&gb);
++        crr = get_ue_golomb(&gb);
++        ct = get_ue_golomb(&gb);
++        cbb = get_ue_golomb(&gb);
++        if (cl > 4095 || crr > 4095 || ct > 4095 || cbb > 4095)
++            goto fail;
++    }
++    if (get_bits_count(&gb) > (int)(n * 8))
++        goto fail;
++
++    *coded_w = (int)(pw_mbs + 1) * 16;
++    *coded_h = (int)(ph_map + 1) * 16 * (2 - frame_mbs_only);
++    subw = (chroma_idc == 1 || chroma_idc == 2) ? 2 : 1;
++    subh = (chroma_idc == 1) ? 2 : 1;
++    if (separate)
++        subw = subh = 1;
++    *vis_w = *coded_w - (int)(cl + crr) * subw;
++    *vis_h = *coded_h - (int)(ct + cbb) * subh * (2 - frame_mbs_only);
++    if (*coded_w <= 0 || *coded_h <= 0 || *vis_w <= 0 || *vis_h <= 0)
++        goto fail;
++    ret = 0;
++fail:
++    av_free(buf);
++    return ret;
++}
++
++static int viddec_h264_check_reconfig(AVCodecContext *avctx, ViddecH264Context *ctx,
++                                      const uint8_t *annexb, size_t size)
++{
++    const uint8_t *sps, *pps;
++    size_t sps_len, pps_len;
++    const uint8_t *csps, *cpps;
++    size_t csps_len, cpps_len;
++    int ret;
++
++    if (!ctx->config_ok)
++        return 0;
++    if (viddec_h264_extract_sps_pps(annexb, size, &sps, &sps_len, &pps, &pps_len) < 0)
++        return 0; /* no SPS/PPS in this AU, keep current */
++    if (viddec_h264_extract_sps_pps(ctx->config, ctx->config_size,
++                                    &csps, &csps_len, &cpps, &cpps_len) < 0)
++        return 0;
++    if (sps_len == csps_len && pps_len == cpps_len &&
++        !memcmp(sps, csps, sps_len) && !memcmp(pps, cpps, pps_len))
++        return 0;
++
++    av_log(avctx, AV_LOG_INFO, "viddec_h264: SPS/PPS changed, recreating decoder\n");
++    /* Size the recreated decoder from the new SPS: the service config
++     * takes the largest coded size of the stream, so a resolution change
++     * must not recreate with stale avctx dimensions. (viddec_fetch()
++     * re-syncs avctx to the service-reported visible size afterwards.) */
++    {
++        int cw, ch, vw, vh;
++        if (viddec_h264_sps_dims(sps, sps_len, &cw, &ch, &vw, &vh) == 0 &&
++            (cw != avctx->coded_width || ch != avctx->coded_height)) {
++            av_log(avctx, AV_LOG_INFO, "viddec_h264: SPS size %dx%d -> coded %dx%d\n",
++                   avctx->coded_width, avctx->coded_height, cw, ch);
++            ff_set_dimensions(avctx, cw, ch);
++        }
++    }
++    viddec_close(&ctx->be);
++    av_freep(&ctx->config);
++    ctx->config = NULL;
++    ctx->config_size = 0;
++    /* Build new config from this AU (already Annex-B). */
++    ret = viddec_h264_config_from_annexb(annexb, size, &ctx->config, &ctx->config_size);
++    if (ret < 0) {
++        ctx->config_ok = 0;
++        av_log(avctx, AV_LOG_ERROR, "viddec_h264: new SPS/PPS invalid\n");
++        return ret;
++    }
++    ctx->config_ok = 1;
++#ifdef __SWITCH2__
++    ret = viddec_create(&ctx->be, avctx, VIDDEC_CODEC_ID, 0,
++                        ctx->config, ctx->config_size);
++    if (ret < 0) {
++        av_freep(&ctx->config);
++        ctx->config_ok = 0;
++        return ret;
++    }
++#else
++    return AVERROR(ENOSYS);
++#endif
++    return 1;
++}
++
++static int viddec_h264_submit_pending(AVCodecContext *avctx, ViddecH264Context *ctx)
++{
++    AVPacket *pkt = ctx->pending;
++    const uint8_t *data = pkt->data;
++    size_t size = pkt->size;
++    int64_t pts = pkt->pts;
++    int64_t dts = pkt->dts;
++    int64_t eff = (pts != AV_NOPTS_VALUE) ? pts
++                  : (dts != AV_NOPTS_VALUE) ? dts : 0;
++    int is_key = !!(pkt->flags & AV_PKT_FLAG_KEY);
++    int ret;
++
++    if (ctx->is_avcc != 0) {
++        /* avcC mode (or unknown): validate as avcC when not Annex-B.
++         * Unknown mode uses Annex-B detect; avcC length that looks like a
++         * start code (00 00 00 01 = len 1) is still parsed as avcC because
++         * mode is sticky from extradata. */
++        int as_annexb = 0;
++        if (ctx->is_avcc < 0)
++            as_annexb = viddec_is_annexb(data, size);
++        if (!as_annexb) {
++            ret = viddec_avcc_to_annexb(data, size, &ctx->be.conv_buf,
++                                        &ctx->be.conv_size, ctx->nal_len_size);
++            if (ret < 0) {
++                av_log(avctx, AV_LOG_ERROR, "viddec_h264: avcC convert failed\n");
++                return ret;
++            }
++            data = ctx->be.conv_buf;
++            size = (size_t)ret;
++            if (ctx->is_avcc < 0)
++                ctx->is_avcc = 1;
++        } else if (ctx->is_avcc < 0) {
++            ctx->is_avcc = 0;
++        }
++    }
++
++    /* S1-style: detect SPS/PPS change before submit. */
++    {
++        int was_conv = (data == ctx->be.conv_buf);
++        const uint8_t *orig_data = pkt->data;
++        size_t orig_size = pkt->size;
++        ret = viddec_h264_check_reconfig(avctx, ctx, data, size);
++        if (ret < 0)
++            return ret;
++        if (ret > 0) {
++            /* Backend was recreated (conv_buf freed). Re-establish data. */
++            if (was_conv) {
++                ret = viddec_avcc_to_annexb(orig_data, orig_size,
++                                            &ctx->be.conv_buf,
++                                            &ctx->be.conv_size,
++                                            ctx->nal_len_size);
++                if (ret < 0) {
++                    av_log(avctx, AV_LOG_ERROR, "viddec_h264: avcC reconvert failed\n");
++                    return ret;
++                }
++                data = ctx->be.conv_buf;
++                size = (size_t)ret;
++            } else {
++                data = orig_data;
++                size = orig_size;
++            }
++        }
++    }
++
++    ret = viddec_submit(&ctx->be, data, size, viddec_pts_to_ns(avctx, eff),
++                        pts, dts, is_key, 0);
++    if (ret < 0)
++        return ret;
++    return 0;
++}
++
++static int viddec_h264_receive_frame(AVCodecContext *avctx, AVFrame *frame)
++{
++    ViddecH264Context *ctx = avctx->priv_data;
++    int ret;
++
++    /* 1. Drain any ready frame first (service returns in order). */
++    ret = viddec_poll(&ctx->be, avctx);
++    if (ret < 0)
++        return ret;
++
++    if (ctx->be.eos_pending && !ctx->be.eos_done) {
++        ret = viddec_submit(&ctx->be, NULL, 0, 0,
++                            AV_NOPTS_VALUE, AV_NOPTS_VALUE, 0, 1);
++        if (ret < 0 && ret != AVERROR(EAGAIN))
++            return ret;
++    }
++
++    /* 2. Feed one packet if none pending */
++    if (!ctx->pending && !ctx->be.eos_sent && !ctx->be.eos_pending) {
++        AVPacket pkt = { 0 };
++        ret = ff_decode_get_packet(avctx, &pkt);
++        if (ret == AVERROR_EOF) {
++            if (!ctx->config_ok) {
++                /* Empty stream */
++                return AVERROR_EOF;
++            }
++            if (!ctx->be.eos_sent) {
++                ret = viddec_submit(&ctx->be, NULL, 0, 0,
++                                    AV_NOPTS_VALUE, AV_NOPTS_VALUE, 0, 1);
++                if (ret < 0 && ret != AVERROR(EAGAIN))
++                    return ret;
++            }
++        } else if (ret < 0) {
++            return ret;
++        } else if (!pkt.size) {
++            av_packet_unref(&pkt);
++        } else {
++            if (!ctx->config_ok) {
++                if (viddec_is_annexb(pkt.data, pkt.size)) {
++                    uint8_t *cfg = NULL;
++                    size_t sz = 0;
++                    ret = viddec_h264_config_from_annexb(pkt.data, pkt.size,
++                                                         &cfg, &sz);
++                    if (ret < 0) {
++                        av_packet_unref(&pkt);
++                        av_log(avctx, AV_LOG_ERROR, "viddec_h264: no SPS/PPS in first packet\n");
++                        return ret;
++                    }
++                    ctx->config = cfg;
++                    ctx->config_size = sz;
++                    ctx->config_ok = 1;
++                    ctx->nal_len_size = 4;
++                    ctx->is_avcc = 0;
++                } else {
++                    /* avcC length-prefixed stream without avcC extradata:
++                     * convert with default 4-byte lengths, then mine
++                     * SPS/PPS from the converted AU (in-band parameter
++                     * sets). The packet itself is kept and submitted. */
++                    uint8_t *cfg = NULL;
++                    size_t sz = 0;
++                    int conv = viddec_avcc_to_annexb(pkt.data, pkt.size,
++                                                     &ctx->be.conv_buf,
++                                                     &ctx->be.conv_size, 4);
++                    if (conv < 0) {
++                        av_packet_unref(&pkt);
++                        av_log(avctx, AV_LOG_ERROR,
++                               "viddec_h264: first packet avcC convert failed\n");
++                        return AVERROR_INVALIDDATA;
++                    }
++                    ret = viddec_h264_config_from_annexb(ctx->be.conv_buf,
++                                                         (size_t)conv,
++                                                         &cfg, &sz);
++                    if (ret < 0) {
++                        av_packet_unref(&pkt);
++                        av_log(avctx, AV_LOG_ERROR,
++                               "viddec_h264: no SPS/PPS in first packet\n");
++                        return AVERROR_INVALIDDATA;
++                    }
++                    ctx->config = cfg;
++                    ctx->config_size = sz;
++                    ctx->config_ok = 1;
++                    ctx->nal_len_size = 4;
++                    ctx->is_avcc = 1;
++                }
++#ifdef __SWITCH2__
++                ret = viddec_create(&ctx->be, avctx, VIDDEC_CODEC_ID, 0,
++                                    ctx->config, ctx->config_size);
++                if (ret < 0) {
++                    av_packet_unref(&pkt);
++                    av_freep(&ctx->config);
++                    ctx->config_ok = 0;
++                    return ret;
++                }
++#else
++                av_packet_unref(&pkt);
++                return AVERROR(ENOSYS);
++#endif
++            }
++            ctx->pending = av_packet_alloc();
++            if (!ctx->pending) {
++                av_packet_unref(&pkt);
++                return AVERROR(ENOMEM);
++            }
++            av_packet_move_ref(ctx->pending, &pkt);
++        }
++    }
++
++    /* 3. Submit pending (keep across EAGAIN for backpressure). */
++    if (ctx->pending) {
++        ret = viddec_h264_submit_pending(avctx, ctx);
++        if (ret < 0 && ret != AVERROR(EAGAIN))
++            return ret;
++        if (!ret) {
++            av_packet_free(&ctx->pending);
++            ctx->pending = NULL;
++        }
++    }
++
++    /* 4. Emit if ready (always try, even after submit EAGAIN, to drain). */
++    if (viddec_emit_one(&ctx->be, frame))
++        return 0;
++    if (viddec_drained(&ctx->be))
++        return AVERROR_EOF;
++    return AVERROR(EAGAIN);
++}
++
++static void viddec_h264_flush(AVCodecContext *avctx)
++{
++    ViddecH264Context *ctx = avctx->priv_data;
++    av_packet_free(&ctx->pending);
++    ctx->pending = NULL;
++    viddec_flush(&ctx->be);
++}
++
++static int viddec_h264_close(AVCodecContext *avctx)
++{
++    ViddecH264Context *ctx = avctx->priv_data;
++    av_packet_free(&ctx->pending);
++    ctx->pending = NULL;
++    viddec_close(&ctx->be);
++    av_freep(&ctx->config);
++    ctx->config_size = 0;
++    ctx->config_ok = 0;
++    return 0;
++}
++
++const FFCodec ff_h264_viddec_decoder = {
++    .p.name = "h264_viddec",
++    CODEC_LONG_NAME("H.264 NVIDIA T239 NVDEC"),
++    .p.type = AVMEDIA_TYPE_VIDEO,
++    .p.id = AV_CODEC_ID_H264,
++    .priv_data_size = sizeof(ViddecH264Context),
++    FF_CODEC_RECEIVE_FRAME_CB(viddec_h264_receive_frame),
++    .p.capabilities = AV_CODEC_CAP_DELAY | AV_CODEC_CAP_AVOID_PROBING | AV_CODEC_CAP_HARDWARE,
++    .caps_internal = FF_CODEC_CAP_SETS_FRAME_PROPS | FF_CODEC_CAP_NOT_INIT_THREADSAFE,
++    .hw_configs = viddec_hw_configs,
++    .p.wrapper_name = "viddec",
++    .flush = viddec_h264_flush,
++    .close = viddec_h264_close,
++    .init = viddec_h264_init,
++};
+diff --git a/libavcodec/viddec_vp8.c b/libavcodec/viddec_vp8.c
+new file mode 100644
+index 0000000000..b477e8edba
+--- /dev/null
++++ b/libavcodec/viddec_vp8.c
+@@ -0,0 +1,156 @@
++/* SPDX-License-Identifier: Apache-2.0
++ * Copyright (c) 2026 Souldbminer
++ * Drako3d hardware decoder for Nintendo Switch 2
++ */
++
++#include "avcodec.h"
++#include "codec_internal.h"
++#include "decode.h"
++#include "packet.h"
++#include "libavutil/log.h"
++#include "libavutil/mem.h"
++#include "viddec.h"
++
++#ifdef __SWITCH2__
++#include <switch2/video/decoder.h>
++#define VIDDEC_CODEC_ID 4 /* ViddecCodec_Vp8 */
++#endif
++
++typedef struct {
++    ViddecBackend be;
++    AVPacket *pending; /* Unsubmitted packet kept across EAGAIN. */
++    int inited;
++} ViddecVp8Context;
++
++static int viddec_vp8_init(AVCodecContext *avctx)
++{
++    ViddecVp8Context *ctx = avctx->priv_data;
++    memset(&ctx->be, 0, sizeof(ctx->be));
++    ctx->pending = NULL;
++    ctx->inited = 0;
++    avctx->pix_fmt = AV_PIX_FMT_NV12;
++    avctx->has_b_frames = 0;
++#ifdef __SWITCH2__
++    /* Same early-create rationale as VP9. */
++    if (avctx->coded_width > 0 && avctx->coded_height > 0) {
++        int ret = viddec_create(&ctx->be, avctx, VIDDEC_CODEC_ID, 0, NULL, 0);
++        if (ret < 0)
++            return ret;
++        ctx->inited = 1;
++    }
++#endif
++    return 0;
++}
++
++static int viddec_vp8_receive_frame(AVCodecContext *avctx, AVFrame *frame)
++{
++    ViddecVp8Context *ctx = avctx->priv_data;
++    int ret;
++
++    ret = viddec_poll(&ctx->be, avctx);
++    if (ret < 0)
++        return ret;
++
++    if (ctx->be.eos_pending && !ctx->be.eos_done) {
++        ret = viddec_submit(&ctx->be, NULL, 0, 0,
++                            AV_NOPTS_VALUE, AV_NOPTS_VALUE, 0, 1);
++        if (ret < 0 && ret != AVERROR(EAGAIN))
++            return ret;
++    }
++
++    if (!ctx->pending && !ctx->be.eos_sent && !ctx->be.eos_pending) {
++        AVPacket pkt = { 0 };
++        ret = ff_decode_get_packet(avctx, &pkt);
++        if (ret == AVERROR_EOF) {
++            if (ctx->inited && !ctx->be.eos_sent) {
++                ret = viddec_submit(&ctx->be, NULL, 0, 0,
++                                    AV_NOPTS_VALUE, AV_NOPTS_VALUE, 0, 1);
++                if (ret < 0 && ret != AVERROR(EAGAIN))
++                    return ret;
++            }
++            if (!ctx->inited || viddec_drained(&ctx->be))
++                return AVERROR_EOF;
++        } else if (ret < 0) {
++            return ret;
++        } else if (!pkt.size) {
++            av_packet_unref(&pkt);
++        } else {
++            if (!ctx->inited) {
++#ifdef __SWITCH2__
++                ret = viddec_create(&ctx->be, avctx, VIDDEC_CODEC_ID, 0, NULL, 0);
++                if (ret < 0) {
++                    av_packet_unref(&pkt);
++                    return ret;
++                }
++#else
++                av_packet_unref(&pkt);
++                return AVERROR(ENOSYS);
++#endif
++                ctx->inited = 1;
++            }
++            ctx->pending = av_packet_alloc();
++            if (!ctx->pending) {
++                av_packet_unref(&pkt);
++                return AVERROR(ENOMEM);
++            }
++            av_packet_move_ref(ctx->pending, &pkt);
++        }
++    }
++
++    if (ctx->pending) {
++        AVPacket *pkt = ctx->pending;
++        int64_t pts = pkt->pts;
++        int64_t dts = pkt->dts;
++        int64_t eff = (pts != AV_NOPTS_VALUE) ? pts
++                      : (dts != AV_NOPTS_VALUE) ? dts : 0;
++        ret = viddec_submit(&ctx->be, pkt->data, pkt->size,
++                            viddec_pts_to_ns(avctx, eff),
++                            pts, dts,
++                            !!(pkt->flags & AV_PKT_FLAG_KEY), 0);
++        if (ret < 0 && ret != AVERROR(EAGAIN))
++            return ret;
++        if (!ret) {
++            av_packet_free(&ctx->pending);
++            ctx->pending = NULL;
++        }
++    }
++
++    if (viddec_emit_one(&ctx->be, frame))
++        return 0;
++    if (viddec_drained(&ctx->be))
++        return AVERROR_EOF;
++    return AVERROR(EAGAIN);
++}
++
++static void viddec_vp8_flush(AVCodecContext *avctx)
++{
++    ViddecVp8Context *ctx = avctx->priv_data;
++    av_packet_free(&ctx->pending);
++    ctx->pending = NULL;
++    viddec_flush(&ctx->be);
++}
++
++static int viddec_vp8_close(AVCodecContext *avctx)
++{
++    ViddecVp8Context *ctx = avctx->priv_data;
++    av_packet_free(&ctx->pending);
++    ctx->pending = NULL;
++    viddec_close(&ctx->be);
++    return 0;
++}
++
++const FFCodec ff_vp8_viddec_decoder = {
++    .p.name = "vp8_viddec",
++    CODEC_LONG_NAME("VP8 NVIDIA T239 NVDEC"),
++    .p.type = AVMEDIA_TYPE_VIDEO,
++    .p.id = AV_CODEC_ID_VP8,
++    .priv_data_size = sizeof(ViddecVp8Context),
++    FF_CODEC_RECEIVE_FRAME_CB(viddec_vp8_receive_frame),
++    .p.capabilities = AV_CODEC_CAP_DELAY | AV_CODEC_CAP_AVOID_PROBING | AV_CODEC_CAP_HARDWARE,
++    .caps_internal = FF_CODEC_CAP_SETS_FRAME_PROPS | FF_CODEC_CAP_NOT_INIT_THREADSAFE,
++    .hw_configs = viddec_hw_configs,
++    .p.wrapper_name = "viddec",
++    .flush = viddec_vp8_flush,
++    .close = viddec_vp8_close,
++    .init = viddec_vp8_init,
++};
+diff --git a/libavcodec/viddec_vp9.c b/libavcodec/viddec_vp9.c
+new file mode 100644
+index 0000000000..48fdd89a05
+--- /dev/null
++++ b/libavcodec/viddec_vp9.c
+@@ -0,0 +1,163 @@
++/* SPDX-License-Identifier: Apache-2.0
++ * Copyright (c) 2026 Souldbminer
++ * Drako3d hardware decoder for Nintendo Switch 2
++ */
++
++#include "avcodec.h"
++#include "codec_internal.h"
++#include "decode.h"
++#include "packet.h"
++#include "libavutil/log.h"
++#include "libavutil/mem.h"
++#include "viddec.h"
++
++#ifdef __SWITCH2__
++#include <switch2/video/decoder.h>
++#define VIDDEC_CODEC_ID 1 /* ViddecCodec_Vp9 */
++#endif
++
++typedef struct {
++    ViddecBackend be;
++    AVPacket *pending; /* Unsubmitted packet kept across EAGAIN. */
++    int inited;
++} ViddecVp9Context;
++
++static int viddec_vp9_init(AVCodecContext *avctx)
++{
++    ViddecVp9Context *ctx = avctx->priv_data;
++    memset(&ctx->be, 0, sizeof(ctx->be));
++    ctx->pending = NULL;
++    ctx->inited = 0;
++    avctx->pix_fmt = AV_PIX_FMT_NV12;
++    avctx->has_b_frames = 1;
++#ifdef __SWITCH2__
++    /* Create up front when the container already knows the coded size: a
++     * service rejection (config, pixel budget) then surfaces at decoder
++     * open, and mpv falls back to the next decoder cleanly instead of a
++     * decode-error storm on the first packet. Raw elementary streams keep
++     * the lazy first-packet create in receive_frame. */
++    if (avctx->coded_width > 0 && avctx->coded_height > 0) {
++        int ret = viddec_create(&ctx->be, avctx, VIDDEC_CODEC_ID, 0, NULL, 0);
++        if (ret < 0)
++            return ret;
++        ctx->inited = 1;
++    }
++#endif
++    return 0;
++}
++
++static int viddec_vp9_receive_frame(AVCodecContext *avctx, AVFrame *frame)
++{
++    ViddecVp9Context *ctx = avctx->priv_data;
++    int ret;
++
++    /* Drain ready frame first (service returns images in order). */
++    ret = viddec_poll(&ctx->be, avctx);
++    if (ret < 0)
++        return ret;
++
++    if (ctx->be.eos_pending && !ctx->be.eos_done) {
++        ret = viddec_submit(&ctx->be, NULL, 0, 0,
++                            AV_NOPTS_VALUE, AV_NOPTS_VALUE, 0, 1);
++        if (ret < 0 && ret != AVERROR(EAGAIN))
++            return ret;
++    }
++
++    if (!ctx->pending && !ctx->be.eos_sent && !ctx->be.eos_pending) {
++        AVPacket pkt = { 0 };
++        ret = ff_decode_get_packet(avctx, &pkt);
++        if (ret == AVERROR_EOF) {
++            if (ctx->inited && !ctx->be.eos_sent) {
++                ret = viddec_submit(&ctx->be, NULL, 0, 0,
++                                    AV_NOPTS_VALUE, AV_NOPTS_VALUE, 0, 1);
++                if (ret < 0 && ret != AVERROR(EAGAIN))
++                    return ret;
++            }
++            if (!ctx->inited || viddec_drained(&ctx->be))
++                return AVERROR_EOF;
++            /* Fall through to emit (may have ready frame). */
++        } else if (ret < 0) {
++            return ret;
++        } else if (!pkt.size) {
++            av_packet_unref(&pkt);
++        } else {
++            if (!ctx->inited) {
++#ifdef __SWITCH2__
++                ret = viddec_create(&ctx->be, avctx, VIDDEC_CODEC_ID, 0, NULL, 0);
++                if (ret < 0) {
++                    av_packet_unref(&pkt);
++                    return ret;
++                }
++#else
++                av_packet_unref(&pkt);
++                return AVERROR(ENOSYS);
++#endif
++                ctx->inited = 1;
++            }
++            ctx->pending = av_packet_alloc();
++            if (!ctx->pending) {
++                av_packet_unref(&pkt);
++                return AVERROR(ENOMEM);
++            }
++            av_packet_move_ref(ctx->pending, &pkt);
++        }
++    }
++
++    if (ctx->pending) {
++        AVPacket *pkt = ctx->pending;
++        int64_t pts = pkt->pts;
++        int64_t dts = pkt->dts;
++        int64_t eff = (pts != AV_NOPTS_VALUE) ? pts
++                      : (dts != AV_NOPTS_VALUE) ? dts : 0;
++        ret = viddec_submit(&ctx->be, pkt->data, pkt->size,
++                            viddec_pts_to_ns(avctx, eff),
++                            pts, dts,
++                            !!(pkt->flags & AV_PKT_FLAG_KEY), 0);
++        if (ret < 0 && ret != AVERROR(EAGAIN))
++            return ret;
++        if (!ret) {
++            av_packet_free(&ctx->pending);
++            ctx->pending = NULL;
++        }
++    }
++
++    /* Always try emit (even after submit EAGAIN) to drain service. */
++    if (viddec_emit_one(&ctx->be, frame))
++        return 0;
++    if (viddec_drained(&ctx->be))
++        return AVERROR_EOF;
++    return AVERROR(EAGAIN);
++}
++
++static void viddec_vp9_flush(AVCodecContext *avctx)
++{
++    ViddecVp9Context *ctx = avctx->priv_data;
++    av_packet_free(&ctx->pending);
++    ctx->pending = NULL;
++    viddec_flush(&ctx->be);
++}
++
++static int viddec_vp9_close(AVCodecContext *avctx)
++{
++    ViddecVp9Context *ctx = avctx->priv_data;
++    av_packet_free(&ctx->pending);
++    ctx->pending = NULL;
++    viddec_close(&ctx->be);
++    return 0;
++}
++
++const FFCodec ff_vp9_viddec_decoder = {
++    .p.name = "vp9_viddec",
++    CODEC_LONG_NAME("VP9 NVIDIA T239 NVDEC"),
++    .p.type = AVMEDIA_TYPE_VIDEO,
++    .p.id = AV_CODEC_ID_VP9,
++    .priv_data_size = sizeof(ViddecVp9Context),
++    FF_CODEC_RECEIVE_FRAME_CB(viddec_vp9_receive_frame),
++    .p.capabilities = AV_CODEC_CAP_DELAY | AV_CODEC_CAP_AVOID_PROBING | AV_CODEC_CAP_HARDWARE,
++    .caps_internal = FF_CODEC_CAP_SETS_FRAME_PROPS | FF_CODEC_CAP_NOT_INIT_THREADSAFE,
++    .hw_configs = viddec_hw_configs,
++    .p.wrapper_name = "viddec",
++    .flush = viddec_vp9_flush,
++    .close = viddec_vp9_close,
++    .init = viddec_vp9_init,
++};
+diff --git a/libavutil/buffer.c b/libavutil/buffer.c
+index a8101d83f0..40e6605ada 100644
+--- a/libavutil/buffer.c
++++ b/libavutil/buffer.c
+@@ -16,9 +16,14 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
++
+ #include <stdatomic.h>
+ #include <stdint.h>
+ #include <string.h>
++#if HAVE_MALLOC_H
++#include <malloc.h>
++#endif
+ 
+ #include "avassert.h"
+ #include "buffer_internal.h"
+@@ -90,6 +95,32 @@ AVBufferRef *av_buffer_alloc(size_t size)
+     return ret;
+ }
+ 
++AVBufferRef *av_buffer_aligned_alloc(size_t size, size_t align)
++{
++    AVBufferRef *ret = NULL;
++    uint8_t    *data = NULL;
++
++#if HAVE_POSIX_MEMALIGN
++    if (posix_memalign((void **)&data, align, size))
++        return NULL;
++#elif HAVE_ALIGNED_MALLOC
++    data = aligned_alloc(align, size);
++#elif HAVE_MEMALIGN
++    data = memalign(align, size);
++#else
++    return NULL;
++#endif
++
++    if (!data)
++        return NULL;
++
++    ret = av_buffer_create(data, size, av_buffer_default_free, NULL, 0);
++    if (!ret)
++        av_freep(&data);
++
++    return ret;
++}
++
+ AVBufferRef *av_buffer_allocz(size_t size)
+ {
+     AVBufferRef *ret = av_buffer_alloc(size);
+diff --git a/libavutil/buffer.h b/libavutil/buffer.h
+index e1ef5b7f07..085d92eaa3 100644
+--- a/libavutil/buffer.h
++++ b/libavutil/buffer.h
+@@ -101,6 +101,8 @@ typedef struct AVBufferRef {
+  */
+ AVBufferRef *av_buffer_alloc(size_t size);
+ 
++AVBufferRef *av_buffer_aligned_alloc(size_t size, size_t align);
++
+ /**
+  * Same as av_buffer_alloc(), except the returned buffer will be initialized
+  * to zero.

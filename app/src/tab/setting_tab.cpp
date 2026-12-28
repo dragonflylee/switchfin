@@ -68,9 +68,13 @@ private:
         return "Deko3D";
 #elif defined(BOREALIS_USE_GXM)
         return "GXM";
-#else
+#elif defined(__SWITCH__) && defined(USE_EGL)
+        return "EGL / GLES3";
+#elif defined(__GLFW__) || defined(__SDL2__)
         auto* render = brls::Application::getPlatform()->getVideoContext()->getRender();
-        return brls::renderAPIName(render ? render->getAPI() : brls::VideoRender::resolveAPI());
+        return brls::renderAPIName(render ? render->getAPI() : brls::RenderAPI::OPENGL);
+#else
+        return "OpenGL";
 #endif
     }
 

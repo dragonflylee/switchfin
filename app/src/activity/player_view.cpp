@@ -62,6 +62,17 @@ PlayerView::PlayerView(const jellyfin::Item& item, const uint64_t seekTicks, con
             this->reportStop();
             break;
         case MpvEventEnum::MPV_LOADED: {
+            // Added via sub-add/audio-add, not loadfile options: sub-files is a
+            // PATHLIST option that splits URLs on ':'.
+            const bool direct = this->playMethod != jellyfin::methodTranscode;
+            auto& svr = AppConfig::instance().getUrl();
+            for (auto& s : this->stream.MediaStreams) {
+                if (s.Type != jellyfin::streamTypeSubtitle && s.Type != jellyfin::streamTypeAudio) continue;
+                if (s.DeliveryUrl.empty() || (direct && !s.IsExternal)) continue;
+                std::string url = svr + s.DeliveryUrl;
+                mpv.command(s.Type == jellyfin::streamTypeSubtitle ? "sub-add" : "audio-add", url.c_str(), "auto",
+                    s.DisplayTitle.c_str());
+            }
             PlayerSetting::applyTrackSelection(
                 this->stream, this->playMethod != jellyfin::methodTranscode);
             if (DanmakuCore::PLUGIN_ACTIVE && !this->stream.IsInfiniteStream) {
@@ -70,8 +81,7 @@ PlayerView::PlayerView(const jellyfin::Item& item, const uint64_t seekTicks, con
             break;
         }
         case MpvEventEnum::TRACKS_CHANGED: {
-            if (this->playMethod != jellyfin::methodTranscode)
-                PlayerSetting::applyTrackSelection(this->stream, true);
+            PlayerSetting::applyTrackSelection(this->stream, this->playMethod != jellyfin::methodTranscode);
             break;
         }
         case MpvEventEnum::UPDATE_PROGRESS:
@@ -446,11 +456,6 @@ void PlayerView::playMedia(const uint64_t seekTicks) {
 
             for (auto& item : r.MediaSources) {
                 std::stringstream ssextra;
-#ifdef _DEBUG
-                for (auto& s : item.MediaStreams) {
-                    brls::Logger::info("Track {} type {} => {}", s.Index, s.Type, s.DisplayTitle);
-                }
-#endif
                 ssextra << fmt::format("network-timeout={}", HTTP::TIMEOUT / 100);
                 if (item.IsInfiniteStream)
                     view->hideVideoProgressSlider();
@@ -482,9 +487,6 @@ void PlayerView::playMedia(const uint64_t seekTicks) {
 
                 this->playMethod = std::move(method);
                 this->stream = std::move(item);
-                const bool direct = this->playMethod != jellyfin::methodTranscode;
-                const std::string external = PlayerSetting::externalOptions(this->stream, direct);
-                if (!external.empty()) ssextra << "," << external;
                 mpv.setUrl(url, ssextra.str());
                 return;
             }

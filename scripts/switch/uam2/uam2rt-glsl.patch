@@ -1,0 +1,181 @@
+diff --git a/include/uam2rt.h b/include/uam2rt.h
+index a900942..c011f57 100644
+--- a/include/uam2rt.h
++++ b/include/uam2rt.h
+@@ -31,6 +31,10 @@ void* uam2rt_compile_spirv(const uint32_t* words, size_t num_words, Uam2rtStage
+ 	const char* entrypoint, const Uam2rtSpecConst* spec, uint32_t num_spec,
+ 	size_t* out_size, char** out_log);
+ 
++// Returns a DKSH image allocated with malloc
++void* uam2rt_compile_glsl(const char* source, Uam2rtStage stage,
++	size_t* out_size, char** out_log);
++
+ #ifdef __cplusplus
+ }
+ #endif
+diff --git a/meson.build b/meson.build
+index 9e6baa2..ec610e8 100644
+--- a/meson.build
++++ b/meson.build
+@@ -28,9 +28,10 @@ mesa_options = [
+ 	'werror=false',
+ ]
+ 
++mesa_options += 'opengl=true'
++
+ if runtime
+ 	mesa_options += [
+-		'opengl=false',
+ 		'shader-cache=disabled',
+ 		'spirv-tools=disabled',
+ 		'zlib=disabled',
+@@ -40,8 +41,6 @@ if runtime
+ 		'libunwind=disabled',
+ 		'valgrind=disabled',
+ 	]
+-else
+-	mesa_options += 'opengl=true'
+ endif
+ 
+ mesa = subproject('mesa', default_options: mesa_options)
+@@ -61,17 +60,13 @@ mesa_incs = [
+ 	mesa.get_variable('inc_gallium_aux'),
+ ]
+ 
+-if runtime
+-	mesa_deps += declare_dependency(include_directories: mesa_incs)
+-else
+-	mesa_deps += [
+-		mesa.get_variable('idep_libglsl'),
+-		declare_dependency(
+-			include_directories: mesa_incs + mesa.get_variable('inc_glsl'),
+-			link_with: mesa.get_variable('libglsl_standalone'),
+-		),
+-	]
+-endif
++mesa_deps += [
++	mesa.get_variable('idep_libglsl'),
++	declare_dependency(
++		include_directories: mesa_incs + mesa.get_variable('inc_glsl'),
++		link_with: mesa.get_variable('libglsl_standalone'),
++	),
++]
+ 
+ mesa_args = mesa.get_variable('pre_args') + [
+ 	'-DPACKAGE_STRING="@0@ @1@"'.format(meson.project_name(), meson.project_version()),
+diff --git a/source/compile.c b/source/compile.c
+index df789c8..a046370 100644
+--- a/source/compile.c
++++ b/source/compile.c
+@@ -15,16 +15,12 @@ void uam2_init(void)
+ {
+ 	glsl_type_singleton_init_or_ref();
+ 	s_nak = nak_compiler_create(&uam2_t239_device);
+-#ifndef UAM2_RUNTIME
+ 	uam2_glsl_init(nak_nir_options(s_nak));
+-#endif
+ }
+ 
+ void uam2_exit(void)
+ {
+-#ifndef UAM2_RUNTIME
+ 	uam2_glsl_exit();
+-#endif
+ 	nak_compiler_destroy(s_nak);
+ 	s_nak = NULL;
+ 	glsl_type_singleton_decref();
+@@ -139,7 +135,6 @@ static bool compile_nir(nir_shader* nir, enum uam2_stage stage, bool dump_asm, s
+ 	return true;
+ }
+ 
+-#ifndef UAM2_RUNTIME
+ bool uam2_compile_glsl(const char* source, enum uam2_stage stage, bool dump_asm, struct uam2_program* out,
+ 	struct uam2_log* log)
+ {
+@@ -151,7 +146,6 @@ bool uam2_compile_glsl(const char* source, enum uam2_stage stage, bool dump_asm,
+ 
+ 	return compile_nir(nir, stage, dump_asm, out, log);
+ }
+-#endif
+ 
+ #ifdef UAM2_RUNTIME
+ static void spirv_log(void* data, enum nir_spirv_debug_level level, size_t spirv_offset, const char* message)
+diff --git a/source/meson.build b/source/meson.build
+index 7ba5acd..f5ac6c3 100644
+--- a/source/meson.build
++++ b/source/meson.build
+@@ -1,5 +1,5 @@
+ if runtime
+-	uam2rt_api = ['uam2rt_init', 'uam2rt_exit', 'uam2rt_compile_spirv']
++	uam2rt_api = ['uam2rt_init', 'uam2rt_exit', 'uam2rt_compile_spirv', 'uam2rt_compile_glsl']
+ 
+ 	uam2rt_link_args = ['-nostdlib', '-r', '-Wl,--force-group-allocation', '-Wl,--gc-sections']
+ 	foreach sym : uam2rt_api
+@@ -10,6 +10,7 @@ if runtime
+ 		files(
+ 			'compile.c',
+ 			'dksh_writer.cpp',
++			'glsl_frontend.cpp',
+ 			'lower_abi.c',
+ 			'horizon.c',
+ 			'log.c',
+diff --git a/source/runtime.c b/source/runtime.c
+index ded60b2..fa80893 100644
+--- a/source/runtime.c
++++ b/source/runtime.c
+@@ -45,3 +45,24 @@ void* uam2rt_compile_spirv(const uint32_t* words, size_t num_words, Uam2rtStage
+ 		free(log.buf);
+ 	return dksh;
+ }
++
++void* uam2rt_compile_glsl(const char* source, Uam2rtStage stage,
++	size_t* out_size, char** out_log)
++{
++	struct uam2_log log = { 0 };
++	struct uam2_program prog;
++	void* dksh = NULL;
++	if (uam2_compile_glsl(source, (enum uam2_stage)stage, false, &prog, &log))
++	{
++		dksh = uam2_build_dksh(&prog, out_size);
++		if (!dksh)
++			uam2_logf(&log, "error: out of memory\n");
++		uam2_program_free(&prog);
++	}
++
++	if (out_log)
++		*out_log = log.buf;
++	else
++		free(log.buf);
++	return dksh;
++}
+diff --git a/subprojects/packagefiles/mesa/0003-Build-for-Horizon.patch b/subprojects/packagefiles/mesa/0003-Build-for-Horizon.patch
+index d66d3f8..e791f1b 100644
+--- a/subprojects/packagefiles/mesa/0003-Build-for-Horizon.patch
++++ b/subprojects/packagefiles/mesa/0003-Build-for-Horizon.patch
+@@ -151,3 +151,26 @@ diff --git a/src/nouveau/meson.build b/src/nouveau/meson.build
+  if with_nouveau_vk or with_nak_standalone
+    subdir('rust')
+    subdir('nil')
++diff --git a/src/util/u_debug.h b/src/util/u_debug.h
++--- a/src/util/u_debug.h
+++++ b/src/util/u_debug.h
++@@ -418,7 +418,7 @@
++ static inline bool
++ __normal_user(void)
++ {
++-#if defined(_WIN32)
+++#if defined(_WIN32) || DETECT_OS_HORIZON
++    return true;
++ #else
++    return geteuid() == getuid() && getegid() == getgid();
++diff --git a/src/compiler/glsl/glsl_lexer.ll b/src/compiler/glsl/glsl_lexer.ll
++--- a/src/compiler/glsl/glsl_lexer.ll
+++++ b/src/compiler/glsl/glsl_lexer.ll
++@@ -22,6 +22,7 @@
++  */
++ #include <ctype.h>
++ #include <limits.h>
+++#include <climits>
++ #include "util/strtod.h"
++ #include "ast.h"
++ #include "glsl_parser_extras.h"

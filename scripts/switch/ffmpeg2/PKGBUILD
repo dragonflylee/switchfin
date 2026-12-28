@@ -1,0 +1,71 @@
+# Maintainer: souldbminerr <162390887+souldbminerr@users.noreply.github.com>
+
+pkgname=switch2-ffmpeg
+pkgver=7.1.6
+pkgrel=5
+pkgdesc='ffmpeg port (for Nintendo Switch 2 homebrew development)'
+arch=('any')
+url='https://ffmpeg.org/'
+license=('GPL')
+options=(!strip staticlibs)
+makedepends=('dkp-toolchain-vars')
+depends=('libounce' 'switch-zlib' 'switch-bzip2' 'switch-dav1d'
+         'switch-mbedtls' 'switch-libssh2')
+source=(
+  "https://ffmpeg.org/releases/ffmpeg-${pkgver}.tar.xz" 
+  "viddec.patch" "avio.patch"
+)
+sha256sums=('d1406dea139dba8b99409d78222272fe25fe30cc5dad7e11c70874f45e4ed17f' 'SKIP' 'SKIP')
+groups=('switch2-portlibs')
+
+prepare() {
+  cd ffmpeg-${pkgver}
+  patch -Np1 -i "$srcdir/viddec.patch"
+  patch -Np1 -i "$srcdir/avio.patch"
+}
+
+build() {
+  cd ffmpeg-${pkgver}
+
+  source "${DEVKITPRO}/switch2vars.sh"
+
+  # switch2vars.sh exports a full toolchain flag set. Keep its include paths
+  # (CPPFLAGS) but drop the rest so -specs= is not supplied twice.
+  CFLAGS= CXXFLAGS= LDFLAGS= LIBS=
+  export CFLAGS CXXFLAGS LDFLAGS LIBS
+
+  CPUFLAGS="-O2 -mcpu=cortex-a78c+crypto -mtp=soft -fPIC"
+  CPPFLAGS_EXTRA="-D__SWITCH__ -D__SWITCH2__ -D_GNU_SOURCE"
+  # Match the portlibs prefix and the Switch 1 portlibs used for dependencies.
+  PORTLIB_PATHS="-L$PORTLIBS_PREFIX/lib -L$DEVKITPRO/portlibs/switch/lib"
+  BOUNCE_PATHS="-L$DEVKITPRO/libounce/lib"
+
+  ./configure \
+    --prefix="$PORTLIBS_PREFIX" \
+    --libdir="$PORTLIBS_PREFIX/lib" \
+    --disable-shared --enable-static \
+    --cross-prefix=aarch64-none-elf- --enable-cross-compile \
+    --arch=aarch64 --cpu=cortex-a78c --target-os=horizon --enable-pic \
+    --extra-cflags="$CPPFLAGS_EXTRA $CPUFLAGS -ftls-model=local-exec" \
+    --extra-cxxflags="$CPPFLAGS_EXTRA $CPUFLAGS -ftls-model=local-exec" \
+    --extra-ldflags="-fPIE $PORTLIB_PATHS $BOUNCE_PATHS -lounce" \
+    --disable-runtime-cpudetect --enable-asm --enable-neon --disable-autodetect \
+    --disable-programs --disable-debug --disable-doc --disable-avdevice \
+    --enable-swscale --enable-swresample --enable-network --enable-libssh2 \
+    --enable-zlib --enable-bzlib --enable-libdav1d --enable-mbedtls --enable-version3 \
+    --disable-filters --enable-filter=hflip,vflip,transpose
+
+  make -j$(nproc)
+}
+
+package() {
+  cd ffmpeg-${pkgver}
+
+  source "${DEVKITPRO}/switch2vars.sh"
+
+  make DESTDIR="$pkgdir" install
+
+  # FFmpeg installs doc/examples even with --disable-doc; the portlibs
+  # prefix does not need them.
+  rm -rf "$pkgdir${PORTLIBS_PREFIX}/share"
+}

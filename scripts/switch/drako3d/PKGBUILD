@@ -1,0 +1,31 @@
+# Maintainer:
+
+pkgname=drako3d
+pkgver=0.5.1
+pkgrel=1
+pkgdesc='Low-level 3D graphics API for the Nintendo Switch 2 (Tegra T239)'
+arch=('any')
+license=('custom')
+url="https://github.com/ouncebrew/${pkgname}"
+options=(!strip libtool staticlibs)
+makedepends=('dkp-toolchain-vars')
+depends=('libounce')
+groups=('switch2-portlibs')
+
+source=(
+  "${pkgname}-${pkgver}.tar.gz::${url}/archive/${pkgver}.tar.gz"
+  "drakotools.tar.gz::https://github.com/ouncebrew/drakotools/archive/master.tar.gz"
+)
+sha256sums=('81c57f01057d084ceeb79bc2f624d7c5903cd3f796b5371a1e12871a286d34f2' 'SKIP')
+
+build() {
+  meson setup "$srcdir/drakotools-build" "$srcdir/drakotools-master"
+  meson compile -C "$srcdir/drakotools-build"
+
+  local PATH="$srcdir/drakotools-build:$PATH"
+  make -C "$srcdir/$pkgname-$pkgver" -j$(nproc)
+}
+
+package() {
+  make -C "$srcdir/$pkgname-$pkgver" DESTDIR="$pkgdir" install
+}

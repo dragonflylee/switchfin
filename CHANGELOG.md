@@ -9,6 +9,14 @@
 * player setting to ask before skipping, skip automatically or ignore media segments
 * `key_skip_segment` shortcut (default `n`), gamepad LT and an on-screen skip prompt
 * open-ended outro segments advance to the next episode
+* ebook: fit-width continuous scroll, page HUD and progress sync, auto page mode by window width
+* switch: add Switch 2 (drako3d) portlibs and build support
+
+### Fixed
+
+* remote: harden RemotePlayer subscriptions and async listing
+* switch/vita: fix frequent crashes by making the mbedtls RNG thread-safe (#321)
+* theme: add alpha channel to the spinner bar color
 
 ## [1.0.1]
 

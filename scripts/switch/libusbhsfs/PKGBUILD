@@ -1,0 +1,35 @@
+# Maintainer: DarkMatterCore <pabloacurielz@gmail.com>
+
+pkgname=switch-libusbhsfs
+pkgver=0.2.10
+pkgrel=1
+pkgdesc='USB Mass Storage Class Host + Filesystem Mounter static library for Nintendo Switch homebrew applications'
+arch=('any')
+url='https://github.com/DarkMatterCore/libusbhsfs'
+license=('GPL')
+options=(!strip libtool staticlibs)
+groups=('switch-portlibs')
+makedepends=('devkitA64' 'dkp-toolchain-vars')
+depends=('switch-ntfs-3g' 'switch-lwext4')
+
+source=("libusbhsfs-${pkgver}.tar.gz::${url}/archive/v${pkgver}.tar.gz")
+sha256sums=('24462cc7957be1f0f94000f7d861103cd5cdb21bfde7595151b4830aef2a1347')
+
+build() {
+  cd libusbhsfs-${pkgver}
+
+  source /opt/devkitpro/switchvars.sh
+  export PORTLIBS="${PORTLIBS_PREFIX}"
+
+  # Newer GCC promotes unused-but-set-variable to an error, which breaks the build under upstream's -Werror
+  make BUILD_TYPE=GPL -j$(nproc) \
+    CC="aarch64-none-elf-gcc -Wno-error=unused-but-set-variable"
+}
+
+package() {
+  cd libusbhsfs-${pkgver}
+
+  install -Dm644 include/usbhsfs.h "${pkgdir}${PORTLIBS_PREFIX}/include/usbhsfs.h"
+  install -Dm644 lib/libusbhsfs.a "${pkgdir}${PORTLIBS_PREFIX}/lib/libusbhsfs.a"
+  install -Dm644 lib/libusbhsfsd.a "${pkgdir}${PORTLIBS_PREFIX}/lib/libusbhsfsd.a"
+}

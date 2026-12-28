@@ -15,7 +15,6 @@ url="https://ffmpeg.org/"
 license=('spdx:GPL-3.0-or-later')
 depends=(
   "${MINGW_PACKAGE_PREFIX}-bzip2"
-  "${MINGW_PACKAGE_PREFIX}-curl"
   "${MINGW_PACKAGE_PREFIX}-dav1d"
   "${MINGW_PACKAGE_PREFIX}-libass"
   "${MINGW_PACKAGE_PREFIX}-libssh2-wincng"
@@ -68,7 +67,6 @@ build() {
     --enable-libass \
     --enable-libdav1d \
     --enable-libssh2 \
-    --enable-libcurl \
     --enable-schannel \
     --enable-version3 \
     --enable-nvdec \

@@ -29,7 +29,7 @@ jobs:
           export PACMAN=$VITASDK/libexec/vdpm/pacman
           cd $GITHUB_WORKSPACE/scripts/vita
 
-          for pkg in mbedtls ffmpeg mpv mupdf curl; do
+          for pkg in mbedtls curl ffmpeg mpv mupdf; do
             pushd ${pkg}
             vita-makepkg -siCf --noconfirm
             popd

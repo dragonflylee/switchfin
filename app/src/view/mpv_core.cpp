@@ -4,9 +4,10 @@
 
 #include "view/mpv_core.hpp"
 #include "api/http.hpp"
+#include "api/jellyfin/media.hpp"
 #include "utils/config.hpp"
-#include <borealis/core/assets.hpp>
 #include <cstring>
+#include <curl/curl.h>
 #include <fmt/ranges.h>
 
 static inline void check_error(int status) {
@@ -25,23 +26,26 @@ static inline void check_error(int status) {
 #endif
 #ifdef __SDL2__
 #include <SDL2/SDL.h>
-#else
+#elif defined(__GLFW__)
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
-#if defined(__PS4__) || defined(__PSV__) || defined(__SWITCH__) || defined(ANDROID)
-#elif defined(__linux__)
+#if defined(__linux__) && !defined(ANDROID)
 #define GLFW_EXPOSE_NATIVE_X11
 #define GLFW_EXPOSE_NATIVE_WAYLAND
 #include <GLFW/glfw3native.h>
 #endif
+#else
+#include <EGL/egl.h>
 #endif
 static void *get_proc_address(void *unused, const char *name) {
 #ifdef __SDL2__
     SDL_GL_GetCurrentContext();
     return (void *)SDL_GL_GetProcAddress(name);
-#else
+#elif defined(__GLFW__)
     glfwGetCurrentContext();
     return (void *)glfwGetProcAddress(name);
+#else
+    return (void *)eglGetProcAddress(name);
 #endif
 }
 #endif
@@ -172,8 +176,13 @@ void MPVCore::init() {
     mpv_set_option_string(mpv, "referrer", conf.getUrl().c_str());
     mpv_set_option_string(mpv, "user-agent", HTTP::USER_AGENT.c_str());
     mpv_set_option_string(mpv, "tls-verify", HTTP::TLS_VERIFY ? "yes" : "no");
-#if defined(__SWITCH__) || defined(__PSV__) || defined(__PS4__) || defined(TRIMUI)
-    mpv_set_option_string(mpv, "tls-ca-file", BRLS_ASSET("cacert.pem"));
+#if LIBCURL_VERSION_NUM >= 0x074A00
+    if (CURL* easy = curl_easy_init()) {
+        char* caBundle = nullptr;
+        curl_easy_getinfo(easy, CURLINFO_CAINFO, &caBundle);
+        if (caBundle) mpv_set_option_string(mpv, "tls-ca-file", caBundle);
+        curl_easy_cleanup(easy);
+    }
 #endif
     mpv_set_option_string(mpv, "osd-level", "0");
     mpv_set_option_string(mpv, "video-timing-offset", "0");  // 60fps
@@ -242,7 +251,7 @@ void MPVCore::init() {
         mpv_set_option_string(mpv, "msg-level", "all=v");
     } else if (brls::Application::isDebuggingViewEnabled()) {
         mpv_request_log_messages(mpv, "info");
-        mpv_set_option_string(mpv, "log-file", fmt::format("mpv_{}.log", std::time(nullptr)).c_str());
+        mpv_set_option_string(mpv, "log-file", fmt::format("{}/mpv_{}.log", confDir, std::time(nullptr)).c_str());
     }
 
 #if (defined(__APPLE__) || defined(__linux__) || defined(_WIN32)) && !defined(ANDROID)
@@ -333,7 +342,7 @@ void MPVCore::init() {
     }
 #else
     auto *videoRender = brls::Application::getPlatform()->getVideoContext()->getRender();
-    const brls::RenderAPI api = videoRender ? videoRender->getAPI() : brls::RenderAPI::AUTO;
+    const brls::RenderAPI api = videoRender ? videoRender->getAPI() : brls::RenderAPI::OPENGL;
     mpv_render_param *params = nullptr;
 #ifdef BOREALIS_USE_OPENGL
     mpv_opengl_init_params gl_init_params{get_proc_address, nullptr};
@@ -598,25 +607,31 @@ void MPVCore::draw(brls::Rect area, float alpha) {
 #elif defined(BOREALIS_USE_DEKO3D)
         static auto videoContext =
             dynamic_cast<brls::SwitchVideoContext *>(brls::Application::getPlatform()->getVideoContext());
-        this->mpv_fbo.tex = videoContext->getFramebuffer();
-        videoContext->queueSignalFence(&readyFence);
+        // Per-slot fence pair: a shared pair mis-binds cross-queue fences and can error the mpv queue.
+        int slot = videoContext->getImageSlot();
+        if (slot < 0 || slot >= 2) slot = 0;
+        this->mpv_fbo.tex         = videoContext->getFramebuffer();
+        this->mpv_fbo.ready_fence = &this->readyFences[slot];
+        this->mpv_fbo.done_fence  = &this->doneFences[slot];
+        videoContext->queueSignalFence(this->mpv_fbo.ready_fence);
         videoContext->queueFlush();
 #endif
         // 绘制视频
         mpv_render_context_render(this->mpv_context, mpv_params);
 #ifdef BOREALIS_USE_D3D11
         if (d3d11Render) d3d11Render->beginFrame();
+#endif
 #ifdef BOREALIS_USE_OPENGL
-        else {
+#ifdef BOREALIS_USE_D3D11
+        else
+#endif
+        {
             glBindFramebuffer(GL_FRAMEBUFFER, default_framebuffer);
             glViewport(0, 0, brls::Application::windowWidth, brls::Application::windowHeight);
         }
-#endif
 #elif defined(BOREALIS_USE_DEKO3D)
-        videoContext->queueWaitFence(&doneFence);
-#elif defined(BOREALIS_USE_OPENGL)
-        glBindFramebuffer(GL_FRAMEBUFFER, default_framebuffer);
-        glViewport(0, 0, brls::Application::windowWidth, brls::Application::windowHeight);
+        // done_fence is signalled on mpv's own queue, so wait it on the CPU side.
+        if (this->mpv_fbo.done_fence) dkFenceWait(this->mpv_fbo.done_fence, -1);
 #endif
         mpv_render_context_report_swap(this->mpv_context);
     }
@@ -914,9 +929,9 @@ std::vector<MPVTrackInfo> MPVCore::getTrackList() {
         MPVTrackInfo info;
         if (auto *v = find("type"); v && v->format == MPV_FORMAT_STRING) {
             const char *type = v->u.string;
-            if (strcmp(type, "video") == 0) info.type = MPVTrackType::Video;
-            else if (strcmp(type, "audio") == 0) info.type = MPVTrackType::Audio;
-            else if (strcmp(type, "sub") == 0) info.type = MPVTrackType::Subtitle;
+            if (strcmp(type, "video") == 0) info.trackType = jellyfin::streamTypeVideo;
+            else if (strcmp(type, "audio") == 0) info.trackType = jellyfin::streamTypeAudio;
+            else if (strcmp(type, "sub") == 0) info.trackType = jellyfin::streamTypeSubtitle;
         }
         if (auto *v = find("id"); v && v->format == MPV_FORMAT_INT64) info.id = v->u.int64;
         if (auto *v = find("ff-index"); v && v->format == MPV_FORMAT_INT64) info.ffIndex = v->u.int64;

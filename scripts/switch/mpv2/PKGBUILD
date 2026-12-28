@@ -1,0 +1,60 @@
+# Maintainer:  Dave Murphy <davem@devkitpro.org>
+# Contributor: averne <averne381@gmail.com>
+# Contributor: Cpasjuste <cpasjuste@gmail.com>
+
+pkgbasename=libmpv
+pkgname=(
+  switch2-${pkgbasename}
+  switch2-${pkgbasename}-drako3d
+)
+pkgver=0.36.0
+pkgrel=2
+pkgdesc='Command line video player (library only)'
+arch=('any')
+url='https://mpv.io/'
+license=('GPL')
+options=(!strip libtool staticlibs)
+source=(
+  "${pkgbasename}-${pkgver}.tar.gz::https://github.com/mpv-player/mpv/archive/v${pkgver}.tar.gz"
+  "drako3d.patch" "backports.patch"
+  "switch2-cross.ini"
+)
+sha256sums=('29abc44f8ebee013bb2f9fe14d80b30db19b534c679056e4851ceadf5a5e8bf6' 'SKIP' 'SKIP' 'SKIP')
+makedepends=("dkp-toolchain-vars" "dkp-meson-scripts")
+depends=('switch-libjpeg-turbo' 'switch-libass' 'switch2-ffmpeg' 'libounce')
+groups=('switch2-portlibs')
+
+prepare() {
+  cd mpv-$pkgver
+  patch -Np1 -i "$srcdir/backports.patch"
+  patch -Np1 -i "$srcdir/drako3d.patch"
+}
+
+build() {
+  meson setup --buildtype=plain --default-library=static \
+    --cross-file="$srcdir/switch2-cross.ini" \
+    --prefix=/opt/devkitpro/portlibs/switch2 --libdir=lib \
+    build mpv-$pkgver \
+    -Dlibmpv=true -Dcplayer=false -Dtests=false -Dlua=disabled -Ddeko3d=disabled \
+    -Dplain-gl=enabled -Dsdl2=disabled -Dlibarchive=disabled -Dlibplacebo=disabled
+  meson compile -C build
+
+  meson setup --buildtype=plain --default-library=static \
+    --cross-file="$srcdir/switch2-cross.ini" \
+    --prefix=/opt/devkitpro/portlibs/switch2 --libdir=lib \
+    build-drako3d mpv-$pkgver \
+    -Dlibmpv=true -Dcplayer=false -Dtests=false -Dlua=disabled -Ddeko3d=enabled \
+    -Dgl=disabled -Dsdl2=disabled -Dlibarchive=disabled -Dlibplacebo=disabled
+  meson compile -C build-drako3d
+}
+
+package_switch2-libmpv() {
+  DESTDIR="$pkgdir" meson install -C build
+}
+
+package_switch2-libmpv-drako3d() {
+  depends=('switch-libjpeg-turbo' 'switch-libass' 'switch2-ffmpeg' 'drako3d' 'libuam2')
+  provides=(switch2-${pkgbasename})
+  conflicts=(switch2-${pkgbasename})
+  DESTDIR="$pkgdir" meson install -C build-drako3d
+}

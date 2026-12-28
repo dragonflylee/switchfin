@@ -176,7 +176,7 @@ git clone https://github.com/dragonflylee/switchfin.git --recurse-submodules --s
 Set up the [devkitPro environment](https://devkitpro.org/wiki/Getting_Started), then:
 
 ```bash
-sudo dkp-pacman -S switch-dev switch-glfw switch-libwebp switch-curl switch-libmpv
+sudo dkp-pacman -S switch-dev switch-libwebp switch-curl switch-libmpv
 cmake -B build_switch -DPLATFORM_SWITCH=ON
 make -C build_switch Switchfin.nro -j$(nproc)
 # Debug with nxlink

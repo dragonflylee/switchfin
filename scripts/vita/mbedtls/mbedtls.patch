@@ -20,6 +20,24 @@ index f684347519..de136c68d8 100644
  
  /**
   * \def MBEDTLS_SHA256_SMALLER
+@@ -2204,7 +2207,7 @@
+  *
+  * Uncomment this to enable pthread mutexes.
+  */
+-//#define MBEDTLS_THREADING_PTHREAD
++#define MBEDTLS_THREADING_PTHREAD
+ 
+ /**
+  * \def MBEDTLS_USE_PSA_CRYPTO
+@@ -3795,7 +3798,7 @@
+  *
+  * Enable this layer to allow use of mutexes within Mbed TLS
+  */
+-//#define MBEDTLS_THREADING_C
++#define MBEDTLS_THREADING_C
+ 
+ /**
+  * \def MBEDTLS_TIMING_C
 diff --git a/library/common.h b/library/common.h
 index 1f59b32426..e6e193a790 100644
 --- a/library/common.h

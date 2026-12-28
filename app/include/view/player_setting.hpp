@@ -7,9 +7,8 @@
 #include <optional>
 #include <borealis.hpp>
 #include <api/jellyfin/media.hpp>
-#include <view/mpv_core.hpp>
 
-class ButtonClose;
+struct MPVTrackInfo;
 
 class PlayerSetting : public brls::Box {
 public:
@@ -25,21 +24,16 @@ public:
     /// "No subtitle", matching Jellyfin's SubtitleStreamIndex = -1.
     static constexpr int kNoSubtitle = -1;
 
-    /// The user's choice plus the Stream.Index -> mpv id map for one track kind.
+    /// The user's choice for one track kind, as a Stream.Index.
     struct TrackState {
         int selected;
-        std::map<int, int64_t> index2Id;
+        int preferred;
 
-        TrackState() : selected(kUnset) {}
-
-        int64_t idOf(int index) const {
-            auto it = index2Id.find(index);
-            return it != index2Id.end() ? it->second : -1;
-        }
+        TrackState() : selected(kUnset), preferred(kUnset) {}
 
         void clear() {
             selected = kUnset;
-            index2Id.clear();
+            preferred = kUnset;
         }
     };
     inline static TrackState audioTracks;
@@ -56,9 +50,6 @@ public:
 
     /// Excludes "no subtitle".
     static bool hasSubtitleStream() { return subTracks.selected >= 0; }
-
-    static std::string externalOptions(const jellyfin::Source& src, bool direct);
-
     /// Rebuild the maps and switch mpv to the selection: user choice, then server default, then mpv.
     static void applyTrackSelection(const jellyfin::Source& src, bool direct);
 
@@ -67,18 +58,11 @@ public:
         subTracks.clear();
     }
 
-    enum class Equalizer {
-        BRIGHTNESS,
-        CONTRAST,
-        SATURATION,
-        HUE,
-        GAMMA,
-    };
-
 private:
     struct TrackOption {
         std::string label;
-        int64_t mpvId = 0;
+        /// mpv track id, or kUnset when mpv does not carry this track locally.
+        int64_t mpvId = kUnset;
         int index = kUnset;
     };
     using TrackList = std::vector<TrackOption>;
@@ -91,17 +75,13 @@ private:
         int64_t defaultMpvId = 0;
     };
 
-    /// Resolve a mpv track to its Stream.Index by scanning the server's stream list.
-    static int streamIndexOf(const MPVTrackInfo& t, const jellyfin::Source& src);
+    /// mpv track id by Stream.Index; a missing key means mpv does not hold that track.
+    static std::map<int, int64_t> buildTrackMap(const jellyfin::Source* src, bool direct);
 
-    /// Direct play: labels and indices from the server list. Transcode: MediaStreams only.
     static void makeOptions(TrackOptions& subs, TrackOptions& audios, const jellyfin::Source* src, bool direct);
 
     /// Fill one dropdown; `selected` is updated when the user picks an entry.
-    static void applyTrackOptions(brls::SelectorCell* cell, const TrackOptions& options, int& selected, bool direct);
-
-    /// Rebuild the maps from `list`, dropping stale selections.
-    static void updateTracks(const std::vector<MPVTrackInfo>& list, const jellyfin::Source& src, bool direct);
+    static void applyTrackOptions(brls::SelectorCell* cell, const TrackOptions& options, TrackState& state);
 
     BRLS_BIND(brls::ScrollingFrame, settings, "player/settings");
     BRLS_BIND(brls::Box, cancel, "player/cancel");
@@ -125,7 +105,7 @@ private:
     BRLS_BIND(brls::SliderCell, btnEqualizerGamma, "setting/equalizer/gamma");
     BRLS_BIND(brls::SliderCell, btnEqualizerHue, "setting/equalizer/hue");
 
-    void setupEqualizer(brls::SliderCell* cell, const std::string& title, Equalizer item, double initValue);
+    void setupEqualizer(brls::SliderCell* cell, const std::string& title, const char* mpvProperty, double initValue);
 
     void registerHideBackground(brls::View* view);
 };

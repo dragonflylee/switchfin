@@ -15,6 +15,8 @@
 #include "view/ebook_view.hpp"
 #include "api/jellyfin.hpp"
 
+#include <cmath>
+
 using namespace brls::literals;  // for _i18n
 
 static void openGallery(const std::vector<jellyfin::Episode>& list, const std::string& type, size_t index) {
@@ -338,6 +340,13 @@ void VideoDataSource::onItemSelected(brls::Box* recycler, size_t index) {
         auto& conf = AppConfig::instance();
         std::string query = HTTP::encode_form({{"api_key", conf.getToken()}});
         std::string url = conf.getUrl() + fmt::format(fmt::runtime(jellyfin::apiDownload), item.Id, query);
+        view->setProgressCallback([item](float progress) {
+            if (progress <= 0.f) return;
+            uint64_t ticks = (uint64_t)std::llround(progress * (double)jellyfin::PLAYTICKS);
+            jellyfin::postJSON(
+                {{"PlaybackPositionTicks", ticks}}, [](...) {}, nullptr, jellyfin::apiUserData,
+                AppConfig::instance().getUserId(), item.Id);
+        });
         view->open(url, item.UserData.PlayedPercentage);
         brls::Application::pushActivity(new brls::Activity(view));
 #endif

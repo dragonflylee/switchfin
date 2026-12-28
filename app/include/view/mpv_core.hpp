@@ -24,6 +24,8 @@
 #include <mpv/render_gl.h>
 #if defined(__PSV__) || defined(__PS4__)
 #include <GLES2/gl2.h>
+#elif defined(__SWITCH__) && defined(USE_EGL)
+#include <GLES3/gl3.h>
 #else
 #include <glad/glad.h>
 #endif
@@ -32,11 +34,9 @@
 
 typedef std::unordered_map<std::string, std::string> MPVMap;
 
-enum class MPVTrackType { Unknown, Video, Audio, Subtitle };
-
 struct MPVTrackInfo {
     int64_t id = 0;  // aid / sid
-    MPVTrackType type = MPVTrackType::Unknown;
+    std::string trackType;
     int64_t ffIndex = -1;  // ffprobe stream index (= Jellyfin Stream.Index), -1 for external files
     bool external = false;
     std::string externalFilename;
@@ -186,11 +186,9 @@ public:
 
     // 硬件解码
     inline static bool HARDWARE_DEC = false;
-#if defined(__SWITCH__) || defined(BOREALIS_USE_GXM) || defined(ANDROID)
+#if defined(BOREALIS_USE_DEKO3D) || defined(BOREALIS_USE_GXM) || defined(ANDROID)
     inline static std::string PLAYER_HWDEC_METHOD = "auto";
-#elif defined(__PSV__)
-    inline static std::string PLAYER_HWDEC_METHOD = "vita-copy";
-#elif defined(__PS4__)
+#elif defined(__PS4__) || defined(__SWITCH__) || defined(__PSV__)
     inline static std::string PLAYER_HWDEC_METHOD = "auto-copy";
 #else
     inline static std::string PLAYER_HWDEC_METHOD = "auto-safe";
@@ -245,12 +243,13 @@ private:
         {MPV_RENDER_PARAM_INVALID, nullptr},
     };
 #elif defined(BOREALIS_USE_DEKO3D)
-    DkFence doneFence{};
-    DkFence readyFence{};
+    // Per-slot fences, else cross-queue fence mis-binding.
+    DkFence readyFences[2]{};
+    DkFence doneFences[2]{};
     mpv_deko3d_fbo mpv_fbo{
         .tex = nullptr,
-        .ready_fence = &readyFence,
-        .done_fence = &doneFence,
+        .ready_fence = nullptr,
+        .done_fence = nullptr,
         .w = 1280,
         .h = 720,
         .format = DkImageFormat_RGBA8_Unorm,
