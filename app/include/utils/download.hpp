@@ -2,7 +2,6 @@
 
 #include <borealis/core/singleton.hpp>
 #include <nlohmann/json.hpp>
-#include <map>
 #include <mutex>
 
 #include "api/http.hpp"
@@ -75,14 +74,28 @@ public:
 
 private:
     void saveIndex();
-    void loadIndex();
+    bool loadIndex();
     void processQueue();
     void doDownload(const std::string& itemId);
     std::string buildDownloadUrl(const DownloadItem& item) const;
 
+    // Calls fn while holding mutex: fn must not call any locking method (findItem, saveIndex...).
+    template <typename F>
+    bool withItem(const std::string& itemId, F&& fn) {
+        std::lock_guard<std::mutex> lock(this->mutex);
+        for (auto& it : this->items) {
+            if (it.itemId == itemId) {
+                fn(it);
+                return true;
+            }
+        }
+        return false;
+    }
+
     mutable std::mutex mutex;
     std::vector<DownloadItem> items;
-    std::map<std::string, HTTP::Cancel> cancels;  // one token per in-flight item
+    std::string currentId;
+    HTTP::Cancel cancel;
 
     ProgressEvent progressEvent;
     StatusEvent statusEvent;
