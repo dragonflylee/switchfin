@@ -12,12 +12,14 @@ on:
     - scripts/**
     - debian/*
     - images/*
+    - .github/**/*.md
     - CHANGELOG.md
     - README.md
     branches: [ dev ]
   pull_request:
     paths-ignore:
     - scripts/**
+    - .github/**/*.md
     branches: [ dev ]
   workflow_dispatch:
     inputs:
