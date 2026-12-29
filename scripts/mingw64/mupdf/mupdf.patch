@@ -291,7 +291,7 @@ index e2553b7..7dd9f79 100644
  /**
  	Lock one of the user supplied mutexes.
 diff --git a/include/mupdf/fitz/document.h b/include/mupdf/fitz/document.h
-index f077b6f..0773722 100644
+index f077b6f..0a12718 100644
 --- a/include/mupdf/fitz/document.h
 +++ b/include/mupdf/fitz/document.h
 @@ -442,7 +442,7 @@ void fz_register_document_handler(fz_context *ctx, const fz_document_handler *ha
@@ -363,6 +363,33 @@ index f077b6f..0773722 100644
  
  /**
  	Get an iterator for the document outline.
+@@ -669,7 +669,7 @@ fz_outline_iterator *fz_new_outline_iterator(fz_context *ctx, fz_document *doc);
+ 
+ 	Returns 1 to indicate reflowable documents, otherwise 0.
+ */
+-int fz_is_document_reflowable(fz_context *ctx, fz_document *doc);
++FZ_FUNCTION int fz_is_document_reflowable(fz_context *ctx, fz_document *doc);
+ 
+ /**
+ 	Style reflowable document types.
+@@ -677,7 +677,7 @@ int fz_is_document_reflowable(fz_context *ctx, fz_document *doc);
+ 	publisher_css: Whether to respect the publisher's styles or not.
+ 	user_css: Custom stylesheet to apply.
+ */
+-void fz_style_document(fz_context *ctx, fz_document *doc, int publisher_css, const char *user_css);
++FZ_FUNCTION void fz_style_document(fz_context *ctx, fz_document *doc, int publisher_css, const char *user_css);
+ 
+ /**
+ 	Layout reflowable document types.
+@@ -685,7 +685,7 @@ void fz_style_document(fz_context *ctx, fz_document *doc, int publisher_css, con
+ 	w, h: Page size in points.
+ 	em: Default font size in points.
+ */
+-void fz_layout_document(fz_context *ctx, fz_document *doc, float w, float h, float em);
++FZ_FUNCTION void fz_layout_document(fz_context *ctx, fz_document *doc, float w, float h, float em);
+ 
+ /**
+ 	Create a bookmark for the given page, which can be used to find
 @@ -704,7 +704,7 @@ fz_location fz_lookup_bookmark(fz_context *ctx, fz_document *doc, fz_bookmark ma
  
  	May return 0 for documents with no pages.
