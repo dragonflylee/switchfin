@@ -46,6 +46,7 @@ build() {
       -DUSE_NGHTTP2=OFF \
       -DUSE_LIBIDN2=OFF \
       -DUSE_WIN32_IDN=ON \
+      -DZLIB_USE_STATIC_LIBS=ON \
       -DCURL_BROTLI=OFF \
       -DCURL_ZSTD=OFF \
       -DCURL_USE_LIBSSH2=OFF \
