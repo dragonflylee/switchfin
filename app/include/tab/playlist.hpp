@@ -19,7 +19,6 @@ private:
     BRLS_BIND(brls::Label, misc, "album/label/year");
     BRLS_BIND(brls::Image, cover, "album/image/cover");
     BRLS_BIND(RecyclingGrid, list, "album/tracks");
-    BRLS_BIND(brls::Box, stats, "album/stats");
 
     void doList();
 

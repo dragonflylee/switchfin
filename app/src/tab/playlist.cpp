@@ -137,7 +137,6 @@ Playlist::Playlist(const jellyfin::Item& item) : itemId(item.Id) {
     this->doList();
 
     auto& stats = MusicView::instance();
-    this->stats->addView(&stats);
     stats.registerViewAction(this);
 
     this->customEventSubscribeID = CustomEvent::instance().subscribe([this](const std::string& event, void* data) {
@@ -155,12 +154,9 @@ Playlist::~Playlist() {
     brls::Logger::debug("Tab Playlist: delete");
     Image::cancel(this->cover);
     CustomEvent::instance().unsubscribe(this->customEventSubscribeID);
-    /// 通知 MusicView 已关闭
-    MusicView::instance().setParent(nullptr);
-    this->stats->clearViews(false);
 }
 
-brls::View* Playlist::getDefaultFocus() { return this->stats; }
+brls::View* Playlist::getDefaultFocus() { return this->list; }
 
 void Playlist::doList() {
     std::string query = HTTP::encode_form({

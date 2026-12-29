@@ -39,7 +39,20 @@ VideoProgressSlider::VideoProgressSlider() {
     pointer->setJustifyContent(brls::JustifyContent::CENTER);
     pointer->addView(pointerIcon);
 
-    this->registerFloatXMLAttribute("pointer", [this](float value) { pointer->setDimensions(value, value); });
+    this->registerFloatXMLAttribute("pointer", [this](float value) {
+        pointer->setDimensions(value, value);
+        pointer->setHighlightCornerRadius(value);
+        pointerIcon->setDimensions(value * 22.0f / 30.0f, value * 22.0f / 30.0f);
+        updateUI();
+    });
+
+    this->registerFloatXMLAttribute("lineHeight", [this](float value) {
+        line->setHeight(value);
+        line->setCornerRadius(value / 2);
+        lineEmpty->setHeight(value);
+        lineEmpty->setCornerRadius(value / 2);
+        updateUI();
+    });
 
     addView(pointer);
     addView(line);

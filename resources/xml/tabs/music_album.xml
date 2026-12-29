@@ -3,8 +3,7 @@
     height="auto"
     paddingLeft="@style/main/content_padding_sides"
     paddingRight="@style/main/content_padding_sides"
-    paddingTop="@style/main/content_padding_top_bottom"
-    paddingBottom="@style/main/content_padding_top_bottom">
+    paddingTop="@style/main/content_padding_top_bottom">
 
     <brls:Box
         axis="column"
@@ -45,7 +44,6 @@
                 marginTop="8" />
 
             <brls:Box
-                id="album/stats/row"
                 axis="column"
                 alignItems="center"
                 marginTop="8">
@@ -94,9 +92,6 @@
         </brls:Box>
 
         <brls:Padding />
-
-        <brls:Box
-            id="album/stats" />
     </brls:Box>
 
     <RecyclingGrid

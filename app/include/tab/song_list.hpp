@@ -19,7 +19,6 @@ private:
     BRLS_BIND(brls::Label, subtitle, "album/label/artist");
     BRLS_BIND(brls::Image, cover, "album/image/cover");
     BRLS_BIND(RecyclingGrid, list, "album/tracks");
-    BRLS_BIND(brls::Box, stats, "album/stats");
 
     void doList();
 
@@ -27,6 +26,5 @@ private:
     std::string artistIds;
     size_t start = 0;
     size_t pageSize = 30;
-    brls::Box *prevParent = nullptr;
     MPVCustomEvent::Subscription customEventSubscribeID;
 };

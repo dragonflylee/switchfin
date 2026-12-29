@@ -25,7 +25,12 @@ public:
     CONTENT_FROM_XML_RES("activity/main.xml");
 
     MainActivity();
+    ~MainActivity() override;
+
+    void onContentAvailable() override;
 
 private:
+    BRLS_BIND(brls::AppletFrame, frame, "main/frame");
+
     std::unique_ptr<websocket> ws;
 };

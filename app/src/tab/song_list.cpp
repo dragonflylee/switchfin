@@ -84,10 +84,6 @@ SongList::SongList(const std::string& itemId, const std::string& artistIds) : it
     this->doList();
 
     auto& stats = MusicView::instance();
-    this->prevParent = stats.getParent();
-    if (this->prevParent) this->prevParent->clearViews(false);
-
-    this->stats->addView(&stats);
     stats.registerViewAction(this);
     stats.image(this->cover);
 
@@ -112,13 +108,6 @@ SongList::~SongList() {
     brls::Logger::debug("Tab SongList: delete");
     Image::cancel(this->cover);
     CustomEvent::instance().unsubscribe(this->customEventSubscribeID);
-    /// 通知 MusicView 已关闭
-    this->stats->clearViews(false);
-    auto& stats = MusicView::instance();
-    if (this->prevParent)
-        this->prevParent->addView(&stats);
-    else
-        MusicView::instance().setParent(nullptr);
 }
 
 void SongList::doList() {

@@ -32,6 +32,12 @@ public:
 
     void load(const std::vector<remote::DirEntry>& items, size_t index, const std::string& extra);
 
+    static bool showVolumePopup();
+
+    void setActive(bool active);
+
+    void stop();
+
 public:
     struct Track {
         std::string Id;
@@ -40,6 +46,8 @@ public:
         std::string ImageId;
         std::string ImageTag;
 
+        Track() = default;
+        explicit Track(const std::string& title) : Title(title) {}
         Track(jellyfin::Track* item) : Id(item->Id), Title(item->Name) {
             this->Album = item->Album;
             this->ImageId = item->AlbumId;
@@ -58,7 +66,12 @@ private:
     BRLS_BIND(VideoProgressSlider, osdSlider, "music/progress");
     BRLS_BIND(brls::Label, leftStatusLabel, "music/left/status");
     BRLS_BIND(brls::Label, rightStatusLabel, "music/right/status");
-    BRLS_BIND(brls::Label, playTitle, "music/play/title");
+    BRLS_BIND(brls::Label, titleLabel, "music/title");
+    BRLS_BIND(brls::Label, albumLabel, "music/album");
+    BRLS_BIND(brls::Box, btnVolume, "music/volume");
+    BRLS_BIND(SVGImage, volumeIcon, "music/volume/icon");
+    BRLS_BIND(brls::Slider, volumeSlider, "music/volume/slider");
+    BRLS_BIND(brls::Image, cover, "music/cover");
 
     bool toggleShuffle();
 
@@ -70,6 +83,8 @@ private:
 
     void reset();
 
+    void setTrackInfo(const Track& track);
+
     MPVEvent::Subscription eventSubscribeID;
     MPVCommandReply::Subscription replySubscribeID;
 
@@ -77,6 +92,8 @@ private:
     int64_t playSession = 0;
     std::string itemId;
     MusicList playList;
+
+    bool loading = false;
 
     RepeatMode repeat = RepeatNone;
 };

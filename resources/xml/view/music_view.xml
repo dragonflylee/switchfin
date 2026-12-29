@@ -1,129 +1,199 @@
 <brls:Box
     axis="column"
     justifyContent="spaceBetween"
-    height="120">
-
-    <brls:Box
-        width="100%"
-        justifyContent="center">
-        <brls:Label
-            wireframe="false"
-            horizontalAlign="right"
-            id="music/left/status"
-            text="--:--" />
-        <brls:Label
-            horizontalAlign="center"
-            text="/" />
-        <brls:Label
-            wireframe="false"
-            horizontalAlign="left"
-            id="music/right/status"
-            text="--:--" />
-    </brls:Box>
+    height="auto"
+    backgroundColor="@theme/color/surface">
 
     <VideoProgressSlider
         focusable="false"
         id="music/progress"
         width="100%"
         height="10"
+        lineHeight="4"
         pointer="10" />
 
     <brls:Box
         width="100%"
         alignItems="center"
-        justifyContent="spaceAround">
-        <brls:Box
-            id="music/shuffle"
-            focusable="true"
-            hideHighlightBackground="true"
-            highlightCornerRadius="100"
-            cornerRadius="100"
-            borderColor="@theme/font/grey"
-            alignItems="center"
-            justifyContent="center"
-            height="40"
-            width="40">
-            <SVGImage
-                id="music/shuffle/icon"
-                height="30"
-                width="30"
-                color="@theme/brls/text"
-                svg="@res/icon/ico-shuffle.svg" />
-        </brls:Box>
-        <brls:Box
-            id="music/prev"
-            focusable="true"
-            hideHighlightBackground="true"
-            highlightCornerRadius="100"
-            alignItems="center"
-            justifyContent="center"
-            height="40"
-            width="40">
-            <SVGImage
-                id="music/prev/icon"
-                height="30"
-                width="30"
-                color="@theme/brls/text"
-                svg="@res/icon/ico-backward.svg" />
-        </brls:Box>
-        <brls:Box
-            id="music/toggle"
-            focusable="true"
-            hideHighlightBackground="true"
-            highlightCornerRadius="100"
-            alignItems="center"
-            justifyContent="center"
-            height="40"
-            width="40">
-            <SVGImage
-                id="music/toggle/icon"
-                height="30"
-                width="30"
-                color="@theme/brls/text"
-                svg="@res/icon/ico-play.svg" />
-        </brls:Box>
-        <brls:Box
-            id="music/next"
-            focusable="true"
-            hideHighlightBackground="true"
-            highlightCornerRadius="100"
-            alignItems="center"
-            justifyContent="center"
-            height="40"
-            width="40">
-            <SVGImage
-                id="music/next/icon"
-                height="30"
-                width="30"
-                color="@theme/brls/text"
-                svg="@res/icon/ico-forward.svg" />
-        </brls:Box>
-        <brls:Box
-            id="music/repeat"
-            focusable="true"
-            hideHighlightBackground="true"
-            highlightCornerRadius="100"
-            cornerRadius="100"
-            borderColor="@theme/font/grey"
-            alignItems="center"
-            justifyContent="center"
-            height="40"
-            width="40">
-            <SVGImage
-                id="music/repeat/icon"
-                height="30"
-                width="30"
-                color="@theme/brls/text"
-                svg="@res/icon/ico-playlist.svg" />
-        </brls:Box>
-    </brls:Box>
+        paddingLeft="@style/main/content_padding_sides"
+        paddingRight="@style/main/content_padding_sides">
 
-    <brls:Box
-        width="100%"
-        justifyContent="center">
-        <brls:Label
-            id="music/play/title"
-            singleLine="true"
-            text="-" />
+        <brls:Box
+            alignItems="center"
+            width="0"
+            grow="1">
+            <brls:Image
+                id="music/cover"
+                scalingType="fit"
+                width="64"
+                height="64"
+                cornerRadius="4"
+                backgroundColor="@theme/brls/header/border"
+                image="@res/img/video-card-bg.png" />
+            <brls:Box
+                axis="column"
+                marginLeft="14">
+                <brls:Label
+                    id="music/title"
+                    singleLine="true"
+                    width="100%"
+                    fontSize="18"
+                    text="-" />
+                <brls:Label
+                    id="music/album"
+                    singleLine="true"
+                    width="100%"
+                    marginTop="2"
+                    fontSize="13"
+                    textColor="@theme/font/grey"
+                    text="" />
+            </brls:Box>
+        </brls:Box>
+
+        <brls:Box
+            alignItems="center"
+            justifyContent="center">
+            <brls:Box
+                id="music/prev"
+                focusable="true"
+                hideHighlightBackground="true"
+                highlightCornerRadius="100"
+                alignItems="center"
+                justifyContent="center"
+                height="28"
+                width="28">
+                <SVGImage
+                    id="music/prev/icon"
+                    height="20"
+                    width="20"
+                    color="@theme/brls/text"
+                    svg="@res/icon/ico-backward.svg" />
+            </brls:Box>
+            <brls:Box
+                id="music/toggle"
+                focusable="true"
+                hideHighlightBackground="true"
+                highlightCornerRadius="100"
+                alignItems="center"
+                justifyContent="center"
+                height="36"
+                width="36"
+                marginLeft="8"
+                marginRight="8">
+                <SVGImage
+                    id="music/toggle/icon"
+                    scalingType="stretch"
+                    height="26"
+                    width="26"
+                    color="@theme/brls/text"
+                    svg="@res/icon/ico-play.svg" />
+            </brls:Box>
+            <brls:Box
+                id="music/next"
+                focusable="true"
+                hideHighlightBackground="true"
+                highlightCornerRadius="100"
+                alignItems="center"
+                justifyContent="center"
+                height="28"
+                width="28">
+                <SVGImage
+                    id="music/next/icon"
+                    height="20"
+                    width="20"
+                    color="@theme/brls/text"
+                    svg="@res/icon/ico-forward.svg" />
+            </brls:Box>
+            <brls:Box
+                alignItems="center"
+                justifyContent="center"
+                width="120"
+                marginLeft="20">
+                <brls:Label
+                    id="music/left/status"
+                    wireframe="false"
+                    fontSize="13"
+                    horizontalAlign="right"
+                    textColor="@theme/font/grey"
+                    text="--:--" />
+                <brls:Label
+                    fontSize="13"
+                    textColor="@theme/font/grey"
+                    text=" / " />
+                <brls:Label
+                    id="music/right/status"
+                    wireframe="false"
+                    fontSize="13"
+                    textColor="@theme/font/grey"
+                    text="--:--" />
+            </brls:Box>
+        </brls:Box>
+
+        <brls:Box
+            alignItems="center"
+            justifyContent="flexEnd"
+            width="0"
+            grow="1">
+            <brls:Box
+                id="music/volume"
+                focusable="true"
+                hideHighlightBackground="true"
+                highlightCornerRadius="100"
+                alignItems="center"
+                justifyContent="center"
+                height="40"
+                width="40">
+                <SVGImage
+                    id="music/volume/icon"
+                    height="26"
+                    width="26"
+                    color="@theme/brls/text"
+                    svg="@res/icon/ico-volume.svg" />
+            </brls:Box>
+            <brls:Slider
+                id="music/volume/slider"
+                focusable="true"
+                width="150"
+                height="20"
+                marginLeft="6"
+                marginRight="26" />
+            <brls:Box
+                id="music/shuffle"
+                focusable="true"
+                hideHighlightBackground="true"
+                highlightCornerRadius="100"
+                cornerRadius="100"
+                borderColor="@theme/font/grey"
+                alignItems="center"
+                justifyContent="center"
+                height="40"
+                width="40"
+                marginRight="8">
+                <SVGImage
+                    id="music/shuffle/icon"
+                    height="24"
+                    width="24"
+                    color="@theme/brls/text"
+                    svg="@res/icon/ico-shuffle.svg" />
+            </brls:Box>
+            <brls:Box
+                id="music/repeat"
+                focusable="true"
+                hideHighlightBackground="true"
+                highlightCornerRadius="100"
+                cornerRadius="100"
+                borderColor="@theme/font/grey"
+                alignItems="center"
+                justifyContent="center"
+                height="40"
+                width="40">
+                <SVGImage
+                    id="music/repeat/icon"
+                    height="24"
+                    width="24"
+                    color="@theme/brls/text"
+                    svg="@res/icon/ico-playlist.svg" />
+            </brls:Box>
+        </brls:Box>
     </brls:Box>
 </brls:Box>

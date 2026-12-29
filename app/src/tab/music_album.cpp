@@ -104,10 +104,6 @@ MusicAlbum::MusicAlbum(const jellyfin::Item& item) : itemId(item.Id) {
     this->doTracks();
 
     auto& stats = MusicView::instance();
-    this->prevParent = stats.getParent();
-    if (this->prevParent) this->prevParent->clearViews(false);
-
-    this->albumStats->addView(&stats);
     stats.registerViewAction(this);
 
     this->customEventSubscribeID = CustomEvent::instance().subscribe([this](const std::string& event, void* data) {
@@ -126,13 +122,6 @@ MusicAlbum::~MusicAlbum() {
 
     Image::cancel(this->imageCover);
     CustomEvent::instance().unsubscribe(this->customEventSubscribeID);
-    /// 通知 MusicView 已关闭
-    this->albumStats->clearViews(false);
-    auto& stats = MusicView::instance();
-    if (this->prevParent)
-        this->prevParent->addView(&stats);
-    else
-        MusicView::instance().setParent(nullptr);
 }
 
 void MusicAlbum::doAlbum() {

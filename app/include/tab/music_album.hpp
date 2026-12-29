@@ -22,12 +22,10 @@ private:
     BRLS_BIND(brls::Label, albumGenres, "album/label/genres");
     BRLS_BIND(brls::Image, imageCover, "album/image/cover");
     BRLS_BIND(RecyclingGrid, tracks, "album/tracks");
-    BRLS_BIND(brls::Box, albumStats, "album/stats");
 
     void doAlbum();
     void doTracks();
 
     std::string itemId;
-    brls::Box *prevParent = nullptr;
     MPVCustomEvent::Subscription customEventSubscribeID;
 };

@@ -44,6 +44,15 @@ MusicView::MusicView() {
     this->btnRepeat->registerClickAction([this](...) { return this->toggleLoop(); });
     this->btnRepeat->addGestureRecognizer(new brls::TapGestureRecognizer(this->btnRepeat));
 
+    this->btnVolume->registerClickAction([this](...) { return MusicView::showVolumePopup(); });
+    this->btnVolume->addGestureRecognizer(new brls::TapGestureRecognizer(this->btnVolume));
+
+    this->volumeSlider->setStep(2.0f / 200.0f);
+    this->volumeSlider->setPointerSize(16);
+    this->volumeSlider->setProgress(MPVCore::instance().getInt("volume") / 200.0f);
+    this->volumeSlider->getProgressEvent()->subscribe(
+        [](float progress) { MPVCore::instance().setInt("volume", progress * 200); });
+
     osdSlider->getProgressSetEvent().subscribe([](float progress) {
         brls::Logger::verbose("Set progress: {}", progress);
         MPVCore::instance().seek(progress * 100, "absolute-percent");
@@ -51,6 +60,11 @@ MusicView::MusicView() {
 }
 
 MusicView::~MusicView() { brls::Logger::debug("MusicView: delete"); }
+
+void MusicView::setActive(bool active) {
+    const auto target = active ? brls::Visibility::VISIBLE : brls::Visibility::GONE;
+    if (this->getVisibility() != target) this->setVisibility(target);
+}
 
 void MusicView::registerMpvEvent() {
     auto& mpv = MPVCore::instance();
@@ -62,13 +76,19 @@ void MusicView::registerMpvEvent() {
         auto& mpv = MPVCore::instance();
         switch (event) {
         case MpvEventEnum::START_FILE:
-            if (playList.size() > 0) {
+            this->loading = false;
+            if (!this->playSession) break;
+            this->setActive(true);
+            {
                 std::string key = fmt::format("playlist/{}/id", mpv.getInt("playlist-playing-pos"));
                 auto it = playList.find(mpv.getInt(key));
                 if (it != playList.end()) {
-                    this->playTitle->setText(it->second.Title);
+                    this->setTrackInfo(it->second);
                     this->itemId = it->second.Id;
                     CustomEvent::instance().fire(TRACK_START, &it->second);
+                } else {
+                    const std::string title = mpv.getString("media-title");
+                    if (!title.empty()) this->setTrackInfo(Track(title));
                 }
             }
             break;
@@ -77,6 +97,14 @@ void MusicView::registerMpvEvent() {
             break;
         case MpvEventEnum::MPV_PAUSE:
             this->btnToggleIcon->setImageFromSVGRes("icon/ico-play.svg");
+            break;
+        case MpvEventEnum::VIDEO_MUTE:
+            this->volumeIcon->setImageFromSVGRes("icon/ico-volume-off.svg");
+            this->volumeSlider->setProgress(mpv.volume / 200.0f);
+            break;
+        case MpvEventEnum::VIDEO_UNMUTE:
+            this->volumeIcon->setImageFromSVGRes("icon/ico-volume.svg");
+            this->volumeSlider->setProgress(mpv.volume / 200.0f);
             break;
         case MpvEventEnum::UPDATE_DURATION:
             this->leftStatusLabel->setText(misc::sec2Time(0));
@@ -88,11 +116,8 @@ void MusicView::registerMpvEvent() {
             this->osdSlider->setProgress((float)mpv.playback_time / mpv.duration);
             break;
         case MpvEventEnum::END_OF_FILE:
-            this->reset();
-            break;
         case MpvEventEnum::MPV_STOP:
             this->reset();
-            if (!this->getParent()) brls::sync([this]() { this->unregisterMpvEvent(); });
             break;
         default:;
         }
@@ -112,8 +137,18 @@ void MusicView::unregisterMpvEvent() {
     mpv.getCommandReply()->unsubscribe(replySubscribeID);
 
     brls::Logger::info("MusicView: unregisterMpvEvent {}", this->playSession);
-    // 清空播放ID
     this->playSession = 0;
+    this->loading = false;
+}
+
+void MusicView::stop() {
+    if (this->playSession) {
+        MPVCore::instance().stop();
+        this->unregisterMpvEvent();
+    }
+    this->playList.clear();
+    this->reset();
+    this->setActive(false);
 }
 
 void MusicView::registerViewAction(brls::View* view) {
@@ -151,6 +186,47 @@ void MusicView::registerViewAction(brls::View* view) {
 
 const std::string& MusicView::currentId() { return this->itemId; }
 
+bool MusicView::showVolumePopup() {
+    auto theme = brls::Application::getTheme();
+    auto container = new brls::Box();
+    container->setHideClickAnimation(true);
+    container->registerAction("hints/back"_i18n, brls::BUTTON_B, [container](brls::View* view) {
+        container->dismiss();
+        return true;
+    });
+    container->addGestureRecognizer(new brls::TapGestureRecognizer(container, [container]() {
+        container->dismiss();
+        return true;
+    }));
+
+    auto sliderBox = new brls::Box();
+    sliderBox->setAlignItems(brls::AlignItems::CENTER);
+    sliderBox->setJustifyContent(brls::JustifyContent::CENTER);
+    sliderBox->setHeight(40);
+    sliderBox->setCornerRadius(4);
+    sliderBox->setWidth(340);
+    sliderBox->setBackgroundColor(theme.getColor("color/grey_1"));
+    container->setAlignItems(brls::AlignItems::CENTER);
+    container->setJustifyContent(brls::JustifyContent::CENTER);
+
+    auto slider = new brls::Slider();
+    slider->setMargins(8, 16, 8, 16);
+    slider->setWidth(300);
+    slider->setHeight(20);
+    slider->setProgress(MPVCore::instance().volume / 200.0f);
+    slider->getProgressEvent()->subscribe([](float progress) { MPVCore::instance().setInt("volume", progress * 200); });
+    sliderBox->addView(slider);
+    container->addView(sliderBox);
+
+    auto frame = new brls::AppletFrame(container);
+    frame->setInFadeAnimation(true);
+    frame->setHeaderVisibility(brls::Visibility::GONE);
+    frame->setFooterVisibility(brls::Visibility::GONE);
+    frame->setBackgroundColor(theme.getColor("brls/backdrop"));
+    brls::Application::pushActivity(new brls::Activity(frame));
+    return true;
+}
+
 void MusicView::image(brls::Image* image) {
     for (auto& it : this->playList) {
         if (it.second.Id == this->itemId) {
@@ -169,13 +245,14 @@ void MusicView::load(const std::vector<jellyfin::Track>& items, size_t index) {
     ssextra << fmt::format("network-timeout={}", HTTP::TIMEOUT / 100);
     if (HTTP::PROXY_STATUS) ssextra << ",http-proxy=\"" << HTTP::PROXY << "\"";
 
-    if (!this->playSession) this->registerMpvEvent();
-
+    this->loading = true;
     mpv.stop();
     mpv.enableVO(false);
     mpv.command("playlist-clear");
     this->playList.clear();
     this->btnSuffle->setBorderThickness(0);
+
+    if (!this->playSession) this->registerMpvEvent();
 
     std::string query = HTTP::encode_form({
         {"static", "true"},
@@ -191,17 +268,17 @@ void MusicView::load(const std::vector<jellyfin::Track>& items, size_t index) {
 
     mpv.command("playlist-play-index", std::to_string(index).c_str());
 }
-
 void MusicView::load(const std::vector<remote::DirEntry>& items, size_t index, const std::string& extra) {
     auto& mpv = MPVCore::instance();
 
-    if (!this->playSession) this->registerMpvEvent();
-
+    this->loading = true;
     mpv.stop();
     mpv.enableVO(false);
     mpv.command("playlist-clear");
     this->playList.clear();
     this->btnSuffle->setBorderThickness(0);
+
+    if (!this->playSession) this->registerMpvEvent();
 
     for (auto& item : items) {
         mpv.setUrl(item.url(), extra, "append");
@@ -216,6 +293,23 @@ void MusicView::reset() {
     this->leftStatusLabel->setText("--:--");
     this->osdSlider->setProgress(0);
     this->itemId.clear();
+    this->titleLabel->setText("-");
+    this->albumLabel->setText("");
+    Image::cancel(this->cover);
+    this->cover->setImageFromRes("img/video-card-bg.png");
+}
+
+void MusicView::setTrackInfo(const Track& track) {
+    this->titleLabel->setText(track.Title);
+    this->albumLabel->setText(track.Album);
+
+    if (!track.ImageId.empty()) {
+        Image::load(
+            this->cover, 240, jellyfin::apiPrimaryImage, track.ImageId, HTTP::encode_form({{"tag", track.ImageTag}}));
+    } else {
+        Image::cancel(this->cover);
+        this->cover->setImageFromRes("img/video-card-bg.png");
+    }
 }
 
 bool MusicView::toggleShuffle() {

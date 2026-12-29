@@ -406,9 +406,6 @@ RemoteView::RemoteView(Client c) : client(c) { brls::Logger::debug("RemoteView: 
 RemoteView::~RemoteView() {
     brls::Logger::debug("RemoteView: deleted");
     this->setDimensions(View::AUTO, View::AUTO);
-
-    /// 通知 MusicView 已关闭
-    MusicView::instance().setParent(nullptr);
 }
 
 brls::View* RemoteView::getDefaultFocus() { return this->recycler; }
