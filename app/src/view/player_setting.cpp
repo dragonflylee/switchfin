@@ -1,6 +1,7 @@
 #include "utils/config.hpp"
 #include "view/mpv_core.hpp"
 #include "view/player_setting.hpp"
+#include "view/video_view.hpp"
 
 using namespace brls::literals;
 
@@ -71,6 +72,12 @@ PlayerSetting::PlayerSetting(const jellyfin::Source* src, const std::string& pla
         "main/setting/playback/osd_on_toggle"_i18n, conf.getItem(AppConfig::OSD_ON_TOGGLE, true), [&conf](bool value) {
             MPVCore::OSD_ON_TOGGLE = value;
             conf.setItem(AppConfig::OSD_ON_TOGGLE, value);
+        });
+
+    btnSegmentSkip->init("main/setting/playback/segment_skip"_i18n, conf.getItem(AppConfig::PLAYER_SEGMENT_SKIP, false),
+        [&conf](bool value) {
+            VideoView::SEGMENT_AUTO_SKIP = value;
+            conf.setItem(AppConfig::PLAYER_SEGMENT_SKIP, value);
         });
 
     /// Player mirror

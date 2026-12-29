@@ -4,6 +4,7 @@
 
 ### Added
 
+* player: skip intros and credits using Jellyfin media segments (Intro Skipper), with a prompt, `key_skip_segment` / LT shortcut and auto-skip setting
 * ebook: fit-width continuous scroll, page HUD and progress sync, auto page mode by window width
 * switch: add Switch 2 (drako3d) portlibs and build support
 

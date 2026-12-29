@@ -154,6 +154,15 @@ VideoView::VideoView() {
     });
     this->btnDanmakuSetting->addGestureRecognizer(new brls::TapGestureRecognizer(this->btnDanmakuSetting));
 
+    this->btnSegment->registerClickAction([this](brls::View* view) { return this->skipSegment(); });
+    this->btnSegment->addGestureRecognizer(new brls::TapGestureRecognizer(this->btnSegment));
+    this->registerAction(
+        "main/player/skip"_i18n, brls::BUTTON_LT,
+        [this](brls::View* view) { return this->skipSegment(); }, true);
+    if (KeyBind::getSkipSegment().code != brls::BRLS_KBD_KEY_UNKNOWN) {
+        this->registerAction(KeyBind::getSkipSegment(), [this](brls::View* view) { return this->skipSegment(); });
+    }
+
     this->registerMpvEvent();
 
     osdSlider->getProgressSetEvent().subscribe([this](float progress) {
@@ -512,6 +521,10 @@ void VideoView::draw(NVGcontext* vg, float x, float y, float w, float h, brls::S
         this->hintLastShowTime = 0;
     }
 
+    if (this->segmentButtonVisible) {
+        this->btnSegment->frame(ctx);
+    }
+
     // hot key
     this->buttonProcessing();
 
@@ -634,6 +647,7 @@ void VideoView::registerMpvEvent() {
                 this->leftStatusLabel->setText(misc::sec2Time(mpv.video_progress));
                 this->osdSlider->setProgress((float)mpv.playback_time / mpv.duration);
             }
+            this->onPlaybackProgress(mpv.playback_time);
             break;
         case MpvEventEnum::VIDEO_SPEED_CHANGE:
             if (std::fabs(mpv.video_speed - 1) < 1e-5) {
@@ -911,6 +925,74 @@ bool VideoView::toggleChapter() {
         [this](int index) { this->chapterSelect.fire(index); }, selected);
     brls::Application::pushActivity(new brls::Activity(dropdown));
     return true;
+}
+
+static std::string segmentTitle(const std::string& type) {
+    if (type == "Intro") return "main/player/skip_intro"_i18n;
+    if (type == "Outro" || type == "Credits") return "main/player/skip_credits"_i18n;
+    return "main/player/skip"_i18n;
+}
+
+void VideoView::setSegments(const std::string& itemId, const std::vector<jellyfin::MediaSegment>& list) {
+    if (itemId != this->segmentsItemId) {
+        this->segmentButtonVisible = false;
+        this->btnSegment->setVisibility(brls::Visibility::GONE);
+    }
+    this->segmentsItemId = itemId;
+    this->segments = list;
+    this->skippedSegmentId.clear();
+}
+
+void VideoView::onPlaybackProgress(double pos) {
+    if (this->segmentButtonVisible && brls::getCPUTimeUsec() > this->segmentLastShowTime) {
+        this->segmentButtonVisible = false;
+        this->btnSegment->setVisibility(brls::Visibility::GONE);
+    }
+    if (this->segments.empty()) return;
+
+    for (const auto& seg : this->segments) {
+        const double start = seg.StartTicks / 10000000.0;
+        const double end = seg.EndTicks / 10000000.0;
+        if (pos < start) continue;
+        if (seg.EndTicks > seg.StartTicks && pos >= end) continue;
+        if (seg.Id == this->skippedSegmentId) return;
+        if (SEGMENT_AUTO_SKIP) {
+            this->doSkipSegment(seg);
+        } else {
+            this->skippedSegmentId = seg.Id;
+            this->btnSegmentLabel->setText(segmentTitle(seg.Type));
+            this->btnSegment->setVisibility(brls::Visibility::VISIBLE);
+            this->segmentButtonVisible = true;
+            this->segmentLastShowTime = brls::getCPUTimeUsec() + 8000000;
+        }
+        return;
+    }
+}
+
+void VideoView::doSkipSegment(const jellyfin::MediaSegment& seg) {
+    this->skippedSegmentId = seg.Id;
+    this->segmentButtonVisible = false;
+    this->btnSegment->setVisibility(brls::Visibility::GONE);
+
+    auto& mpv = MPVCore::instance();
+    const double end = seg.EndTicks / 10000000.0;
+    if (seg.EndTicks <= seg.StartTicks || end <= mpv.playback_time) {
+        this->playNext(1);
+        return;
+    }
+    mpv.seek(end);
+    this->showHint(segmentTitle(seg.Type));
+}
+
+bool VideoView::skipSegment() {
+    auto& mpv = MPVCore::instance();
+    for (const auto& seg : this->segments) {
+        if (mpv.playback_time < seg.StartTicks / 10000000.0) continue;
+        if (seg.EndTicks > seg.StartTicks && mpv.playback_time >= seg.EndTicks / 10000000.0) continue;
+        this->doSkipSegment(seg);
+        return true;
+    }
+    return false;
 }
 
 void VideoView::playNext(int offset) { this->playIndexEvent.fire(this->playIndex + offset); }

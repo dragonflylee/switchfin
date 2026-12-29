@@ -17,6 +17,7 @@ const std::string_view apiShowEpisodes = "/Shows/{}/Episodes?{}";
 const std::string_view apiSimilar = "/Items/{}/Similar?{}";
 const std::string_view apiLiveChannels = "/LiveTv/Channels?{}";
 const std::string_view apiProgramRecommend = "/LiveTv/Programs/Recommended?{}";
+const std::string_view apiMediaSegments = "/MediaSegments/{}";
 const std::string_view apiGenres = "/Genres?{}";
 const std::string_view apiArtists = "/Artists?{}";
 const std::string_view apiMovieRecommend = "/Movies/Recommendations?{}";
@@ -99,6 +100,15 @@ struct MediaChapter {
     uint64_t StartPositionTicks = 0;
 };
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MediaChapter, Name, StartPositionTicks);
+
+struct MediaSegment {
+    std::string Id;
+    std::string ItemId;
+    std::string Type;
+    uint64_t StartTicks = 0;
+    uint64_t EndTicks = 0;
+};
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MediaSegment, Id, ItemId, Type, StartTicks, EndTicks);
 
 struct Genres {
     std::string Id;

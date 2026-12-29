@@ -53,7 +53,10 @@
     "next": "下一個",
     "error": "播放失敗",
     "episode": "選集",
-    "speed_up": "{} 倍速播放中"
+    "speed_up": "{} 倍速播放中",
+    "skip": "跳過",
+    "skip_intro": "跳過片頭",
+    "skip_credits": "跳過片尾"
   },
   "ebook": {
     "zoom": "縮放",
@@ -226,8 +229,9 @@
       "touch_gesture": "啟用播放進度手勢",
       "clip_point": "進度條顯示章節位置",
       "transcodec": "轉碼格式",
-      "audio_channels": "聲道",
-      "subsync": "字幕同步"
+      "audio_channels": "音訊聲道數",
+      "subsync": "字幕同步",
+      "segment_skip": "自動跳過片頭/片尾"
     },
     "transcode": {
       "header": "轉碼設定"

@@ -90,6 +90,7 @@ private:
     BRLS_BIND(brls::SelectorCell, audioTrack, "setting/track/audio");
     BRLS_BIND(brls::BooleanCell, btnBottomBar, "setting/player/bottom_bar");
     BRLS_BIND(brls::BooleanCell, btnOSDOnToggle, "setting/player/osd_on_toggle");
+    BRLS_BIND(brls::BooleanCell, btnSegmentSkip, "setting/player/segment");
     BRLS_BIND(brls::BooleanCell, btnFullscreen, "setting/fullscreen");
     BRLS_BIND(brls::BooleanCell, btnAlwaysOnTop, "setting/always_on_top");
     BRLS_BIND(brls::SelectorCell, btnVideoMirror, "setting/video/mirror");

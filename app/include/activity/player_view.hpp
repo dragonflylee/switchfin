@@ -34,6 +34,7 @@ private:
     NVGcolor savedClearColor = nvgRGBA(0, 0, 0, 0);
 #endif
     void setChapters(const std::vector<jellyfin::MediaChapter>& chaps, uint64_t duration);
+    void requestSegments(const std::string& mediaId);
     /// @brief get video url
     void playMedia(const uint64_t seekTicks);
     bool playIndex(int index);

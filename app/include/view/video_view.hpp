@@ -6,6 +6,7 @@
 
 #include <borealis.hpp>
 #include <utils/event.hpp>
+#include <api/jellyfin/media.hpp>
 
 class VideoProgressSlider;
 class SVGImage;
@@ -55,6 +56,11 @@ public:
     void setChapters(const std::vector<ChapterMark>& chapters);
 
     brls::Event<int>* getChapterSelectEvent() { return &this->chapterSelect; }
+
+    void setSegments(const std::string& itemId, const std::vector<jellyfin::MediaSegment>& list);
+    bool skipSegment();
+
+    inline static bool SEGMENT_AUTO_SKIP = false;
 
     void playNext(int offset);
 
@@ -121,6 +127,12 @@ private:
     BRLS_BIND(brls::Box, speedHintBox, "video/speed/hint/box");
     BRLS_BIND(brls::Label, hintLabel, "video/osd/hint/label");
     BRLS_BIND(brls::Box, hintBox, "video/osd/hint/box");
+    BRLS_BIND(brls::Box, btnSegment, "video/segment/box");
+    BRLS_BIND(brls::Label, btnSegmentLabel, "video/segment/label");
+
+    /// @brief 根据播放进度处理片头/片尾
+    void onPlaybackProgress(double pos);
+    void doSkipSegment(const jellyfin::MediaSegment& seg);
 
     bool toggleDanmaku();
     void refreshDanmakuIcon();
@@ -156,6 +168,12 @@ private:
     brls::Event<int> playIndexEvent;
     brls::VoidEvent settingEvent;
     View* lastFocusedView = nullptr;
+
+    std::vector<jellyfin::MediaSegment> segments;
+    std::string segmentsItemId;
+    std::string skippedSegmentId;
+    bool segmentButtonVisible = false;
+    brls::Time segmentLastShowTime = 0;
 
     // OSD
     bool isOsdShown = false;

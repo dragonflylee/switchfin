@@ -110,6 +110,7 @@ PlayerView::PlayerView(const jellyfin::Item& item, const uint64_t seekTicks, con
     }
 
     this->setChapters(item.Chapters, item.RunTimeTicks);
+    this->requestSegments(this->itemId);
     this->playMedia(seekTicks > 0 ? seekTicks : item.UserData.PlaybackPositionTicks);
 
     // Report stop when application exit
@@ -179,6 +180,17 @@ void PlayerView::setChapters(const std::vector<jellyfin::MediaChapter>& chaps, u
     this->view->setChapters(marks);
 }
 
+void PlayerView::requestSegments(const std::string& mediaId) {
+    ASYNC_RETAIN
+    jellyfin::getJSON<jellyfin::Result<jellyfin::MediaSegment>>(
+        [ASYNC_TOKEN, mediaId](const jellyfin::Result<jellyfin::MediaSegment>& r) {
+            ASYNC_RELEASE
+            if (mediaId != this->itemId) return;
+            this->view->setSegments(mediaId, r.Items);
+        },
+        nullptr, jellyfin::apiMediaSegments, mediaId);
+}
+
 bool PlayerView::playIndex(int index) {
     if (index < 0 || index >= (int)this->episodes.size()) {
         return VideoView::close();
@@ -189,6 +201,7 @@ bool PlayerView::playIndex(int index) {
     this->itemId = item.Id;
     this->requestedSourceId.clear();
     this->setChapters(item.Chapters, item.RunTimeTicks);
+    this->requestSegments(this->itemId);
     this->playMedia(0);
     view->setTitie(fmt::format("S{}E{} - {}", item.ParentIndexNumber, item.IndexNumber, item.Name));
     return true;
