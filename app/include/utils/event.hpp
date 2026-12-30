@@ -37,6 +37,15 @@ const std::string QUALITY_CHANGE = "QUALITY_CHANGE";
 const std::string SYNC_STOP = "SYNC_STOP";
 const std::string TRACK_CHANGE = "TRACK_CHANGE";
 
-const std::string TRACK_START = "TRACK_START";
+// Music events; payloads are defined in utils/music_event.hpp
+typedef enum MusicEventEnum {
+    MUSIC_TRACK_START,    // payload: MusicView::Track*
+    MUSIC_LOAD_TRACKS,    // payload: MusicTrackList*
+    MUSIC_LOAD_REMOTE,    // payload: MusicRemoteList*
+    MUSIC_STOP,           // payload: nullptr
+} MusicEventEnum;
+
+typedef brls::Event<MusicEventEnum, void*> MusicEventType;
+using MusicEvent = brls::Singleton<MusicEventType>;
 
 using CustomEvent = brls::Singleton<MPVCustomEvent>;

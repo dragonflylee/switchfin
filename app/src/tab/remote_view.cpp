@@ -12,11 +12,11 @@
 #include "view/video_view.hpp"
 #include "view/video_profile.hpp"
 #include "view/mpv_core.hpp"
-#include "view/music_view.hpp"
 #include "view/player_setting.hpp"
 #include "client/local.hpp"
 #include "utils/thread.hpp"
 #include "utils/misc.hpp"
+#include "utils/music_event.hpp"
 #include "utils/config.hpp"
 #include "api/jellyfin.hpp"
 
@@ -339,7 +339,8 @@ public:
                 if (i == index) selected = urls.size();
                 urls.push_back(it);
             }
-            MusicView::instance().load(urls, selected, client->extraOption());
+            MusicRemoteList params(urls, selected, client->extraOption());
+            MusicEvent::instance().fire(MUSIC_LOAD_REMOTE, &params);
             return;
         }
 

@@ -23,5 +23,5 @@ private:
     void doList();
 
     std::string itemId;
-    MPVCustomEvent::Subscription customEventSubscribeID;
+    MusicEventType::Subscription musicSubscribeID;
 };

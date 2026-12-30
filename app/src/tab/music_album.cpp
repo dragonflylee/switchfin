@@ -4,6 +4,7 @@
 #include "api/jellyfin.hpp"
 #include "utils/image.hpp"
 #include "utils/misc.hpp"
+#include "utils/music_event.hpp"
 #include <fmt/ranges.h>
 
 using namespace brls::literals;  // for _i18n
@@ -74,11 +75,14 @@ public:
         cell->trackDuration->setText(misc::sec2Time(item.RunTimeTicks / jellyfin::PLAYTICKS));
         cell->trackFavorite->setVisibility(
             item.UserData.IsFavorite ? brls::Visibility::VISIBLE : brls::Visibility::INVISIBLE);
-        cell->setSelected(MusicView::instance().currentId());
+        cell->setSelected(MusicView::itemId);
         return cell;
     }
 
-    void onItemSelected(brls::Box* recycler, size_t index) override { MusicView::instance().load(this->list, index); }
+    void onItemSelected(brls::Box* recycler, size_t index) override {
+        MusicTrackList params(this->list, index);
+        MusicEvent::instance().fire(MUSIC_LOAD_TRACKS, &params);
+    }
 
     void clearData() override { this->list.clear(); }
 
@@ -103,11 +107,10 @@ MusicAlbum::MusicAlbum(const jellyfin::Item& item) : itemId(item.Id) {
     this->doAlbum();
     this->doTracks();
 
-    auto& stats = MusicView::instance();
-    stats.registerViewAction(this);
+    MusicView::registerViewAction(this);
 
-    this->customEventSubscribeID = CustomEvent::instance().subscribe([this](const std::string& event, void* data) {
-        if (event == TRACK_START) {
+    this->musicSubscribeID = MusicEvent::instance().subscribe([this](MusicEventEnum event, void* data) {
+        if (event == MUSIC_TRACK_START) {
             auto item = reinterpret_cast<MusicView::Track*>(data);
             for (auto i : this->tracks->getGridItems()) {
                 auto* cell = dynamic_cast<MusicTrackCell*>(i);
@@ -121,7 +124,7 @@ MusicAlbum::~MusicAlbum() {
     brls::Logger::debug("Tab MusicAlbum: delete");
 
     Image::cancel(this->imageCover);
-    CustomEvent::instance().unsubscribe(this->customEventSubscribeID);
+    MusicEvent::instance().unsubscribe(this->musicSubscribeID);
 }
 
 void MusicAlbum::doAlbum() {

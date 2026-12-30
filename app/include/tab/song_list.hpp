@@ -26,5 +26,5 @@ private:
     std::string artistIds;
     size_t start = 0;
     size_t pageSize = 30;
-    MPVCustomEvent::Subscription customEventSubscribeID;
+    MusicEventType::Subscription musicSubscribeID;
 };

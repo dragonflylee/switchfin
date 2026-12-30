@@ -4,6 +4,7 @@
 #include "api/jellyfin.hpp"
 #include "utils/image.hpp"
 #include "utils/misc.hpp"
+#include "utils/music_event.hpp"
 #include <fmt/ranges.h>
 
 class SongCell : public RecyclingGridItem {
@@ -56,13 +57,13 @@ public:
         cell->duration->setText(misc::sec2Time(item.RunTimeTicks / jellyfin::PLAYTICKS));
         cell->favorite->setVisibility(
             item.UserData.IsFavorite ? brls::Visibility::VISIBLE : brls::Visibility::INVISIBLE);
-        cell->setSelected(MusicView::instance().currentId());
+        cell->setSelected(MusicView::itemId);
         return cell;
     }
 
     void onItemSelected(brls::Box* recycler, size_t index) override {
-        auto& stats = MusicView::instance();
-        stats.load(this->list, index);
+        MusicTrackList params(this->list, index);
+        MusicEvent::instance().fire(MUSIC_LOAD_TRACKS, &params);
     }
 
     void clearData() override { this->list.clear(); }
@@ -83,12 +84,10 @@ SongList::SongList(const std::string& itemId, const std::string& artistIds) : it
 
     this->doList();
 
-    auto& stats = MusicView::instance();
-    stats.registerViewAction(this);
-    stats.image(this->cover);
+    MusicView::registerViewAction(this);
 
-    this->customEventSubscribeID = CustomEvent::instance().subscribe([this](const std::string& event, void* data) {
-        if (event == TRACK_START) {
+    this->musicSubscribeID = MusicEvent::instance().subscribe([this](MusicEventEnum event, void* data) {
+        if (event == MUSIC_TRACK_START) {
             auto item = reinterpret_cast<MusicView::Track*>(data);
             for (auto i : this->list->getGridItems()) {
                 auto* cell = dynamic_cast<SongCell*>(i);
@@ -107,7 +106,7 @@ SongList::SongList(const std::string& itemId, const std::string& artistIds) : it
 SongList::~SongList() {
     brls::Logger::debug("Tab SongList: delete");
     Image::cancel(this->cover);
-    CustomEvent::instance().unsubscribe(this->customEventSubscribeID);
+    MusicEvent::instance().unsubscribe(this->musicSubscribeID);
 }
 
 void SongList::doList() {

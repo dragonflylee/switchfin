@@ -706,7 +706,7 @@ void MPVCore::eventMainLoop() {
                 brls::Logger::info("MPVCore => END_OF_FILE");
                 mpvCoreEvent.fire(MpvEventEnum::END_OF_FILE);
             } else {
-                brls::Logger::info("MPVCore => STOP");
+                brls::Logger::info("MPVCore => STOP {}", int(node->reason));
                 mpvCoreEvent.fire(MpvEventEnum::MPV_STOP);
             }
             break;

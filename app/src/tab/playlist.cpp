@@ -3,6 +3,7 @@
 #include "tab/playlist.hpp"
 #include "utils/image.hpp"
 #include "utils/misc.hpp"
+#include "utils/music_event.hpp"
 #include "view/music_view.hpp"
 #include "view/recycling_grid.hpp"
 #include <fmt/ranges.h>
@@ -84,16 +85,16 @@ public:
         cell->duration->setText(misc::sec2Time(item.RunTimeTicks / jellyfin::PLAYTICKS));
         cell->favorite->setVisibility(
             item.UserData.IsFavorite ? brls::Visibility::VISIBLE : brls::Visibility::INVISIBLE);
-        cell->setSelected(MusicView::instance().currentId());
+        cell->setSelected(MusicView::itemId);
         return cell;
     }
 
     void onItemSelected(brls::Box* recycler, size_t index) override {
         auto& item = this->list.at(index);
-        auto& stats = MusicView::instance();
 
         if (item.Type == jellyfin::mediaTypeAudio) {
-            stats.load(this->list, index);
+            MusicTrackList params(this->list, index);
+            MusicEvent::instance().fire(MUSIC_LOAD_TRACKS, &params);
             return;
         }
 
@@ -136,11 +137,10 @@ Playlist::Playlist(const jellyfin::Item& item) : itemId(item.Id) {
 
     this->doList();
 
-    auto& stats = MusicView::instance();
-    stats.registerViewAction(this);
+    MusicView::registerViewAction(this);
 
-    this->customEventSubscribeID = CustomEvent::instance().subscribe([this](const std::string& event, void* data) {
-        if (event == TRACK_START) {
+    this->musicSubscribeID = MusicEvent::instance().subscribe([this](MusicEventEnum event, void* data) {
+        if (event == MUSIC_TRACK_START) {
             auto item = reinterpret_cast<MusicView::Track*>(data);
             for (auto i : this->list->getGridItems()) {
                 auto* cell = dynamic_cast<PlaylistCell*>(i);
@@ -153,7 +153,7 @@ Playlist::Playlist(const jellyfin::Item& item) : itemId(item.Id) {
 Playlist::~Playlist() {
     brls::Logger::debug("Tab Playlist: delete");
     Image::cancel(this->cover);
-    CustomEvent::instance().unsubscribe(this->customEventSubscribeID);
+    MusicEvent::instance().unsubscribe(this->musicSubscribeID);
 }
 
 brls::View* Playlist::getDefaultFocus() { return this->list; }

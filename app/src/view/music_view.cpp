@@ -59,7 +59,10 @@ MusicView::MusicView() {
     });
 }
 
-MusicView::~MusicView() { brls::Logger::debug("MusicView: delete"); }
+MusicView::~MusicView() {
+    this->stop();
+    brls::Logger::debug("MusicView: delete");
+}
 
 void MusicView::setActive(bool active) {
     const auto target = active ? brls::Visibility::VISIBLE : brls::Visibility::GONE;
@@ -84,8 +87,8 @@ void MusicView::registerMpvEvent() {
                 auto it = playList.find(mpv.getInt(key));
                 if (it != playList.end()) {
                     this->setTrackInfo(it->second);
-                    this->itemId = it->second.Id;
-                    CustomEvent::instance().fire(TRACK_START, &it->second);
+                    MusicView::itemId = it->second.Id;
+                    MusicEvent::instance().fire(MUSIC_TRACK_START, &it->second);
                 } else {
                     const std::string title = mpv.getString("media-title");
                     if (!title.empty()) this->setTrackInfo(Track(title));
@@ -116,6 +119,8 @@ void MusicView::registerMpvEvent() {
             this->osdSlider->setProgress((float)mpv.playback_time / mpv.duration);
             break;
         case MpvEventEnum::END_OF_FILE:
+            this->stop();
+            break;
         case MpvEventEnum::MPV_STOP:
             this->reset();
             break;
@@ -143,8 +148,11 @@ void MusicView::unregisterMpvEvent() {
 
 void MusicView::stop() {
     if (this->playSession) {
-        MPVCore::instance().stop();
+        // Unsubscribe before stopping so the resulting MPV events do not re-enter reset()
         this->unregisterMpvEvent();
+        auto& mpv = MPVCore::instance();
+        mpv.command("playlist-clear");
+        mpv.stop();
     }
     this->playList.clear();
     this->reset();
@@ -183,8 +191,6 @@ void MusicView::registerViewAction(brls::View* view) {
         return true;
     });
 }
-
-const std::string& MusicView::currentId() { return this->itemId; }
 
 bool MusicView::showVolumePopup() {
     auto theme = brls::Application::getTheme();
@@ -225,17 +231,6 @@ bool MusicView::showVolumePopup() {
     frame->setBackgroundColor(theme.getColor("brls/backdrop"));
     brls::Application::pushActivity(new brls::Activity(frame));
     return true;
-}
-
-void MusicView::image(brls::Image* image) {
-    for (auto& it : this->playList) {
-        if (it.second.Id == this->itemId) {
-            Image::load(image, 240, jellyfin::apiPrimaryImage, it.second.ImageId,
-                HTTP::encode_form({
-                    {"tag", it.second.ImageTag},
-                }));
-        }
-    }
 }
 
 void MusicView::load(const std::vector<jellyfin::Track>& items, size_t index) {
@@ -292,7 +287,7 @@ void MusicView::reset() {
     this->rightStatusLabel->setText("--:--");
     this->leftStatusLabel->setText("--:--");
     this->osdSlider->setProgress(0);
-    this->itemId.clear();
+    MusicView::itemId.clear();
     this->titleLabel->setText("-");
     this->albumLabel->setText("");
     Image::cancel(this->cover);

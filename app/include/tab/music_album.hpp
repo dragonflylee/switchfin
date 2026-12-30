@@ -27,5 +27,5 @@ private:
     void doTracks();
 
     std::string itemId;
-    MPVCustomEvent::Subscription customEventSubscribeID;
+    MusicEventType::Subscription musicSubscribeID;
 };

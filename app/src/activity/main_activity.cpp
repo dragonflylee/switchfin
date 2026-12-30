@@ -2,6 +2,7 @@
 #include "utils/config.hpp"
 #include "api/http.hpp"
 #include "utils/bandwidth.hpp"
+#include "utils/music_event.hpp"
 #include "view/music_view.hpp"
 
 MainActivity::MainActivity() {
@@ -23,13 +24,39 @@ MainActivity::MainActivity() {
 }
 
 void MainActivity::onContentAvailable() {
-    auto& stats = MusicView::instance();
-    this->frame->addView(&stats, 2);
-    stats.setActive(false);
+    brls::Logger::debug("MainActivity: onContentAvailable");
+
+    auto ensureMusicView = [this]() -> MusicView* {
+        if (!this->musicView) {
+            this->musicView = new MusicView();
+            this->frame->addView(this->musicView, 2);
+            this->musicView->setActive(false);
+        }
+        return this->musicView;
+    };
+
+    this->musicSubscribeID = MusicEvent::instance().subscribe([this, ensureMusicView](MusicEventEnum event, void* data) {
+        switch (event) {
+        case MUSIC_LOAD_TRACKS: {
+            auto* params = reinterpret_cast<MusicTrackList*>(data);
+            ensureMusicView()->load(params->items, params->index);
+            break;
+        }
+        case MUSIC_LOAD_REMOTE: {
+            auto* params = reinterpret_cast<MusicRemoteList*>(data);
+            ensureMusicView()->load(params->items, params->index, params->extra);
+            break;
+        }
+        case MUSIC_STOP:
+            if (this->musicView) this->musicView->stop();
+            break;
+        default:
+            break;
+        }
+    });
 }
 
 MainActivity::~MainActivity() {
-    auto& stats = MusicView::instance();
-    this->frame->removeView(&stats, false);
-    stats.stop();
+    brls::Logger::debug("MainActivity: delete");
+    MusicEvent::instance().unsubscribe(this->musicSubscribeID);
 }

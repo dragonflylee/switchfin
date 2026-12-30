@@ -18,6 +18,9 @@
 
 #include <borealis.hpp>
 #include <api/websocket.hpp>
+#include <utils/event.hpp>
+
+class MusicView;
 
 class MainActivity : public brls::Activity {
 public:
@@ -31,6 +34,9 @@ public:
 
 private:
     BRLS_BIND(brls::AppletFrame, frame, "main/frame");
+
+    MusicView* musicView = nullptr;
+    MusicEventType::Subscription musicSubscribeID;
 
     std::unique_ptr<websocket> ws;
 };

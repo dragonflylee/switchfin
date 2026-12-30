@@ -7,7 +7,6 @@
 #include "view/danmaku_core.hpp"
 #include "view/danmaku_setting.hpp"
 #include "view/mpv_core.hpp"
-#include "view/music_view.hpp"
 #include "view/svg_image.hpp"
 #include "view/video_profile.hpp"
 #include "view/video_progress_slider.hpp"
@@ -45,7 +44,7 @@ VideoView::VideoView() {
 
     auto& mpv = MPVCore::instance();
     // 停止正在播放的音乐
-    MusicView::instance().stop();
+    MusicEvent::instance().fire(MUSIC_STOP, nullptr);
     mpv.enableVO(true);
 
     if (MPVCore::OSD_TV_MODE) this->setTvMode(true);

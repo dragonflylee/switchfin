@@ -13,7 +13,7 @@
 class VideoProgressSlider;
 class SVGImage;
 
-class MusicView : public brls::Box, public brls::Singleton<MusicView> {
+class MusicView : public brls::Box {
     enum RepeatMode { RepeatNone, RepeatOne, RepeatAll };
 
 public:
@@ -22,11 +22,10 @@ public:
 
     bool isTranslucent() override { return true; }
 
-    void registerViewAction(brls::View* view);
+    static void registerViewAction(brls::View* view);
 
-    const std::string& currentId();
-
-    void image(brls::Image *image);
+    /// Id of the track currently playing, empty when nothing is playing
+    inline static std::string itemId;
 
     void load(const std::vector<jellyfin::Track>& items, size_t index);
 
@@ -90,7 +89,6 @@ private:
 
     using MusicList = std::unordered_map<int64_t, Track>;
     int64_t playSession = 0;
-    std::string itemId;
     MusicList playList;
 
     bool loading = false;
