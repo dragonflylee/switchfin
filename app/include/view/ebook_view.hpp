@@ -35,34 +35,53 @@ private:
         std::string data;
     };
 
-    void togglePageMode();
-    void fitPageModeToWidth();
-    void switchPageMode(bool single);
+    /// 翻页
+    int pageStep() const;
     void renderCurrent();
     void renderPages();
-    int pageStep() const;
     void goToPage(int target);
     bool scrollBy(float dy);
+    void stepPages(int delta);
+    float pagePercent() const;
+
+    /// 排版与缩放
     void computeLayout(float& dispW, float& dispH, float& groupW, float& groupH);
     void updateLayout();
     void clampPan();
+
+    /// 页模式
+    void fitPageModeToWidth();
+    void switchPageMode(bool single);
+
+    /// 字号
+    void adjustFontSize(int delta);
+
+    /// 目录
     void loadOutline();
     void showOutline();
+
+    /// 样式
+    void applyBookStyle();
+    bool relayoutDoc();
+    void relayoutAndRestore(float anchor);
+    void scheduleRelayout();
+    void cancelRelayout();
+
+    /// HUD
+    void updateHud();
+    void hideHudLater();
+
     static LoadResult loadInBackground(const std::string& url, const HTTP::Header& headers);
     void applyLoadResult(const std::string& url, LoadResult&& result, float percent);
     float currentProgress() const;
-    void notifyProgress();
-    void updateHud();
-    void hideHudLater();
-    void updateSidePadding();
 
-    brls::Image* left = nullptr;
-    brls::Image* right = nullptr;
-    brls::ProgressSpinner* loading = nullptr;
-    brls::Box* loadingBox = nullptr;
-    brls::Box* hudBox = nullptr;
-    brls::Label* hudLabel = nullptr;
+    BRLS_BIND(brls::Image, left, "ebook/left");
+    BRLS_BIND(brls::Image, right, "ebook/right");
+    BRLS_BIND(brls::Box, loadingBox, "ebook/loading_box");
+    BRLS_BIND(brls::Box, hudBox, "ebook/hud");
+    BRLS_BIND(brls::Label, hudLabel, "ebook/hud_label");
     size_t hudTimer = 0;
+
     fz_context* ctx = nullptr;
     fz_document* doc = nullptr;
     int page = 0;
@@ -80,8 +99,11 @@ private:
     int renderedPage = -1;
     bool layouting = false;
     bool outlineLoaded = false;
+    bool pendingLayout = false;  // 排版仍按文档原始尺寸做的（窗口尺寸当时不可用），待补排
+    size_t relayoutTimer = 0;
     std::vector<Bookmark> outline;
     brls::VoidEvent::Subscription sizeSubscription;
 
+    int fontSizeIndex = 1;  // 见 kFontSizes
     std::function<void(float)> onProgress;
 };

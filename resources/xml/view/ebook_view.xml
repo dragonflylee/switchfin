@@ -1,0 +1,64 @@
+<brls:Box
+    id="ebook/root"
+    clipsToBounds="true"
+    justifyContent="flexStart"
+    alignItems="flexStart"
+    paddingTop="20"
+    paddingBottom="20">
+
+    <!-- 正文页：left / right -->
+    <brls:Image
+        id="ebook/left"
+        width="0"
+        height="0" />
+
+    <brls:Image
+        id="ebook/right"
+        width="0"
+        height="0" />
+
+    <!-- 加载中 -->
+    <brls:Box
+        id="ebook/loading_box"
+        positionType="absolute"
+        positionLeft="0"
+        positionTop="0"
+        positionRight="0"
+        positionBottom="0"
+        justifyContent="center"
+        alignItems="center"
+        visibility="gone">
+        <brls:ProgressSpinner
+            id="ebook/loading"
+            width="100"
+            height="100" />
+    </brls:Box>
+
+    <!-- 页码 HUD -->
+    <brls:Box
+        id="ebook/hud"
+        positionType="absolute"
+        positionBottom="18"
+        positionLeft="0"
+        positionRight="0"
+        justifyContent="center"
+        alignItems="center"
+        visibility="gone">
+        <brls:Box
+            axis="row"
+            justifyContent="center"
+            alignItems="center"
+            cornerRadius="12"
+            paddingTop="6"
+            paddingBottom="6"
+            paddingLeft="16"
+            paddingRight="16"
+            backgroundColor="#0000008C">
+            <brls:Label
+                id="ebook/hud_label"
+                fontSize="20"
+                textColor="#FFFFFF"
+                horizontalAlign="center" />
+        </brls:Box>
+    </brls:Box>
+</brls:Box>
