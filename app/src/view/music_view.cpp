@@ -26,6 +26,12 @@ MusicView::MusicView() {
     });
     this->btnToggle->addGestureRecognizer(new brls::TapGestureRecognizer(this->btnToggle));
 
+    this->btnStop->registerClickAction([this](...) {
+        this->stop();
+        return true;
+    });
+    this->btnStop->addGestureRecognizer(new brls::TapGestureRecognizer(this->btnStop));
+
     this->btnPrev->registerClickAction([&mpv](...) {
         mpv.command("playlist-prev");
         return true;
@@ -173,23 +179,18 @@ void MusicView::registerViewAction(brls::View* view) {
         },
         true);
 
-    view->registerAction("main/player/prev"_i18n, brls::BUTTON_LB, [&mpv](brls::View* view) {
-        mpv.command("playlist-prev");
-        return true;
-    });
-    view->registerAction(KeyBind::getLast(), [&mpv](brls::View* view) {
-        mpv.command("playlist-prev");
-        return true;
-    });
+    const auto playCommand = [](const char* cmd) {
+        return [cmd](brls::View* view) {
+            MPVCore::instance().command(cmd);
+            return true;
+        };
+    };
 
-    view->registerAction("main/player/next"_i18n, brls::BUTTON_RB, [&mpv](brls::View* view) {
-        mpv.command("playlist-next");
-        return true;
-    });
-    view->registerAction(KeyBind::getNext(), [&mpv](brls::View* view) {
-        mpv.command("playlist-next");
-        return true;
-    });
+    view->registerAction("main/player/prev"_i18n, brls::BUTTON_LB, playCommand("playlist-prev"));
+    view->registerAction(KeyBind::getLast(), playCommand("playlist-prev"));
+
+    view->registerAction("main/player/next"_i18n, brls::BUTTON_RB, playCommand("playlist-next"));
+    view->registerAction(KeyBind::getNext(), playCommand("playlist-next"));
 }
 
 bool MusicView::showVolumePopup() {

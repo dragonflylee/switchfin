@@ -105,6 +105,23 @@
                     svg="@res/icon/ico-forward.svg" />
             </brls:Box>
             <brls:Box
+                id="music/stop"
+                focusable="true"
+                hideHighlightBackground="true"
+                highlightCornerRadius="100"
+                alignItems="center"
+                justifyContent="center"
+                height="28"
+                width="28"
+                marginLeft="8">
+                <SVGImage
+                    id="music/stop/icon"
+                    height="20"
+                    width="20"
+                    color="@theme/brls/text"
+                    svg="@res/icon/ico-stop.svg" />
+            </brls:Box>
+            <brls:Box
                 alignItems="center"
                 justifyContent="center"
                 width="120"

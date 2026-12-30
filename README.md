@@ -226,3 +226,4 @@ If a video shows a black screen or garbled picture, check `mpv_*.log` — it usu
 - @proconsule for [nxmp](https://github.com/proconsule/nxmp)
 - @averne for [FFmpeg](https://github.com/averne/FFmpeg) hwaccel backend
 - @averne for [mpv](https://github.com/averne/mpv) deko3d backend
+- [icomoon.io](https://icomoon.io/) for the SVG icons in `resources/icon/`

@@ -58,6 +58,7 @@ private:
     BRLS_BIND(brls::Box, btnPrev, "music/prev");
     BRLS_BIND(brls::Box, btnNext, "music/next");
     BRLS_BIND(brls::Box, btnToggle, "music/toggle");
+    BRLS_BIND(brls::Box, btnStop, "music/stop");
     BRLS_BIND(brls::Box, btnSuffle, "music/shuffle");
     BRLS_BIND(brls::Box, btnRepeat, "music/repeat");
     BRLS_BIND(SVGImage, btnRepeatIcon, "music/repeat/icon");
