@@ -12,6 +12,8 @@ using namespace brls::literals;  // for _i18n
 
 class QuickConnect : public brls::Box {
 public:
+    brls::Event<jellyfin::AuthResult> authEvent;
+
     QuickConnect(const std::string& url, const jellyfin::QuickConnect& r) : result(std::move(r)), url(url) {
         brls::Logger::debug("View QuickConnect: create");
         this->inflateFromXMLRes("xml/view/quick_connect.xml");
@@ -48,27 +50,14 @@ public:
                 brls::sync([ASYNC_TOKEN, auth]() {
                     ASYNC_RELEASE
                     this->ticker.stop();
-
-                    AppUser u = {
-                        .id = auth.User.Id,
-                        .name = auth.User.Name,
-                        .access_token = auth.AccessToken,
-                        .server_id = auth.ServerId,
-                        .is_admin = auth.User.Policy.IsAdministrator,
-                        .config = std::move(auth.User.Configuration),
-                    };
-                    this->dismiss([u, this]() {
-                        AppConfig::instance().addUser(u, this->url);
-                        brls::Application::clear();
-                        brls::Application::pushActivity(new MainActivity(), brls::TransitionAnimation::NONE);
-                    });
+                    this->dismiss([this, auth]() { this->authEvent.fire(auth); });
                 });
             } catch (const std::exception& ex) {
                 std::string msg = ex.what();
                 brls::sync([ASYNC_TOKEN, msg]() {
                     ASYNC_RELEASE
                     this->ticker.stop();
-                    if (!this->isCancel->load()) this->labelCode->setText(msg);
+                    if (!this->isCancel->load()) Dialog::show(msg);
                 });
             }
         });
@@ -88,8 +77,25 @@ private:
     std::string url;
 };
 
+static AppUser toAppUser(jellyfin::AuthResult& r) {
+    return AppUser{
+        .id = r.User.Id,
+        .name = r.User.Name,
+        .access_token = r.AccessToken,
+        .server_id = r.ServerId,
+        .is_admin = r.User.Policy.IsAdministrator,
+        .config = std::move(r.User.Configuration),
+    };
+}
+
+static void completeLogin(const AppUser& u, const std::string& url) {
+    AppConfig::instance().addUser(u, url);
+    brls::Application::clear();
+    brls::Application::pushActivity(new MainActivity(), brls::TransitionAnimation::NONE);
+    GA("login", {{"method", {url}}});
+}
+
 ServerLogin::ServerLogin(const std::string& name, const std::string& url, const std::string& user) : url(url) {
-    // Inflate the tab from the XML file
     this->inflateFromXMLRes("xml/tabs/server_login.xml");
     brls::Logger::debug("ServerLogin: create {}", url);
 
@@ -165,22 +171,12 @@ bool ServerLogin::onSignin() {
         try {
             auto resp = HTTP::post(this->url + jellyfin::apiAuthByName, data.dump(), header);
             jellyfin::AuthResult r = nlohmann::json::parse(resp);
-            AppUser u = {
-                .id = r.User.Id,
-                .name = r.User.Name,
-                .access_token = r.AccessToken,
-                .server_id = r.ServerId,
-                .is_admin = r.User.Policy.IsAdministrator,
-                .config = std::move(r.User.Configuration),
-            };
+            AppUser u = toAppUser(r);
             brls::sync([ASYNC_TOKEN, u]() {
                 ASYNC_RELEASE
-                AppConfig::instance().addUser(u, this->url);
                 this->btnSignin->setState(brls::ButtonState::ENABLED);
                 brls::Application::unblockInputs();
-                brls::Application::clear();
-                brls::Application::pushActivity(new MainActivity(), brls::TransitionAnimation::NONE);
-                GA("login", {{"method", {this->url}}});
+                completeLogin(u, this->url);
             });
         } catch (const std::exception& ex) {
             std::string msg = ex.what();
@@ -207,6 +203,9 @@ void ServerLogin::doQuickLogin() {
             brls::sync([ASYNC_TOKEN, r]() {
                 ASYNC_RELEASE
                 QuickConnect* view = new QuickConnect(this->url, r);
+                view->authEvent.subscribe([this](jellyfin::AuthResult auth) {
+                    completeLogin(toAppUser(auth), this->url);
+                });
                 brls::Application::unblockInputs();
                 view->Open();
             });
