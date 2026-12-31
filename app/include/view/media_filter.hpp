@@ -39,7 +39,7 @@ public:
 
     bool isTranslucent() override { return true; }
 
-    brls::VoidEvent* getEvent() { return &this->event; }
+    brls::Event<FilterState>* getEvent() { return &this->event; }
 
     const FilterState& getState() const { return this->state; }
 
@@ -53,5 +53,5 @@ private:
 
     FilterState state;
     bool closed = false;
-    brls::VoidEvent event;
+    brls::Event<FilterState> event;
 };

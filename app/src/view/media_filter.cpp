@@ -9,7 +9,7 @@ MediaFilter::MediaFilter(const FilterState& state) : state(state) {
     auto actionClose = [this](...){
         if (this->closed) return true;
         this->closed = true;
-        brls::Application::popActivity(brls::TransitionAnimation::NONE, [this]() { this->event.fire(); });
+        brls::Application::popActivity(brls::TransitionAnimation::NONE, [this]() { this->event.fire(this->state); });
         return true;
     };
 

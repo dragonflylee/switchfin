@@ -241,9 +241,9 @@ void MediaCollection::doPreferences() {
 
 void MediaCollection::openFilter() {
     MediaFilter* dialog = new MediaFilter(this->filter);
-    dialog->getEvent()->subscribe([this, dialog]() {
-        if (this->filter == dialog->getState()) return;
-        this->filter = dialog->getState();
+    dialog->getEvent()->subscribe([this](FilterState state) {
+        if (this->filter == state) return;
+        this->filter = state;
         this->startIndex = 0;
         this->recycler->showSkeleton();
         if (AppConfig::SYNC) {
