@@ -26,7 +26,6 @@ PlayerView::PlayerView(const jellyfin::Item& item, const uint64_t seekTicks, con
     view->setId("video");
     this->setDimensions(width, height);
     this->addView(view);
-    view->registerVideoQuality([this](...) { return this->toggleQuality(); });
 
     auto& mpv = MPVCore::instance();
 
@@ -43,6 +42,8 @@ PlayerView::PlayerView(const jellyfin::Item& item, const uint64_t seekTicks, con
         brls::View* setting = new PlayerSetting(&this->stream, this->playMethod);
         brls::Application::pushActivity(new brls::Activity(setting));
     });
+
+    qualitySubscribeID = view->getQualityEvent()->subscribe([this]() { this->toggleQuality(); });
 
     eventSubscribeID = mpv.getEvent()->subscribe([this](MpvEventEnum event) {
         auto& mpv = MPVCore::instance();
@@ -124,6 +125,7 @@ PlayerView::~PlayerView() {
     CustomEvent::instance().unsubscribe(customEventSubscribeID);
     view->getPlayEvent()->unsubscribe(playSubscribeID);
     view->getSettingEvent()->unsubscribe(settingSubscribeID);
+    view->getQualityEvent()->unsubscribe(qualitySubscribeID);
     view->getChapterSelectEvent()->unsubscribe(chapterSelectSubscribeID);
 
     brls::sync([]() { CustomEvent::instance().fire(VIDEO_CLOSE, nullptr); });

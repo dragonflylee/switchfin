@@ -66,7 +66,7 @@ public:
 
     void hideVideoProgressSlider();
     void hideVideoQuality();
-    void registerVideoQuality(brls::ActionListener action);
+    brls::VoidEvent* getQualityEvent() { return &this->qualityEvent; }
     void registerActions(const std::string& hintText, const brls::ControllerButton button,
         const brls::BrlsKeyCombination key, const brls::ActionListener& actionListener, bool hidden = false,
         bool allowRepeating = false);
@@ -155,6 +155,7 @@ private:
     bool enableDanmaku = true;
     brls::Event<int> playIndexEvent;
     brls::VoidEvent settingEvent;
+    brls::VoidEvent qualityEvent;
     View* lastFocusedView = nullptr;
 
     // OSD

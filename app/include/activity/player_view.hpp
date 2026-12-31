@@ -58,6 +58,7 @@ private:
     brls::VoidEvent::Subscription exitSubscribeID;
     brls::Event<int>::Subscription playSubscribeID;
     brls::VoidEvent::Subscription settingSubscribeID;
+    brls::VoidEvent::Subscription qualitySubscribeID;
     brls::Event<int>::Subscription chapterSelectSubscribeID;
     MPVCustomEvent::Subscription customEventSubscribeID;
     VideoView* view = nullptr;

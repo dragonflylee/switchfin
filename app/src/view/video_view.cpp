@@ -153,6 +153,16 @@ VideoView::VideoView() {
     });
     this->btnDanmakuSetting->addGestureRecognizer(new brls::TapGestureRecognizer(this->btnDanmakuSetting));
 
+    /// 画质按钮
+    auto qualityAction = [this](...) {
+        this->qualityEvent.fire();
+        return true;
+    };
+    this->btnVideoQuality->registerClickAction(qualityAction);
+    this->btnVideoQuality->addGestureRecognizer(new brls::TapGestureRecognizer(this->btnVideoQuality));
+    this->registerActions("main/player/quality"_i18n, brls::BUTTON_RSB, KeyBind::getVideoQuality(), qualityAction,
+        true);
+
     this->registerMpvEvent();
 
     osdSlider->getProgressSetEvent().subscribe([this](float progress) {
@@ -919,12 +929,6 @@ void VideoView::hideVideoProgressSlider() { this->osdSlider->setVisibility(brls:
 void VideoView::hideVideoQuality() {
     this->btnVideoQuality->setVisibility(brls::Visibility::GONE);
     for (brls::View* view : this->btnVideoQuality->getChildren()) view->setVisibility(brls::Visibility::GONE);
-}
-
-void VideoView::registerVideoQuality(brls::ActionListener action) {
-    this->btnVideoQuality->registerClickAction(action);
-    this->btnVideoQuality->addGestureRecognizer(new brls::TapGestureRecognizer(this->btnVideoQuality));
-    this->registerActions("main/player/quality"_i18n, brls::BUTTON_RSB, KeyBind::getVideoQuality(), action, true);
 }
 
 void VideoView::registerActions(const std::string& hintText, const brls::ControllerButton button,
