@@ -23,6 +23,5 @@ private:
     BRLS_BIND(brls::DetailCell, btnConnect, "server/connect");
     BRLS_BIND(brls::Button, btnDiscover, "server/discover");
     BRLS_BIND(brls::Label, discoverHint, "server/discover/hint");
-    BRLS_BIND(brls::ScrollingFrame, discoverScroll, "server/discover/scroll");
     BRLS_BIND(brls::Box, discoverList, "server/discover/list");
 };

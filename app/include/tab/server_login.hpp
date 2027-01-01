@@ -11,6 +11,8 @@ public:
     ServerLogin(const std::string& name, const std::string& url, const std::string& user = "");
     ~ServerLogin();
 
+    brls::View* getDefaultFocus() override;
+
     bool onSignin();
 
 private:

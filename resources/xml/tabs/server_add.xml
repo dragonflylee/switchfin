@@ -45,9 +45,9 @@
                 marginTop="20" />
 
             <brls:ScrollingFrame
-                id="server/discover/scroll"
                 height="240"
-                marginTop="10">
+                marginTop="10"
+                scrollingBehavior="centered">
                 <brls:Box
                     id="server/discover/list"
                     axis="column"

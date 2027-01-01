@@ -97,8 +97,6 @@ AutoTabFrame::AutoTabFrame() {
     this->sidebar->setPadding(32, 10, 47, 10);
 }
 
-void AutoTabFrame::setTabChangedAction(const std::function<void(size_t)>& event) { this->tabChangedAction = event; }
-
 void AutoTabFrame::setDemandMode(bool value) { this->isDemandMode = value; }
 
 void AutoTabFrame::setSideBarPosition(AutoTabBarPosition position) {
@@ -149,8 +147,6 @@ void AutoTabFrame::addTab(AutoSidebarItem* tab, TabViewCreator creator) {
         if (newContent == this->getActiveTab()) return;
 
         this->setTabAttachedView(newContent);
-
-        if (this->tabChangedAction) this->tabChangedAction(sidebarItem->getCurrentIndex());
     });
     auto isDefaultTab = this->sidebar->getChildren().size() - 1 == this->getDefaultTabIndex();
 

@@ -613,7 +613,7 @@ bool AppConfig::checkLogin() {
     }
 }
 
-const AppUser& AppConfig::currentUser() const {
+const AppUser& AppConfig::getUser() const {
     static const AppUser empty{};
     auto it = std::find_if(
         this->users.begin(), this->users.end(), [this](const AppUser& u) { return u.id == this->user_id; });
@@ -753,11 +753,13 @@ bool AppConfig::addServer(const AppServer& s) {
             }
             o.urls.insert(o.urls.begin(), this->server_url);
             this->save();
+            this->serversEvent.fire();
             return true;
         }
     }
     this->servers.push_back(s);
     this->save();
+    this->serversEvent.fire();
     return false;
 }
 
@@ -783,6 +785,7 @@ bool AppConfig::removeServer(const std::string& id) {
         if (it->id == id) {
             this->servers.erase(it);
             this->save();
+            this->serversEvent.fire();
             return this->servers.empty();
         }
     }

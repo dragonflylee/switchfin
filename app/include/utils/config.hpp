@@ -3,6 +3,7 @@
 #include <borealis/core/singleton.hpp>
 #include <borealis/core/logger.hpp>
 #include <borealis/core/theme.hpp>
+#include <borealis/core/event.hpp>
 #include <api/jellyfin/system.hpp>
 #include <atomic>
 
@@ -138,6 +139,8 @@ public:
     /// @brief 检查是否安装Danmuku插件
     bool checkDanmuku();
 
+    brls::Event<>& getServersEvent() { return this->serversEvent; }
+
     std::string configDir() const;
     std::string downloadDir() const;
     std::string ipcSocket() const;
@@ -181,12 +184,9 @@ public:
     std::string getAuth(const std::string& token = "");
     const std::string& getUserId() const { return this->user_id; }
     /// @brief 当前登录用户（按 user_id 匹配）；未登录时返回安全的空对象
-    const AppUser& currentUser() const;
-    const std::string& getUserName() const { return this->currentUser().name; }
-    const std::string& getToken() const { return this->currentUser().access_token; }
+    const AppUser& getUser() const;
+    const std::string& getToken() const { return this->getUser().access_token; }
     const std::string& getUrl() const { return this->server_url; }
-    bool isAdmin() const { return this->currentUser().is_admin; }
-    const jellyfin::UserConfig& userConfig() const { return this->currentUser().config; }
     void addRemote(const AppRemote& r);
     void updateRemote(size_t index, const AppRemote& r);
     void removeRemote(size_t index);
@@ -205,6 +205,7 @@ private:
     std::string server_url;
     std::string device;
     std::string device_name;
+    brls::Event<> serversEvent;
     std::vector<AppUser> users;
     std::vector<AppServer> servers;
     std::vector<AppRemote> remotes;

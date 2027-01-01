@@ -151,6 +151,8 @@ void ServerLogin::Disclaimer() {
     });
 }
 
+brls::View* ServerLogin::getDefaultFocus() { return this->inputUser; }
+
 bool ServerLogin::onSignin() {
     std::string username = inputUser->getValue();
     std::string password = inputPass->getValue();

@@ -204,8 +204,6 @@ public:
 
     int getActiveIndex();
 
-    void setTabChangedAction(const std::function<void(size_t)>& event);
-
 private:
     BRLS_BIND(Box, sidebar, "auto_tab_frame/auto_sidebar");
 
@@ -217,8 +215,6 @@ private:
     bool isDemandMode = true;  // load pages on demand
     float itemFontSize = 22;
     float sidebarWidth = 100;
-
-    std::function<void(size_t)> tabChangedAction = nullptr;
 
     void focus2NextTab();
     void focus2LastTab();

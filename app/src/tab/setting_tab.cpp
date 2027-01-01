@@ -42,8 +42,8 @@ public:
         this->inflateFromXMLRes("xml/view/setting_about.xml");
 
         this->labelTitle->setText(AppVersion::getPackageName());
-        this->labelVersion->setText(fmt::format(
-            "v{}-{} ({})", AppVersion::getVersion(), AppVersion::getCommit(), renderAPIName()));
+        this->labelVersion->setText(
+            fmt::format("v{}-{} ({})", AppVersion::getVersion(), AppVersion::getCommit(), renderAPIName()));
         this->labelGithub->setText("https://github.com/" + AppVersion::git_repo);
         this->btnGithub->registerClickAction([this](...) {
             std::string url = this->labelGithub->getFullText();
@@ -103,26 +103,14 @@ SettingTab::SettingTab() {
     this->inflateFromXMLRes("xml/tabs/settings.xml");
     GA("open_setting");
 
-    this->registerBoolXMLAttribute("hideStatus", [this](bool value) {
-        auto visibility = value ? brls::Visibility::GONE : brls::Visibility::VISIBLE;
-        this->boxStatus->setVisibility(visibility);
-        this->btnServer->setVisibility(visibility);
-        this->btnUser->setVisibility(visibility);
-        this->btnDashboard->setVisibility(visibility);
-    });
-}
-
-void SettingTab::onCreate() {
-    auto& conf = AppConfig::instance();
-
-    if (boxStatus->getVisibility() == brls::Visibility::VISIBLE) {
-        btnServer->setDetailText(conf.getUrl());
-        btnServer->registerClickAction([](...) {
-            brls::Application::pushActivity(new ServerList(), brls::TransitionAnimation::NONE);
-            return true;
-        });
-
-        btnUser->setDetailText(conf.getUserName());
+    auto& user = AppConfig::instance().getUser();
+    if (user.access_token.empty()) {
+        this->boxStatus->setVisibility(brls::Visibility::GONE);
+        this->btnServer->setVisibility(brls::Visibility::GONE);
+        this->btnUser->setVisibility(brls::Visibility::GONE);
+        this->btnDashboard->setVisibility(brls::Visibility::GONE);
+    } else {
+        btnUser->setDetailText(user.name);
         btnUser->registerClickAction([](...) {
             Dialog::cancelable("main/setting/others/logout"_i18n, []() {
                 brls::async([]() {
@@ -140,7 +128,7 @@ void SettingTab::onCreate() {
             return true;
         });
 
-        if (conf.isAdmin()) {
+        if (user.is_admin) {
             this->btnDashboard->registerClickAction([this](...) {
                 this->present(new Dashboard());
                 return true;
@@ -149,6 +137,16 @@ void SettingTab::onCreate() {
             this->btnDashboard->setVisibility(brls::Visibility::GONE);
         }
     }
+}
+
+void SettingTab::onCreate() {
+    auto& conf = AppConfig::instance();
+
+    btnServer->setDetailText(conf.getUrl());
+    btnServer->registerClickAction([](...) {
+        brls::Application::pushActivity(new ServerList(), brls::TransitionAnimation::NONE);
+        return true;
+    });
 
 #ifdef __SWITCH__
     btnOverClock->init(
@@ -405,11 +403,11 @@ void SettingTab::onCreate() {
     };
     for (auto& theme : themes::all()) themeNames.push_back(theme.name);
     selectorTheme->init("main/setting/others/theme/header"_i18n, themeNames, themeIndex, [themeIndex](int selected) {
-            if (themeIndex == selected) return;
-            auto& conf = AppConfig::instance();
-            auto& themeOptions = conf.getOptions(AppConfig::APP_THEME);
-            conf.setItem(AppConfig::APP_THEME, themeOptions.options[selected]);
-        });
+        if (themeIndex == selected) return;
+        auto& conf = AppConfig::instance();
+        auto& themeOptions = conf.getOptions(AppConfig::APP_THEME);
+        conf.setItem(AppConfig::APP_THEME, themeOptions.options[selected]);
+    });
 
     auto& threadOpt = conf.getOptions(AppConfig::REQUEST_THREADS);
     auto thIt = std::find(threadOpt.values.begin(), threadOpt.values.end(), ThreadPool::max_thread_num);
@@ -449,8 +447,8 @@ void SettingTab::onCreate() {
 
     auto& dlQualityOpt = conf.getOptions(AppConfig::DOWNLOAD_QUALITY);
     selectorDownloadQuality->init("main/download/quality"_i18n,
-        {"main/download/original"_i18n, "1080p", "720p", "480p"},
-        conf.getValueIndex(AppConfig::DOWNLOAD_QUALITY), [&dlQualityOpt](int selected) {
+        {"main/download/original"_i18n, "1080p", "720p", "480p"}, conf.getValueIndex(AppConfig::DOWNLOAD_QUALITY),
+        [&dlQualityOpt](int selected) {
             AppConfig::instance().setItem(AppConfig::DOWNLOAD_QUALITY, dlQualityOpt.values[selected]);
         });
 

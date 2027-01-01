@@ -75,7 +75,7 @@ void HomeTab::onCreate() {
             this->userResume->doRequest();
             this->showNextup->doRequest();
 
-            auto& excludes = AppConfig::instance().userConfig().LatestItemsExcludes;
+            auto& excludes = AppConfig::instance().getUser().config.LatestItemsExcludes;
 
             for (auto& item : r.Items) {
                 auto it = std::find(excludes.begin(), excludes.end(), item.Id);

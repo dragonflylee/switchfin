@@ -49,7 +49,8 @@
                             text="@i18n/main/setting/server/connect_new" />
 
                         <brls:ScrollingFrame
-                            grow="1">
+                            grow="1"
+                            scrollingBehavior="centered">
                             <brls:Box
                                 axis="column"
                                 id="server/sidebar"
@@ -115,8 +116,7 @@
             <Tab label=""
                 fontSize="18"
                 icon="@res/icon/ico-setting.svg">
-                <SettingTab
-                    hideStatus="true" />
+                <SettingTab />
             </Tab>
 
         </AutoTabFrame>

@@ -22,6 +22,14 @@ ServerAdd::ServerAdd() {
         this->onDiscover();
         return true;
     });
+
+    this->registerAction("hints/back"_i18n, brls::BUTTON_B, [this](brls::View*) {
+        if (AppConfig::instance().getServers().empty())
+            brls::Application::popActivity();
+        else
+            this->dismiss();
+        return true;
+    });
 }
 
 ServerAdd::~ServerAdd() { brls::Logger::debug("ServerAdd Activity: delete"); }
@@ -31,12 +39,12 @@ brls::View* ServerAdd::getDefaultFocus() { return this->inputUrl; }
 bool ServerAdd::onConnect() {
     brls::Application::blockInputs();
     std::string baseUrl = this->inputUrl->getValue();
-    if (baseUrl.length() < 10 || baseUrl.substr(0, 4).compare("http")) {
+    while (!baseUrl.empty() && baseUrl.back() == '/') baseUrl.pop_back();
+    if (baseUrl.length() < 10 || baseUrl.compare(0, 4, "http")) {
         brls::Application::unblockInputs();
         Dialog::show("main/setting/server/invalid"_i18n);
         return false;
     }
-    while (baseUrl.back() == '/') baseUrl.pop_back();
     this->btnConnect->setTextColor(brls::Application::getTheme().getColor("font/grey"));
 
     brls::Logger::debug("ServerAdd onConnect: click {}", baseUrl);
@@ -46,6 +54,7 @@ bool ServerAdd::onConnect() {
         try {
             auto resp = HTTP::get(baseUrl + jellyfin::apiPublicInfo, HTTP::Timeout{3000});
             jellyfin::PublicSystemInfo info = nlohmann::json::parse(resp);
+            if (info.Id.empty()) throw std::runtime_error(brls::getStr("main/setting/server/invalid"));
             AppServer s = {
                 .name = info.ServerName,
                 .id = info.Id,
@@ -77,6 +86,7 @@ void ServerAdd::onDiscover() {
     this->discoverHint->setText("main/setting/server/discovering"_i18n);
     this->discoverList->clearViews();
     this->btnDiscover->setState(brls::ButtonState::DISABLED);
+    this->btnDiscover->setActionAvailable(brls::BUTTON_A, false);
 
     ASYNC_RETAIN
     brls::async([ASYNC_TOKEN]() {
@@ -84,6 +94,7 @@ void ServerAdd::onDiscover() {
         brls::sync([ASYNC_TOKEN, servers]() {
             ASYNC_RELEASE
             this->btnDiscover->setState(brls::ButtonState::ENABLED);
+            this->btnDiscover->setActionAvailable(brls::BUTTON_A, true);
             this->showServers(servers);
         });
     });

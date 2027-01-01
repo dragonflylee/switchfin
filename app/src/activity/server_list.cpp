@@ -5,7 +5,6 @@
 #include "activity/server_list.hpp"
 #include "activity/main_activity.hpp"
 #include "view/recycling_grid.hpp"
-#include "view/auto_tab_frame.hpp"
 #include "tab/server_add.hpp"
 #include "tab/server_login.hpp"
 #include "utils/image.hpp"
@@ -97,10 +96,9 @@ public:
         brls::Application::blockInputs();
 
         AppUser u = this->list.at(index);
-        ServerList* parent = this->parent;
-        brls::async([u, parent]() {
+        std::string url = AppConfig::instance().getUrl();
+        brls::async([u, url]() {
             HTTP::Header header = {AppConfig::instance().getAuth(u.access_token)};
-            std::string url = parent->getUrl();
             std::string uri = fmt::format("{}/Users/{}", url, u.id);
 
             try {
@@ -134,68 +132,54 @@ private:
 
 ServerList::ServerList() { brls::Logger::debug("ServerList: create"); }
 
-ServerList::~ServerList() { brls::Logger::debug("ServerList: delete"); }
+ServerList::~ServerList() {
+    brls::Logger::debug("ServerList: delete");
+    AppConfig::instance().getServersEvent().unsubscribe(this->serversSubscription);
+}
 
 void ServerList::onContentAvailable() {
     this->inputUrl->detail->setSingleLine(true);
-    this->tabFrame->setTabChangedAction([this](size_t index) {
-        if (!index) this->willAppear();
-    });
 
     this->btnServerAdd->registerClickAction([](brls::View* view) {
         view->present(new ServerAdd());
         return true;
     });
 
-    // AutoTabFrame 会拦截 UP 导航，在详情区按上时手动切回左侧的添加按钮
-    auto focusAdd = [this](brls::View*) {
-        brls::Application::giveFocus(this->btnServerAdd);
-        return true;
-    };
-    this->serverDetail->registerAction("", brls::BUTTON_NAV_UP, focusAdd, true);
-
-    if (brls::Application::getActivitiesStack().size() > 1) {
-        brls::View* tab = this->getView("tab/remote");
-        if (tab) tab->setVisibility(brls::Visibility::GONE);
-    }
-
     this->sidebarServers->registerAction("main/setting/server/connect_new"_i18n, brls::BUTTON_Y, [](brls::View* view) {
         view->present(new ServerAdd());
         return true;
     });
-    this->sidebarServers->registerAction("", brls::BUTTON_NAV_UP, focusAdd, true);
-
     this->recyclerUsers->registerCell("Cell", []() { return new UserCell(); });
 
     this->btnSignin->registerClickAction([this](brls::View* view) {
         view->present(new ServerLogin("", this->getUrl()));
         return true;
     });
+
+    this->serversSubscription =
+        AppConfig::instance().getServersEvent().subscribe([this]() { this->syncServers(); });
+
+    this->syncServers();
 }
 
-void ServerList::willAppear(bool resetState) {
-    ServerCell* item = nullptr;
+void ServerList::syncServers() {
     std::string url = AppConfig::instance().getUrl();
     this->sidebarServers->clearViews();
 
     auto servers = AppConfig::instance().getServers();
+    bool hasItem = false;
     for (const auto& s : servers) {
         if (s.urls.empty()) continue;
-        item = new ServerCell(s);
+        hasItem = true;
+        ServerCell* item = new ServerCell(s);
         item->getFocusEvent()->subscribe([this, item](brls::View* view) {
             this->setActive(view);
             this->onServer(item->server);
         });
 
-        auto deleteAction = [this, item](brls::View*) {
-            Dialog::cancelable("main/setting/server/delete"_i18n, [this, item]() {
-                if (AppConfig::instance().removeServer(item->server.id)) {
-                    brls::View* view = new ServerAdd();
-                    this->tabFrame->setTabAttachedView(view);
-                    brls::Application::giveFocus(view);
-                } else {
-                    this->sidebarServers->removeView(item);
-                }
+        auto deleteAction = [id = s.id](brls::View*) {
+            Dialog::cancelable("main/setting/server/delete"_i18n, [id]() {
+                AppConfig::instance().removeServer(id);
             });
             return true;
         };
@@ -211,7 +195,11 @@ void ServerList::willAppear(bool resetState) {
         this->sidebarServers->addView(item);
     }
 
-    if (!item) this->tabFrame->setTabAttachedView(new ServerAdd());
+    if (!hasItem) {
+        this->recyclerUsers->setEmpty();
+        this->inputUrl->setDetailText("");
+        this->frame->pushContentView(new ServerAdd());
+    }
 }
 
 void ServerList::onServer(const AppServer& s) {
