@@ -6,12 +6,17 @@
 
 * ebook: fit-width continuous scroll, page HUD and progress sync, auto page mode by window width
 * switch: add Switch 2 (drako3d) portlibs and build support
+* music: redesign MusicView as a persistent bottom bar with stop control
 
 ### Fixed
 
 * remote: harden RemotePlayer subscriptions and async listing
 * switch/vita: fix frequent crashes by making the mbedtls RNG thread-safe (#321)
-* theme: add alpha channel to the spinner bar color
+* auth: fix legacy `api_key` and `X-Emby-Token` headers for Jellyfin 12 (#322)
+* download: fix transcoded downloads by requesting MP4 with file-size totals (#322)
+* player: select transcoded and external tracks by mpv id, keep track selection across episodes and fix swapped gamma/hue initial values in the equalizer
+* switch: use per-slot mpv fences to avoid a deko3d queue error crash
+* ebook: rebuild the layout from `ebook_view.xml` and reflow on theme/font changes
 
 ## [1.0.1]
 
