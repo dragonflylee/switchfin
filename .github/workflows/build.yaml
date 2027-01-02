@@ -88,6 +88,7 @@ jobs:
           Switchfin-windows-*.zip
           Switchfin-macOS-*/*.dmg
           Switchfin-NintendoSwitch-deko3d-*/*.nro
+          Switchfin-NintendoSwitch-drako3d-*/*.nro
           Switchfin-PS4-*/*.pkg
           Switchfin-Vita-*/*.vpk
           Switchfin-Flatpak-*/*.flatpak
@@ -156,16 +157,19 @@ jobs:
           -DUSE_MUPDF=${{ inputs.disable_mupdf == 'true' && 'OFF' || 'ON' }} \
           -DVERSION_BUILD=${{ github.run_number }}
         make -C build Switchfin.nro -j$(nproc)
+        if [ "${{ matrix.driver }}" = "drako3d" ]; then
+          mv build/Switchfin.nro build/Switchfin-nx2.nro
+        fi
     - name: Upload nro
       uses: actions/upload-artifact@v7
       with:
         name: Switchfin-NintendoSwitch${{ matrix.shuffix }}-${{ github.run_number }}
-        path: build/Switchfin.nro
+        path: build/*.nro
     - name: Upload elf
       uses: actions/upload-artifact@v7
       with:
         name: ns-dev-elf-${{ matrix.driver }}-${{ github.run_number }}
-        path: build/Switchfin.elf
+        path: build/*.elf
 
   build-ps4:
     runs-on: ubuntu-latest
@@ -208,7 +212,7 @@ jobs:
       uses: actions/upload-artifact@v7
       with:
         name: ps4-dev-oelf-${{ github.run_number }}
-        path: build/Switchfin.oelf
+        path: build/*.oelf
 
   build-vita:
     runs-on: ubuntu-latest
@@ -244,12 +248,12 @@ jobs:
       uses: actions/upload-artifact@v7
       with:
         name: Switchfin-Vita-${{ github.run_number }}
-        path: build/Switchfin.vpk
+        path: build/*.vpk
     - name: Upload velf
       uses: actions/upload-artifact@v7
       with:
         name: psv-dev-velf-${{ github.run_number }}
-        path: build/Switchfin.velf
+        path: build/*.velf
 
   build-flatpak:
     strategy:
