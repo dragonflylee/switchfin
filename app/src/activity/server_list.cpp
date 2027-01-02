@@ -130,25 +130,26 @@ private:
     ServerList* parent;
 };
 
-ServerList::ServerList() { brls::Logger::debug("ServerList: create"); }
+ServerList::ServerList() {
+    brls::Logger::debug("ServerList: create");
+
+    this->inflateFromXMLRes("xml/tabs/servers.xml");
+}
 
 ServerList::~ServerList() {
     brls::Logger::debug("ServerList: delete");
     AppConfig::instance().getServersEvent().unsubscribe(this->serversSubscription);
 }
 
-void ServerList::onContentAvailable() {
+void ServerList::onCreate() {
     this->inputUrl->detail->setSingleLine(true);
 
-    this->btnServerAdd->registerClickAction([](brls::View* view) {
+    auto onAdd = [](brls::View* view) {
         view->present(new ServerAdd());
         return true;
-    });
-
-    this->sidebarServers->registerAction("main/setting/server/connect_new"_i18n, brls::BUTTON_Y, [](brls::View* view) {
-        view->present(new ServerAdd());
-        return true;
-    });
+    };
+    this->btnServerAdd->registerClickAction(onAdd);
+    this->sidebarServers->registerAction("main/setting/server/connect_new"_i18n, brls::BUTTON_Y, onAdd);
     this->recyclerUsers->registerCell("Cell", []() { return new UserCell(); });
 
     this->btnSignin->registerClickAction([this](brls::View* view) {
@@ -156,21 +157,20 @@ void ServerList::onContentAvailable() {
         return true;
     });
 
-    this->serversSubscription =
-        AppConfig::instance().getServersEvent().subscribe([this]() { this->syncServers(); });
+    this->serversSubscription = AppConfig::instance().getServersEvent().subscribe([this]() { this->syncServers(); });
 
     this->syncServers();
 }
+
+brls::View* ServerList::create() { return new ServerList(); }
 
 void ServerList::syncServers() {
     std::string url = AppConfig::instance().getUrl();
     this->sidebarServers->clearViews();
 
     auto servers = AppConfig::instance().getServers();
-    bool hasItem = false;
     for (const auto& s : servers) {
         if (s.urls.empty()) continue;
-        hasItem = true;
         ServerCell* item = new ServerCell(s);
         item->getFocusEvent()->subscribe([this, item](brls::View* view) {
             this->setActive(view);
@@ -178,9 +178,7 @@ void ServerList::syncServers() {
         });
 
         auto deleteAction = [id = s.id](brls::View*) {
-            Dialog::cancelable("main/setting/server/delete"_i18n, [id]() {
-                AppConfig::instance().removeServer(id);
-            });
+            Dialog::cancelable("main/setting/server/delete"_i18n, [id]() { AppConfig::instance().removeServer(id); });
             return true;
         };
         item->registerAction("hints/delete"_i18n, brls::BUTTON_X, deleteAction);
@@ -195,11 +193,8 @@ void ServerList::syncServers() {
         this->sidebarServers->addView(item);
     }
 
-    if (!hasItem) {
-        this->recyclerUsers->setEmpty();
-        this->inputUrl->setDetailText("");
-        this->frame->pushContentView(new ServerAdd());
-    }
+    bool hasItem = this->sidebarServers->getChildren().size() > 0;
+    this->serverDetail->setVisibility(hasItem ? brls::Visibility::VISIBLE : brls::Visibility::INVISIBLE);
 }
 
 void ServerList::onServer(const AppServer& s) {

@@ -4,24 +4,28 @@
 
 #pragma once
 
-#include <borealis.hpp>
+#include <view/auto_tab_frame.hpp>
 #include "utils/config.hpp"
 
 class RecyclingGrid;
 
-class ServerList : public brls::Activity {
+class ServerActivity : public brls::Activity {
 public:
     CONTENT_FROM_XML_RES("activity/server_list.xml");
+};
 
+class ServerList : public AttachedView {
+public:
     ServerList();
     ~ServerList();
 
-    void onContentAvailable() override;
+    void onCreate() override;
     std::string getUrl();
     void onUser(const std::string& id);
 
+    static brls::View* create();
+
 private:
-    BRLS_BIND(brls::AppletFrame, frame, "server/frame");
     BRLS_BIND(brls::Button, btnServerAdd, "btn/server/add");
     BRLS_BIND(brls::Box, sidebarServers, "server/sidebar");
     BRLS_BIND(brls::Box, serverDetail, "server/detail");

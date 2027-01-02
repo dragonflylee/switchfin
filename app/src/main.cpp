@@ -106,6 +106,7 @@ int main(int argc, char* argv[]) {
     brls::Application::registerXMLView("SearchTab", SearchTab::create);
     brls::Application::registerXMLView("RemoteTab", RemoteTab::create);
     brls::Application::registerXMLView("SettingTab", SettingTab::create);
+    brls::Application::registerXMLView("ServerList", ServerList::create);
 
     if (!brls::Application::getPlatform()->isApplicationMode()) {
         brls::Application::pushActivity(new HintActivity());
@@ -120,7 +121,7 @@ int main(int argc, char* argv[]) {
                 brls::Application::unblockInputs();
                 brls::Application::clear();
                 if (!logged) {
-                    brls::Application::pushActivity(new ServerList());
+                    brls::Application::pushActivity(new ServerActivity());
                 } else {
                     brls::Application::pushActivity(new MainActivity());
                 }

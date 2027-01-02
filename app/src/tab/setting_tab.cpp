@@ -143,8 +143,10 @@ void SettingTab::onCreate() {
     auto& conf = AppConfig::instance();
 
     btnServer->setDetailText(conf.getUrl());
-    btnServer->registerClickAction([](...) {
-        brls::Application::pushActivity(new ServerList(), brls::TransitionAnimation::NONE);
+    btnServer->registerClickAction([](brls::View* view) {
+        AttachedView* box = new ServerList();
+        view->present(box);
+        box->onCreate();
         return true;
     });
 
