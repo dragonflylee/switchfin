@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.0.2]
+
 ### Added
 
 * ebook: fit-width continuous scroll, page HUD and progress sync, auto page mode by window width

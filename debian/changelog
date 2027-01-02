@@ -1,3 +1,15 @@
+switchfin (1.0.2-1) unstable; urgency=medium
+
+  * ebook: fit-width continuous scroll, page HUD and progress sync, auto page mode by window width
+  * music: redesign MusicView as a persistent bottom bar with stop control
+  * remote: harden RemotePlayer subscriptions and async listing
+  * auth: fix legacy api_key and X-Emby-Token headers for Jellyfin 12
+  * download: fix transcoded downloads by requesting MP4 with file-size totals
+  * player: select transcoded and external tracks by mpv id, keep track selection across episodes
+  * ebook: rebuild the layout from ebook_view.xml and reflow on theme/font changes
+
+ -- dragonflylee <dragonflylee@outlook.com>  Fri, 02 Jan 2027 10:00:00 +0800
+
 switchfin (1.0.1-1) unstable; urgency=medium
 
   * i18n: add Italian and Polish translations, complete es/pt/ko wording and new install hints
